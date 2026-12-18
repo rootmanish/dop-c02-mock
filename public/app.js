@@ -156,6 +156,7 @@ function rHome() {
   <footer class="band rule"><div class="wrap">
    <p>Not affiliated with or endorsed by Amazon Web Services. AWS and related marks are trademarks of Amazon.com, Inc. or its affiliates. The questions are original practice material and may contain mistakes. Please use “Report a problem” on any question that looks wrong.</p>
    <details><summary>Privacy</summary><p style="margin-top:8px">Without signing in, everything stays in your browser. If you sign in, we store your sign-in provider's user ID, your display name, your exam results and per-question results, so your progress follows you across devices, plus any question reports you send. One cookie keeps you signed in. There are no ads, analytics or trackers. “Delete my data” removes your account and results. Reports you sent are kept without your name so the questions can be fixed.</p></details>
+   <p><a href="/privacy.html">Privacy policy</a> · <a href="https://github.com/rootmanish/dop-c02-mock">Source</a></p>
   </div></footer>`;
 }
 
