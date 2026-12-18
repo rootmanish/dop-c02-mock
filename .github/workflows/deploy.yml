@@ -88,8 +88,8 @@ jobs:
           cache: npm
       - run: npm ci
       - name: Apply database migrations (production)
-        run: npx wrangler d1 migrations apply DB --remote
+        run: npx wrangler d1 migrations apply DB --env="" --remote
       - name: Deploy (production)
-        run: npx wrangler deploy --message "${{ github.sha }}"
+        run: npx wrangler deploy --env="" --message "${{ github.sha }}"
       - name: Smoke test (production)
         run: node scripts/smoke.mjs "${{ vars.PRODUCTION_URL }}"
