@@ -100,7 +100,7 @@ function focusHtml(dom) {
   return weak.map(({ d, p }) => { const k = Math.min(10, bankCount(d)); return `<div class="focus"><div><b>D${d} · ${DOM[d]}</b><span class="mut sm">${Math.round(p * 100)}% right · ${WT[d]}% of the exam</span></div><button class="btn pri" data-a="drill" data-d="${d}">Practise ${k} questions</button></div>`; }).join("");
 }
 
-const LOGO = `<svg width="30" height="30" viewBox="0 0 30 30" aria-hidden="true"><rect width="30" height="30" rx="8" fill="var(--teal)"/><path d="M8.5 15.5l4.2 4.2 8.8-9.4" fill="none" stroke="var(--on)" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+const LOGO = `<svg width="30" height="30" viewBox="0 0 30 30" aria-hidden="true"><rect width="30" height="30" rx="8" fill="var(--brand)"/><path d="M8.5 15.5l4.2 4.2 8.8-9.4" fill="none" stroke="var(--on)" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
 const PNAMES = { github: "GitHub", google: "Google", dev: "local test account" };
 function acctHtml() {
   if (me) return `<details class="menu"><summary aria-label="Account"><span class="av">${esc((me.name || "?").trim()[0].toUpperCase())}</span><span class="hide-s">${esc(me.name)}</span></summary><div class="pop"><p class="sm mut" style="margin:0 0 4px">Signed in as <b>${esc(me.name)}</b>. Your progress syncs to your account.</p><button class="btn" data-a="logout">Sign out</button><button class="btn danger" data-a="delme">Delete my data</button></div></details>`;
@@ -188,7 +188,7 @@ function drawTrend() {
   const pts = hs.map((h, i) => [x(i), y(h.scaled), h]);
   svg.innerHTML = [100, 400, 750, 1000].map(v => `<line x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}" stroke="var(--rule)" ${v === 750 ? 'stroke-dasharray="5 4" stroke="var(--mut)"' : ""}/><text x="${L - 6}" y="${y(v) + 4}" text-anchor="end">${v}</text>`).join("")
     + `<text x="${W - R}" y="${y(750) - 6}" text-anchor="end">pass 750</text>`
-    + (pts.length > 1 ? `<polyline fill="none" stroke="var(--teal)" stroke-width="2.5" points="${pts.map(p => p[0] + "," + p[1]).join(" ")}"/>` : "")
+    + (pts.length > 1 ? `<polyline fill="none" stroke="var(--brand)" stroke-width="2.5" points="${pts.map(p => p[0] + "," + p[1]).join(" ")}"/>` : "")
     + pts.map(p => `<circle cx="${p[0]}" cy="${p[1]}" r="5" fill="${p[2].scaled >= 750 ? "var(--ok)" : "var(--bad)"}"><title>${p[2].scaled} · ${esc(p[2].title)}</title></circle>`).join("")
     + `<text x="${L}" y="${H - 6}">attempt ${hist.length - hs.length + 1}</text><text x="${W - R}" y="${H - 6}" text-anchor="end">attempt ${hist.length}</text>`;
 }
@@ -259,7 +259,7 @@ function navHtml(rev) {
 const GRID_ICO = `<svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true" fill="currentColor"><rect x="1" y="1" width="7" height="7" rx="2"/><rect x="10" y="1" width="7" height="7" rx="2"/><rect x="1" y="10" width="7" height="7" rx="2"/><rect x="10" y="10" width="7" height="7" rx="2"/></svg>`;
 function asideHtml(rev, sub) {
   return `${navOpen ? '<div class="scrim" data-a="nav"></div>' : ""}<aside class="card ${navOpen ? "open" : ""}"><div class="ah"><h3>Questions</h3><button class="btn ghost x" data-a="nav" aria-label="Close question list">Close</button></div><p class="mut sm" style="margin:4px 0 12px">${sub}</p>${navHtml(rev)}
-   ${rev ? `<div class="legend"><span><i style="background:var(--okbg);border-color:var(--ok)"></i>Correct</span><span><i style="background:var(--badbg);border-color:var(--bad)"></i>Incorrect</span></div>` : `<div class="legend"><span><i style="background:var(--tbg)"></i>Answered</span><span><i style="border-style:dashed"></i>Partly</span><span><i style="border-color:var(--line)"></i>Unanswered</span><span><i style="background:var(--flag);border-color:var(--flag);border-radius:50%"></i>Flagged</span></div>`}</aside>`;
+   ${rev ? `<div class="legend"><span><i style="background:var(--okbg);border-color:var(--ok)"></i>Correct</span><span><i style="background:var(--badbg);border-color:var(--bad)"></i>Incorrect</span></div>` : `<div class="legend"><span><i style="background:var(--brand-soft)"></i>Answered</span><span><i style="border-style:dashed"></i>Partly</span><span><i style="border-color:var(--line)"></i>Unanswered</span><span><i style="background:var(--flag);border-color:var(--flag);border-radius:50%"></i>Flagged</span></div>`}</aside>`;
 }
 function rExam() {
   const q = cq(), sel = A.ans[q.id] || [], n = A.order.length, pr = A.mode === "practice", rev = pr && A.chk[q.id];

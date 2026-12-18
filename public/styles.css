@@ -87,8 +87,8 @@ details.cust>summary h2{margin:0}
 .mbody .hint{font-size:13px;margin:8px 0 12px}
 .mopt{display:flex;gap:10px;align-items:flex-start;border:1.5px solid var(--rule);border-radius:10px;padding:10px 12px;font-size:14px;margin-top:8px;line-height:1.45}
 .mopt .k{flex:none;width:24px;height:24px;border-radius:6px;border:1.5px solid var(--line);display:grid;place-items:center;font-weight:700;font-size:12px;color:var(--mut)}
-.mopt.on{border-color:var(--teal);background:var(--tbg)}
-.mopt.on .k{background:var(--teal);border-color:var(--teal);color:var(--on)}
+.mopt.on{border-color:var(--brand);background:var(--brand-soft)}
+.mopt.on .k{background:var(--brand);border-color:var(--brand);color:var(--on)}
 .lsec{padding-block:clamp(48px,7vw,88px)}
 .lsec.alt{background:var(--card);border-block:1px solid var(--rule)}
 .lsec.alt .card{box-shadow:none;background:var(--bg)}
@@ -98,14 +98,14 @@ details.cust>summary h2{margin:0}
 @media(max-width:800px){.steps{grid-template-columns:minmax(0,1fr)}}
 .steps h3{font-size:18px;margin:14px 0 8px}
 .steps p{margin:0}
-.num{width:36px;height:36px;border-radius:var(--radius-md);background:var(--tbg);color:var(--teal);display:grid;place-items:center;font-weight:700}
+.num{width:36px;height:36px;border-radius:var(--radius-md);background:var(--brand-soft);color:var(--brand);display:grid;place-items:center;font-weight:700}
 .doms{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px}
 @media(max-width:900px){.doms{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:600px){.doms{grid-template-columns:minmax(0,1fr)}}
 .dh{display:flex;justify-content:space-between;gap:12px;align-items:baseline}
-.dh span{font-weight:700;color:var(--teal);font-variant-numeric:tabular-nums}
+.dh span{font-weight:700;color:var(--brand);font-variant-numeric:tabular-nums}
 .dw{height:6px;background:var(--pan);border-radius:var(--radius-pill);margin:12px 0 14px;overflow:hidden}
-.dw i{display:block;height:100%;background:var(--teal);border-radius:var(--radius-pill)}
+.dw i{display:block;height:100%;background:var(--brand);border-radius:var(--radius-pill)}
 .doms p{margin:0}
 .lexam{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:clamp(24px,5vw,64px);align-items:center}
 @media(max-width:860px){.lexam{grid-template-columns:minmax(0,1fr)}}
@@ -118,4 +118,4 @@ details.cust>summary h2{margin:0}
 .faq summary::after{content:"+";font-size:22px;line-height:1;color:var(--mut);flex:none}
 .faq details[open] summary::after{content:"–"}
 .faq details p{color:var(--mut);margin:0 0 18px}
-.lfinal{text-align:center;padding:clamp(32px,5vw,56px) 24px;background:var(--tbg);border-color:transparent;box-shadow:none}
+.lfinal{text-align:center;padding:clamp(32px,5vw,56px) 24px;background:var(--brand-soft);border-color:transparent;box-shadow:none}

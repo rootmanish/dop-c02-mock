@@ -1,49 +1,51 @@
 /* DOP-C02 design system — generated from tokens.json */
+@font-face { font-family: "Inter Variable"; src: url("fonts/InterVariable.woff2") format("woff2"); font-weight: 100 900; font-style: normal; font-display: swap; }
+@font-face { font-family: "Outfit Variable"; src: url("fonts/OutfitVariable.woff2") format("woff2"); font-weight: 100 900; font-style: normal; font-display: swap; }
 :root, [data-theme="light"] {
-  --bg: #f4f6f7;
-  --card: #ffffff;
-  --pan: #eef2f3;
-  --ink: #13171b;
-  --mut: #5b646b;
-  --rule: #e3e7ea;
-  --line: #cfd6da;
-  --teal: #0a6168;
-  --teal2: #074c52;
-  --tbg: #e3f1f1;
-  --on: #ffffff;
-  --ok: #11723a;
-  --okbg: #e5f4ea;
-  --bad: #b3261e;
-  --badbg: #fbe9e7;
-  --flag: #9a5700;
-  --flagbg: #fdf1e1;
-  --shc: rgb(15 30 40 / 0.07);
-  --shadow-card: 0 1px 2px rgb(15 30 40 / 0.07), 0 6px 24px rgb(15 30 40 / 0.07);
-  --shadow-hair: 0 1px 2px rgb(15 30 40 / 0.07);
-  --shadow-pop: 0 10px 40px rgb(15 30 40 / 0.07);
+  --bg: oklch(99% 0.006 275);
+  --card: oklch(100% 0 0);
+  --pan: oklch(97% 0.012 278);
+  --ink: oklch(23% 0.03 275);
+  --mut: oklch(50% 0.02 275);
+  --rule: oklch(91% 0.014 275);
+  --line: oklch(84% 0.02 275);
+  --brand: oklch(53% 0.21 275);
+  --brand-strong: oklch(44% 0.21 277);
+  --brand-soft: oklch(94% 0.035 275);
+  --on: oklch(100% 0 0);
+  --ok: oklch(50% 0.13 155);
+  --okbg: oklch(95% 0.04 155);
+  --bad: oklch(53% 0.2 25);
+  --badbg: oklch(95% 0.03 25);
+  --flag: oklch(52% 0.12 65);
+  --flagbg: oklch(95% 0.045 75);
+  --shc: hsl(275 30% 40% / 0.08);
+  --shadow-card: 0 1px 2px hsl(275 30% 40% / 0.08), 0 6px 24px hsl(275 30% 40% / 0.08);
+  --shadow-hair: 0 1px 2px hsl(275 30% 40% / 0.08);
+  --shadow-pop: 0 10px 40px hsl(275 30% 40% / 0.08);
 }
 [data-theme="dark"] {
-  --bg: #0b1214;
-  --card: #111b1f;
-  --pan: #16232a;
-  --ink: #e3e9eb;
-  --mut: #93a3a9;
-  --rule: #1f2d34;
-  --line: #2f414a;
-  --teal: #5ec4cb;
-  --teal2: #86d6dc;
-  --tbg: #0f2a2d;
-  --on: #0b1214;
-  --ok: #5ad08a;
-  --okbg: #0f281a;
-  --bad: #ff8a80;
-  --badbg: #311816;
-  --flag: #ffb74d;
-  --flagbg: #2c210f;
-  --shc: rgb(0 0 0 / 0.4);
-  --shadow-card: 0 1px 2px rgb(0 0 0 / 0.4), 0 6px 24px rgb(0 0 0 / 0.4);
-  --shadow-hair: 0 1px 2px rgb(0 0 0 / 0.4);
-  --shadow-pop: 0 10px 40px rgb(0 0 0 / 0.4);
+  --bg: oklch(17% 0.022 275);
+  --card: oklch(21% 0.024 275);
+  --pan: oklch(24% 0.026 275);
+  --ink: oklch(93% 0.012 275);
+  --mut: oklch(74% 0.018 275);
+  --rule: oklch(30% 0.026 275);
+  --line: oklch(38% 0.03 275);
+  --brand: oklch(76% 0.15 275);
+  --brand-strong: oklch(84% 0.12 275);
+  --brand-soft: oklch(28% 0.055 275);
+  --on: oklch(14% 0.02 275);
+  --ok: oklch(76% 0.14 155);
+  --okbg: oklch(28% 0.05 155);
+  --bad: oklch(72% 0.16 22);
+  --badbg: oklch(28% 0.06 25);
+  --flag: oklch(80% 0.14 80);
+  --flagbg: oklch(29% 0.055 70);
+  --shc: hsl(275 40% 4% / 0.5);
+  --shadow-card: 0 1px 2px hsl(275 40% 4% / 0.5), 0 6px 24px hsl(275 40% 4% / 0.5);
+  --shadow-hair: 0 1px 2px hsl(275 40% 4% / 0.5);
+  --shadow-pop: 0 10px 40px hsl(275 40% 4% / 0.5);
 }
 :root {
   --space-1: 4px;
@@ -74,20 +76,21 @@
   --bar-h: 60px;
   --touch-min: 44px;
   --touch-lg: 52px;
-  --font-sans: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-display: "Outfit Variable", ui-sans-serif, system-ui, sans-serif;
+  --font-sans: "Inter Variable", ui-sans-serif, system-ui, -apple-system, sans-serif;
   --font-mono: ui-monospace, SFMono-Regular, Menlo, monospace;
 }
-.score { font-family: var(--font-sans); font-size: 84px; line-height: 1; font-weight: 650; letter-spacing: -0.035em; }
-.display { font-family: var(--font-sans); font-size: 54px; line-height: 1.15; font-weight: 650; letter-spacing: -0.025em; }
-.title { font-family: var(--font-sans); font-size: 34px; line-height: 1.15; font-weight: 650; letter-spacing: -0.015em; }
-.h2 { font-family: var(--font-sans); font-size: 21px; line-height: 1.15; font-weight: 650; letter-spacing: -0.015em; }
+.score { font-family: var(--font-display); font-size: 84px; line-height: 1; font-weight: 600; letter-spacing: -0.035em; }
+.display { font-family: var(--font-display); font-size: 54px; line-height: 1.15; font-weight: 600; letter-spacing: -0.02em; }
+.title { font-family: var(--font-display); font-size: 34px; line-height: 1.15; font-weight: 600; letter-spacing: -0.01em; }
+.h2 { font-family: var(--font-display); font-size: 21px; line-height: 1.15; font-weight: 600; letter-spacing: -0.01em; }
 .lead { font-family: var(--font-sans); font-size: 19px; line-height: 1.55; font-weight: 400; }
 .question { font-family: var(--font-sans); font-size: 18px; line-height: 1.6; font-weight: 400; }
-.h3 { font-family: var(--font-sans); font-size: 16px; line-height: 1.15; font-weight: 650; letter-spacing: -0.015em; }
+.h3 { font-family: var(--font-display); font-size: 16px; line-height: 1.15; font-weight: 600; letter-spacing: -0.01em; }
 .body { font-family: var(--font-sans); font-size: 16px; line-height: 1.55; font-weight: 400; }
 .small { font-family: var(--font-sans); font-size: 14px; line-height: 1.55; font-weight: 400; }
 .eyebrow { font-family: var(--font-sans); font-size: 13px; line-height: 1.55; font-weight: 600; letter-spacing: 0.04em; }
 .caption { font-family: var(--font-sans); font-size: 13px; line-height: 1.55; font-weight: 400; }
-.kpi { font-family: var(--font-sans); font-size: 28px; line-height: 1.15; font-weight: 650; letter-spacing: -0.02em; }
+.kpi { font-family: var(--font-display); font-size: 28px; line-height: 1.15; font-weight: 600; letter-spacing: -0.02em; }
 .timer { font-family: var(--font-sans); font-size: 19px; line-height: 1.55; font-weight: 700; }
 .code { font-family: var(--font-mono); font-size: 14px; line-height: 1.55; font-weight: 400; }
