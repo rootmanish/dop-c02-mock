@@ -12,6 +12,29 @@ let cookie = "";
 const req = (path, opt = {}) => fetch(base + path, { redirect: "manual", ...opt, headers: { ...(cookie && { cookie }), ...opt.headers } });
 const post = (path, body, origin = base, method = "POST") => req(path, { method, headers: { "content-type": "application/json", origin }, body: body === undefined ? undefined : typeof body === "string" ? body : JSON.stringify(body) });
 
+// A freshly created hostname (custom domain DNS, or a newly enabled workers.dev address that answers 404 at first)
+// can take a minute or two to reach the app: wait until the app itself answers before testing.
+for (let i = 0; ; i++) {
+  let why;
+  try {
+    const r = await fetch(base + "/api/me");
+    if (r.ok || r.headers.get("cf-mitigated")) break;
+    why = `status ${r.status}`;
+  } catch (e) { why = e.cause?.code || e.message; }
+  if (i >= 36) { console.error(`FAIL ${base} never reached the app (${why})`); process.exit(1); }
+  console.log(`waiting for ${base} (${why})`);
+  await new Promise(r => setTimeout(r, 5000));
+}
+
+// Cloudflare bot protection answers with a challenge page instead of the app: report that clearly.
+for (const path of ["/", "/bank/manifest.json"]) {
+  if ((await req(path)).headers.get("cf-mitigated") === "challenge") {
+    console.error(`FAIL ${base}${path} was answered by a Cloudflare security challenge, not the app.\n` +
+      "     Cloudflare's bot protection is blocking this runner. See README, \"Smoke tests and bot protection\".");
+    process.exit(1);
+  }
+}
+
 // Public surface
 const home = await req("/");
 const html = await home.text();

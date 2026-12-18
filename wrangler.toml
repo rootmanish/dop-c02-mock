@@ -1,7 +1,10 @@
 # Top level = production. [env.staging] = staging (separate Worker and separate database).
+# Keys must sit above the first [table] of their section, or TOML attaches them to that table.
 name = "dop-c02-mock"
 main = "src/worker.js"
 compatibility_date = "2025-09-01"
+workers_dev = true  # also served on workers.dev: outside the zone's bot protection, used for CI smoke tests
+routes = [{ pattern = "dop.devopsinfo.in", custom_domain = true }]
 
 # App + question bank. Requests that match a file are served directly; everything else (/api/*) runs the Worker.
 [assets]
@@ -14,21 +17,16 @@ enabled = true
 [[d1_databases]]
 binding = "DB"
 database_name = "dop-c02-mock"
-# Replace with the id printed by: npx wrangler d1 create dop-c02-mock
-database_id = "00000000-0000-0000-0000-000000000000"
+database_id = "07d1fce3-8f7c-4c81-9ad2-3840d3850154"
 migrations_dir = "migrations"
-
-# Uncomment and set your subdomain to serve on your own domain (zone must be on Cloudflare).
-# routes = [{ pattern = "dop.example.com", custom_domain = true }]
 
 [env.staging]
 name = "dop-c02-mock-staging"
+workers_dev = true  # also served on workers.dev: outside the zone's bot protection, used for CI smoke tests
+routes = [{ pattern = "dop-staging.devopsinfo.in", custom_domain = true }]
 
 [[env.staging.d1_databases]]
 binding = "DB"
 database_name = "dop-c02-mock-staging"
-# Replace with the id printed by: npx wrangler d1 create dop-c02-mock-staging
-database_id = "00000000-0000-0000-0000-000000000001"
+database_id = "70f1d321-75b6-4764-b706-e9e4e407f25c"
 migrations_dir = "migrations"
-
-# routes = [{ pattern = "dop-staging.example.com", custom_domain = true }]

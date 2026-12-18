@@ -44,6 +44,10 @@ push to main ─► test ─► staging (migrate, deploy, smoke) ─► [approve
 
 Migrations run **before** the new code is live, so every schema change must still work with the code that's currently running (add columns or tables first, remove them in a later release).
 
+### Smoke tests and bot protection
+
+Cloudflare's bot protection on `devopsinfo.in` challenges requests from GitHub's datacenter runners. So after each deploy, the pipeline smoke-tests the Worker's `workers.dev` address instead, which is the same code and the same database, outside the zone. The custom domains keep their protection. If a smoke test reports a "Cloudflare security challenge", it was pointed at a protected hostname.
+
 **Rollback:** `npx wrangler rollback` (add `--env staging` for staging) switches back to the previous Worker version instantly. It does not undo database migrations.
 
 ## First deployment (one time)
