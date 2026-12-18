@@ -18,6 +18,15 @@ for (let i = 0; ; i++) {
   catch (e) { if (i >= 24) throw e; console.log(`waiting for ${base} (${e.cause?.code || e.message})`); await new Promise(r => setTimeout(r, 5000)); }
 }
 
+// Cloudflare bot protection answers with a challenge page instead of the app: report that clearly.
+for (const path of ["/", "/bank/manifest.json"]) {
+  if ((await req(path)).headers.get("cf-mitigated") === "challenge") {
+    console.error(`FAIL ${base}${path} was answered by a Cloudflare security challenge, not the app.\n` +
+      "     Cloudflare's bot protection is blocking this runner. See README, \"Smoke tests and bot protection\".");
+    process.exit(1);
+  }
+}
+
 // Public surface
 const home = await req("/");
 const html = await home.text();

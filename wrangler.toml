@@ -3,7 +3,7 @@
 name = "dop-c02-mock"
 main = "src/worker.js"
 compatibility_date = "2025-09-01"
-workers_dev = false
+workers_dev = true  # also served on workers.dev: outside the zone's bot protection, used for CI smoke tests
 routes = [{ pattern = "dop.devopsinfo.in", custom_domain = true }]
 
 # App + question bank. Requests that match a file are served directly; everything else (/api/*) runs the Worker.
@@ -22,7 +22,7 @@ migrations_dir = "migrations"
 
 [env.staging]
 name = "dop-c02-mock-staging"
-workers_dev = false
+workers_dev = true  # also served on workers.dev: outside the zone's bot protection, used for CI smoke tests
 routes = [{ pattern = "dop-staging.devopsinfo.in", custom_domain = true }]
 
 [[env.staging.d1_databases]]

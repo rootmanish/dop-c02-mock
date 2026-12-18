@@ -65,9 +65,13 @@ jobs:
       - name: Apply database migrations (staging)
         run: npx wrangler d1 migrations apply DB --env staging --remote
       - name: Deploy (staging)
-        run: npx wrangler deploy --env staging --message "${{ github.sha }}"
+        id: deploy
+        run: |
+          npx wrangler deploy --env staging --message "${{ github.sha }}" | tee deploy.log
+          echo "url=$(grep -oE 'https://[a-z0-9.-]+\.workers\.dev' deploy.log | head -1)" >> "$GITHUB_OUTPUT"
+      # Smoke-test on workers.dev: the custom domain sits behind the zone's bot protection, which challenges CI runners.
       - name: Smoke test (staging)
-        run: node scripts/smoke.mjs "${{ vars.STAGING_URL }}"
+        run: node scripts/smoke.mjs "${{ steps.deploy.outputs.url }}"
 
   production:
     needs: staging
@@ -90,6 +94,10 @@ jobs:
       - name: Apply database migrations (production)
         run: npx wrangler d1 migrations apply DB --env="" --remote
       - name: Deploy (production)
-        run: npx wrangler deploy --env="" --message "${{ github.sha }}"
+        id: deploy
+        run: |
+          npx wrangler deploy --env="" --message "${{ github.sha }}" | tee deploy.log
+          echo "url=$(grep -oE 'https://[a-z0-9.-]+\.workers\.dev' deploy.log | head -1)" >> "$GITHUB_OUTPUT"
+      # Smoke-test on workers.dev: the custom domain sits behind the zone's bot protection, which challenges CI runners.
       - name: Smoke test (production)
-        run: node scripts/smoke.mjs "${{ vars.PRODUCTION_URL }}"
+        run: node scripts/smoke.mjs "${{ steps.deploy.outputs.url }}"
