@@ -1,0 +1,15 @@
+{
+  "name": "dop-c02-mock",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "validate": "node scripts/validate-bank.mjs",
+    "db:local": "wrangler d1 migrations apply dop-c02-mock --local",
+    "dev": "wrangler dev",
+    "deploy": "wrangler deploy",
+    "smoke": "node scripts/smoke.mjs http://127.0.0.1:8787 --auth"
+  },
+  "devDependencies": {
+    "wrangler": "^4.176.0"
+  }
+}

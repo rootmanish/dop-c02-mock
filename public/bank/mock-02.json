@@ -1,0 +1,352 @@
+{
+  "title": "Mock 2 – 20 questions",
+  "questions": [
+    {
+      "id": "m2-q01", "domain": 1, "topic": "CodePipeline V2 trigger filters",
+      "question": "A company keeps 30 microservices in one GitHub monorepo, connected to AWS through AWS CodeConnections. Each microservice has its own pipeline in AWS CodePipeline. Today every push to the main branch starts all 30 pipelines, which wastes build minutes and slows releases. The payments pipeline must start only when files under services/payments/ change on main.\n\nWhich solution meets this requirement with the LEAST operational overhead?",
+      "options": {
+        "A": "Keep the V1 pipelines and add a first-stage Lambda function that inspects the commit and stops the execution if no payments files changed.",
+        "B": "Convert the pipelines to the V2 pipeline type and configure a push trigger on the source action with a branch filter for main and a file path include filter of services/payments/**.",
+        "C": "Create an EventBridge rule for each pipeline that matches GitHub push events and uses an input transformer to filter by file path.",
+        "D": "Split the monorepo into 30 separate repositories so that each pipeline watches only its own repository."
+      },
+      "correct": ["B"], "choose": 1,
+      "explanation": "V2 pipelines support triggers with filters for push events (branches and file paths), pull request events and Git tags. The pipeline only starts when a matching change happens, with no custom code. This is the native, least-effort fix for monorepos.",
+      "whyWrong": {
+        "A": "Every pipeline still starts on every push (noise, execution cost, queued runs), and you have to maintain custom Lambda code.",
+        "C": "GitHub pushes don't arrive in EventBridge as native AWS events. The CodeConnections source action handles the webhook, so this design doesn't work without a lot of extra plumbing.",
+        "D": "Restructuring the codebase is a huge change. It is not the least-overhead fix for a pipeline trigger problem."
+      }
+    },
+    {
+      "id": "m2-q02", "domain": 1, "topic": "EC2 Image Builder golden AMI pipeline",
+      "question": "Security requires a hardened golden Amazon Linux AMI that is rebuilt every week with the latest patches and tested before release. It must be shared with all accounts in the Workloads OU and set as the default AMI in each account's launch template, so that new instances pick it up automatically.\n\nWhich solution requires the LEAST operational effort?",
+      "options": {
+        "A": "Run HashiCorp Packer in an AWS CodeBuild project on a weekly EventBridge schedule, then run a script that calls ModifyImageAttribute for each account and updates every launch template.",
+        "B": "Run the AWS-UpdateLinuxAmi SSM Automation runbook weekly and share the resulting AMI with each account ID by hand.",
+        "C": "Create an EC2 Image Builder pipeline with a weekly schedule, build and test components (including a hardening component), and a distribution configuration that shares the AMI with the Workloads OU and updates the launch template in each target account.",
+        "D": "Launch an instance weekly, patch it with Patch Manager, create an AMI with CreateImage, and copy it to every account with AWS Backup."
+      },
+      "correct": ["C"], "choose": 1,
+      "explanation": "EC2 Image Builder is a managed image pipeline: a schedule, build components (AWS provides hardening components such as STIG), a test phase, and distribution settings. Distribution can share AMIs with accounts, OUs or the whole organization, copy them to Regions, and set a new default version of a launch template in each target account. No scripts to maintain.",
+      "whyWrong": {
+        "A": "It works, but you write and maintain the build, sharing and launch-template scripts yourself. That's more effort.",
+        "B": "AWS-UpdateLinuxAmi produces a patched AMI, but it has no built-in test phase, no OU sharing and no launch template updates. Sharing by hand doesn't scale.",
+        "D": "This is mostly manual, and AWS Backup is not an AMI distribution tool for keeping launch templates updated."
+      }
+    },
+    {
+      "id": "m2-q03", "domain": 1, "topic": "CodeBuild inside a VPC",
+      "question": "An AWS CodeBuild project runs integration tests that must connect to an Amazon RDS for PostgreSQL test database in private subnets. The build also downloads dependencies from public package registries. Builds currently fail with connection timeouts to the database.\n\nWhich TWO actions should the DevOps engineer take? (Choose TWO.)",
+      "options": {
+        "A": "Configure the CodeBuild project with the VPC ID, private subnets and a security group, and allow that security group in the database security group on port 5432.",
+        "B": "Configure the CodeBuild project with public subnets so the build container gets a public IP address for internet access.",
+        "C": "Make sure the private subnets used by CodeBuild have a route to a NAT gateway so that builds can still reach the public registries.",
+        "D": "Turn on the Publicly accessible setting on the RDS instance and allow the CodeBuild IP address ranges.",
+        "E": "Create a VPC peering connection between the VPC and the CodeBuild service VPC."
+      },
+      "correct": ["A", "C"], "choose": 2,
+      "explanation": "With a VPC configuration, CodeBuild places the build's network interfaces in your subnets, so security groups control access to the database. Those interfaces never get public IPs, so the subnets need a NAT gateway (or VPC endpoints for AWS services) to reach the internet.",
+      "whyWrong": {
+        "B": "CodeBuild does not assign public IPs to build interfaces in a VPC, so public subnets don't give internet access. AWS says to use private subnets with NAT.",
+        "D": "Exposing the database to the internet is a security anti-pattern and isn't needed once CodeBuild runs inside the VPC.",
+        "E": "You cannot peer with the CodeBuild service VPC. The VPC configuration on the project is the supported way."
+      }
+    },
+    {
+      "id": "m2-q04", "domain": 1, "topic": "Change sets and approval in CodePipeline",
+      "question": "A pipeline deploys infrastructure with AWS CloudFormation. For production, the change advisory board must review the EXACT list of resources that will be added, modified or replaced before anything changes, and must approve it inside the pipeline.\n\nWhich pipeline design meets this requirement?",
+      "options": {
+        "A": "A CloudFormation deploy action with action mode CREATE_UPDATE, followed by a manual approval action.",
+        "B": "A CloudFormation action with action mode CHANGE_SET_REPLACE, then a manual approval action whose review link points to the change set, then a CloudFormation action with action mode CHANGE_SET_EXECUTE.",
+        "C": "A CodeBuild action that runs cfn-lint and cfn-nag, followed by a CREATE_UPDATE deploy action.",
+        "D": "A manual approval action followed by a CloudFormation deploy action with action mode REPLACE_ON_FAILURE."
+      },
+      "correct": ["B"], "choose": 1,
+      "explanation": "CHANGE_SET_REPLACE creates (or replaces) a change set without running it. The change set lists every resource with its Action (Add, Modify, Remove) and whether it will be replaced. After approval, CHANGE_SET_EXECUTE applies exactly the reviewed change set.",
+      "whyWrong": {
+        "A": "CREATE_UPDATE applies the changes right away, so the approval comes after production has already changed.",
+        "C": "Linters check the template for errors and risky patterns, but they don't show the difference against the live stack.",
+        "D": "Reviewers approve without seeing any change list, and REPLACE_ON_FAILURE deletes and recreates the stack if it fails, which is dangerous in production."
+      }
+    },
+    {
+      "id": "m2-q05", "domain": 2, "topic": "StackSets operation preferences",
+      "question": "A security team uses a service-managed StackSet to roll out an updated IAM role to 300 accounts in 4 Regions. The last update took over 9 hours, because it deployed to one account at a time, Region by Region. It also stopped completely when 2 accounts failed because of a local naming conflict.\n\nWhich TWO changes will make future rollouts much faster while still tolerating a few account failures? (Choose TWO.)",
+      "options": {
+        "A": "Switch the StackSet from service-managed to self-managed permissions.",
+        "B": "Raise the maximum concurrent accounts (for example, as a percentage) and set a failure tolerance above zero.",
+        "C": "Enable termination protection on the stack instances.",
+        "D": "Set Region concurrency to Parallel so that all Regions are deployed at the same time.",
+        "E": "Replace the StackSet with 300 separate stacks deployed by a CodePipeline in each account."
+      },
+      "correct": ["B", "D"], "choose": 2,
+      "explanation": "StackSet operation preferences control speed and resilience. Maximum concurrent accounts (count or %) sets how many accounts deploy at once in each Region. Failure tolerance (count or %) sets how many failures are allowed before the operation stops. Region concurrency type PARALLEL deploys Regions at the same time instead of one by one. Note: in the default strict mode, concurrency is capped at failure tolerance + 1; the newer soft failure tolerance concurrency mode removes that cap. Check the current CloudFormation docs.",
+      "whyWrong": {
+        "A": "The permission model doesn't change deployment speed, and you would lose automatic deployment to new accounts.",
+        "C": "Termination protection only stops a stack from being deleted. It has no effect on rollout speed or failure handling.",
+        "E": "This is a huge operational burden compared to adjusting the StackSet's operation preferences."
+      }
+    },
+    {
+      "id": "m2-q06", "domain": 2, "topic": "Automated CloudFormation drift detection",
+      "question": "Engineers sometimes change production resources by hand in the console, which makes CloudFormation stacks drift from their templates. The platform team wants every stack in the account checked for drift automatically and on a schedule, with a notification whenever a stack has drifted, using managed services as much as possible.\n\nWhich solution meets this requirement?",
+      "options": {
+        "A": "Create a CloudTrail trail and an alarm on any API call that does not come from the CloudFormation service principal.",
+        "B": "Apply a stack policy to every stack that denies Update:* on all resources.",
+        "C": "Enable termination protection on all stacks and review the CloudFormation console every week.",
+        "D": "Turn on the AWS Config managed rule cloudformation-stack-drift-detection-check, and send NON_COMPLIANT evaluations to an SNS topic through an EventBridge rule."
+      },
+      "correct": ["D"], "choose": 1,
+      "explanation": "The managed Config rule runs CloudFormation drift detection on your stacks (it needs an IAM role passed as a rule parameter) and marks drifted stacks NON_COMPLIANT. An EventBridge rule on Config compliance change events can notify SNS, or trigger SSM Automation remediation.",
+      "whyWrong": {
+        "A": "This is noisy, because many legitimate API calls don't come from CloudFormation. It also never compares resources against their templates.",
+        "B": "Stack policies only control updates made THROUGH CloudFormation. They do nothing to stop console changes or to detect drift.",
+        "C": "This is manual, and termination protection has nothing to do with drift."
+      }
+    },
+    {
+      "id": "m2-q07", "domain": 2, "topic": "CDK cross-account bootstrapping",
+      "question": "A team uses the AWS CDK. Their CDK Pipelines application runs in a Tooling account (111111111111) and must deploy stacks into a Prod account (222222222222) in eu-west-1. Deployments to Prod fail because the pipeline cannot assume the CDK deployment roles in Prod.\n\nWhat should the DevOps engineer do?",
+      "options": {
+        "A": "Run cdk bootstrap only in the Tooling account, passing the Prod account ID as a parameter.",
+        "B": "Create an IAM user in Prod and store its access keys in AWS Secrets Manager in the Tooling account for the pipeline to use.",
+        "C": "Bootstrap the Prod account in eu-west-1 with cdk bootstrap --trust 111111111111 and --cloudformation-execution-policies set to the policy that deployments should use.",
+        "D": "Run cdk synth in the Prod account and upload the cloud assembly to the Tooling account's S3 bucket."
+      },
+      "correct": ["C"], "choose": 1,
+      "explanation": "Every target environment (account + Region) must be bootstrapped. Bootstrapping creates the staging bucket, the ECR repository and the deploy, file-publishing, image-publishing, lookup and CloudFormation execution roles. --trust lets the Tooling account assume those roles, and --cloudformation-execution-policies sets what the CloudFormation execution role may do. You must specify it explicitly when trusting another account.",
+      "whyWrong": {
+        "A": "Bootstrapping happens in each target account/Region. Bootstrapping the Tooling account creates nothing in Prod.",
+        "B": "Long-lived access keys are an anti-pattern, and CDK's role-based bootstrap model exists to avoid them.",
+        "D": "Where you synthesize makes no difference. The problem is that no trusted roles exist in Prod."
+      }
+    },
+    {
+      "id": "m2-q08", "domain": 2, "topic": "SSM Automation across accounts and Regions",
+      "question": "A central operations account must run an SSM Automation runbook (AWS-StopEC2Instance) that stops idle development EC2 instances in 40 accounts across 3 Regions. It should be started from one place with rate control.\n\nWhich TWO steps are required? (Choose TWO.)",
+      "options": {
+        "A": "Install the SSM Agent on a jump host in each target account to relay the runbook.",
+        "B": "Share the runbook with every account through AWS RAM before running it.",
+        "C": "Create the AWS-SystemsManager-AutomationAdministrationRole IAM role in the central account.",
+        "D": "Create a State Manager association in each target account to receive the runbook.",
+        "E": "Create the AWS-SystemsManager-AutomationExecutionRole IAM role in every target account, trusting the central account (for example, deployed with a StackSet)."
+      },
+      "correct": ["C", "E"], "choose": 2,
+      "explanation": "Multi-account, multi-Region Automation runs from a central account (management or delegated administrator) using TargetLocations, with concurrency and error thresholds. The administration role in the central account assumes the execution role in each target account and Region. AWS provides CloudFormation templates for both roles, and the execution role is usually rolled out with StackSets.",
+      "whyWrong": {
+        "A": "Automation is a service-side engine that works through IAM roles. No relay host is involved.",
+        "B": "AWS-owned runbooks are already available in every account. Custom documents are shared through SSM document sharing, not AWS RAM.",
+        "D": "State Manager is a separate feature for keeping a desired state, and it isn't needed to run Automation centrally."
+      }
+    },
+    {
+      "id": "m2-q09", "domain": 3, "topic": "RDS Multi-AZ DB cluster",
+      "question": "A company runs Amazon RDS for PostgreSQL as a Multi-AZ DB instance deployment. During last month's failover, the application was unavailable for about 90 seconds. The reporting team also wants to run read-only queries without loading the primary. The company wants faster failover and readable standbys without changing the database engine.\n\nWhich solution meets these requirements?",
+      "options": {
+        "A": "Keep the Multi-AZ DB instance deployment and send reporting queries to the standby instance's endpoint.",
+        "B": "Add two cross-Region read replicas and promote one by hand when the primary fails.",
+        "C": "Migrate to Amazon Aurora Serverless v2 in a single Availability Zone.",
+        "D": "Move to a Multi-AZ DB cluster deployment (one writer plus two readable standbys in different AZs) and point reporting at the reader endpoint."
+      },
+      "correct": ["D"], "choose": 1,
+      "explanation": "An RDS Multi-AZ DB cluster (for MySQL and PostgreSQL) has a writer and two readable standbys in three AZs, using semi-synchronous replication. Failover is typically under 35 seconds, and a reader endpoint spreads read traffic across the standbys. Check the docs for supported versions and instance classes, and for how to migrate from a Multi-AZ DB instance.",
+      "whyWrong": {
+        "A": "In a Multi-AZ DB instance deployment, the standby is NOT readable. It exists only for failover.",
+        "B": "Read replicas use asynchronous replication and manual promotion. That is slower, can lose data, and isn't automatic failover.",
+        "C": "This changes the engine to Aurora, and running in a single AZ reduces availability."
+      }
+    },
+    {
+      "id": "m2-q10", "domain": 3, "topic": "AWS Elastic Disaster Recovery",
+      "question": "A company runs 60 on-premises Windows and Linux servers on VMware for a line-of-business application. It needs a DR site in AWS with an RPO of seconds and an RTO of minutes, low cost while idle, and the ability to run non-disruptive recovery drills.\n\nWhich solution meets these requirements?",
+      "options": {
+        "A": "AWS Application Migration Service with a one-time cutover to AWS.",
+        "B": "AWS Backup for VMware with daily backups copied to an AWS Region.",
+        "C": "AWS Elastic Disaster Recovery (AWS DRS), with the replication agent on each server replicating to a low-cost staging area, and recovery instances launched during a drill or a disaster.",
+        "D": "A warm standby of full-size EC2 instances running 24/7, with a nightly rsync from on premises."
+      },
+      "correct": ["C"], "choose": 1,
+      "explanation": "AWS DRS replicates block-level changes continuously, which gives an RPO of seconds, into a low-cost staging area of small instances and EBS volumes. Recovery instances launch in minutes, drills don't affect the source servers, and failback is supported.",
+      "whyWrong": {
+        "A": "Application Migration Service is for one-time migrations, not ongoing disaster recovery.",
+        "B": "Daily backups mean an RPO of up to 24 hours, and restoring 60 servers takes hours.",
+        "D": "It's expensive to run all the time, and nightly rsync gives an RPO of hours, not seconds."
+      }
+    },
+    {
+      "id": "m2-q11", "domain": 3, "topic": "Scaling SQS workers on backlog per instance",
+      "question": "Worker EC2 instances in an Auto Scaling group process jobs from an Amazon SQS queue. Each job takes about 10 seconds, and the business requires that a new job waits no more than about 2 minutes. Scaling on CPU utilization reacts too late during bursts and leaves idle instances running at night.\n\nWhich TWO actions implement the AWS-recommended scaling approach? (Choose TWO.)",
+      "options": {
+        "A": "Create a step scaling policy on the queue's NumberOfMessagesSent metric.",
+        "B": "Publish a custom CloudWatch metric for backlog per instance: ApproximateNumberOfMessagesVisible divided by the number of InService instances.",
+        "C": "Increase the queue's visibility timeout to 12 hours so that jobs are never processed twice.",
+        "D": "Switch to an SQS FIFO queue so that messages are processed in order.",
+        "E": "Create a target tracking scaling policy on the backlog-per-instance metric with a target of about 12 messages (120 seconds of acceptable latency ÷ 10 seconds per job)."
+      },
+      "correct": ["B", "E"], "choose": 2,
+      "explanation": "AWS recommends scaling queue workers on backlog per instance, not on raw queue length or CPU. Target = acceptable latency ÷ average processing time = 120 ÷ 10 = 12 messages per instance. Target tracking then adds or removes instances to hold that ratio, scaling out quickly in bursts and in at night.",
+      "whyWrong": {
+        "A": "NumberOfMessagesSent measures how fast messages arrive, not the backlog compared to current capacity, so it doesn't track whether jobs are waiting too long.",
+        "C": "The visibility timeout should be a little longer than the processing time. 12 hours would delay retries of failed jobs and has no effect on scaling.",
+        "D": "Nothing requires ordering, and FIFO queues limit throughput. This doesn't solve scaling."
+      }
+    },
+    {
+      "id": "m2-q12", "domain": 4, "topic": "CloudWatch Contributor Insights",
+      "question": "An Amazon API Gateway REST API writes JSON access logs to CloudWatch Logs. The operations team wants a dashboard widget that continuously shows the top 10 client IP addresses and API keys causing 4XX errors, without running queries by hand or writing code.\n\nWhich solution meets this requirement with the LEAST effort?",
+      "options": {
+        "A": "Create a metric filter for each client IP address.",
+        "B": "Schedule a CloudWatch Logs Insights query every minute from a Lambda function that writes the results to DynamoDB.",
+        "C": "Create a CloudWatch Contributor Insights rule on the access log group, keyed on the client IP and API key fields and filtered to 4XX status codes, and add it to a CloudWatch dashboard.",
+        "D": "Stream the logs to Amazon OpenSearch Service and build an OpenSearch Dashboards visualization."
+      },
+      "correct": ["C"], "choose": 1,
+      "explanation": "Contributor Insights analyzes structured log events (JSON or CLF) and produces a continuous top-N contributor time series, for example top IPs or top API keys. Rules can filter on fields, be added to dashboards, and have alarms. There is no code and nothing to query by hand.",
+      "whyWrong": {
+        "A": "You don't know the client IPs ahead of time, and one metric filter per IP doesn't scale.",
+        "B": "This is custom code plus storage, when a managed feature already does it.",
+        "D": "It works, but you run and pay for an OpenSearch domain and the pipeline. That's far more effort."
+      }
+    },
+    {
+      "id": "m2-q13", "domain": 4, "topic": "CloudWatch metric streams",
+      "question": "A company uses a third-party observability platform. It needs all CloudWatch metrics from its AWS accounts delivered to that platform continuously, with only a few minutes of delay, and without hitting CloudWatch API throttling limits.\n\nWhich solution should the DevOps engineer use?",
+      "options": {
+        "A": "A Lambda function that calls GetMetricData every minute for every metric and posts the results to the platform's API.",
+        "B": "CloudWatch metric streams with an Amazon Data Firehose delivery stream that sends to the partner's HTTP endpoint.",
+        "C": "Export CloudWatch metrics to Amazon S3 every day with CreateExportTask.",
+        "D": "Install the CloudWatch agent and configure it to send metrics directly to the third-party platform."
+      },
+      "correct": ["B"], "choose": 1,
+      "explanation": "Metric streams push CloudWatch metrics continuously, in near real time, through Amazon Data Firehose to S3 or to partner HTTP endpoints (many observability vendors are supported). You can include or exclude namespaces and metrics, and choose JSON or OpenTelemetry format. Nothing polls the API.",
+      "whyWrong": {
+        "A": "Polling every metric at scale hits API limits, costs a lot, and is custom code.",
+        "C": "CreateExportTask exports CloudWatch LOGS to S3, not metrics, and daily is far from continuous.",
+        "D": "The agent collects OS and application metrics on instances. It doesn't forward AWS service metrics such as ELB, RDS or Lambda."
+      }
+    },
+    {
+      "id": "m2-q14", "domain": 4, "topic": "CloudWatch cross-account observability",
+      "question": "A company has 50 workload accounts in AWS Organizations. The SRE team wants one monitoring account where they can search and correlate metrics, logs and X-Ray traces from all workload accounts. New accounts must be included automatically, with the LEAST effort.\n\nWhich TWO actions should be taken? (Choose TWO.)",
+      "options": {
+        "A": "Create a Kinesis data stream in the monitoring account and subscription filters in every workload account.",
+        "B": "Create IAM users for the SRE team in each workload account and switch between accounts in the console.",
+        "C": "In the monitoring account, create a CloudWatch cross-account observability sink and allow the organization to link to it.",
+        "D": "Link every workload account to the sink, for example by deploying the provided CloudFormation template with a service-managed StackSet that auto-deploys to the organization.",
+        "E": "Configure CloudWatch metric streams in each account that send to the monitoring account."
+      },
+      "correct": ["C", "D"], "choose": 2,
+      "explanation": "CloudWatch cross-account observability (Observability Access Manager) uses a sink in the monitoring account and links from the source accounts. You choose which data types to share: metrics, logs, traces and more. Rolling out the link with an organization-wide StackSet covers new accounts automatically, and the monitoring account then queries everything natively.",
+      "whyWrong": {
+        "A": "This copies logs only (not metrics or traces), costs more and needs more setup.",
+        "B": "There's no unified view, and IAM users in 50 accounts are a security and maintenance problem.",
+        "E": "Metric streams send to Firehose destinations, not into another account's CloudWatch, and they carry metrics only."
+      }
+    },
+    {
+      "id": "m2-q15", "domain": 5, "topic": "Cross-account EventBridge event bus",
+      "question": "The security team wants specific events from 120 member accounts (EC2 Auto Scaling launch failures, and CloudTrail management events for IAM changes) delivered to a central custom event bus in a Security account. Rules on that bus route the events to on-call tools. New accounts must be covered automatically.\n\nWhich TWO steps are needed? (Choose TWO.)",
+      "options": {
+        "A": "Create an SNS topic in each member account and subscribe the central event bus to it.",
+        "B": "Add a resource-based policy to the central event bus that allows events:PutEvents from the organization by using the aws:PrincipalOrgID condition.",
+        "C": "In each member account, create an EventBridge rule on the default event bus that matches the events and targets the central event bus ARN, using an IAM role that allows events:PutEvents. Deploy it to all accounts with a service-managed StackSet.",
+        "D": "Turn on an organization trail in CloudTrail, which automatically delivers all events to the central event bus.",
+        "E": "Create an SQS queue in the Security account and have each member account's rule poll it."
+      },
+      "correct": ["B", "C"], "choose": 2,
+      "explanation": "Cross-account EventBridge needs both a sender and a receiver: the central bus's resource policy allows PutEvents from the organization, and each member account's rule targets the bus ARN through a role. A service-managed StackSet with automatic deployment adds the rule to new accounts. Note that CloudTrail management events arrive on each account's default bus as 'AWS API Call via CloudTrail' events when a trail is enabled.",
+      "whyWrong": {
+        "A": "An EventBridge bus cannot subscribe to an SNS topic.",
+        "D": "An organization trail delivers to S3 (and optionally CloudWatch Logs), not to an event bus in another account.",
+        "E": "SQS is a queue, not an event router, and rules don't 'poll' queues. This design is backwards."
+      }
+    },
+    {
+      "id": "m2-q16", "domain": 5, "topic": "Step Functions callback with task token",
+      "question": "An automated incident workflow in AWS Step Functions (Standard) isolates a compromised EC2 instance. It then must PAUSE until a security engineer approves or rejects terminating it. Approval can take up to 2 days, and the workflow should continue as soon as the decision is made. The solution must not pay for idle compute while waiting.\n\nWhich approach should the DevOps engineer use?",
+      "options": {
+        "A": "A Task state that invokes a Lambda function which polls a DynamoDB table every minute until the decision is recorded.",
+        "B": "A Task state using the .waitForTaskToken integration pattern. It sends the task token in an SNS email with approve/reject links to API Gateway, which calls SendTaskSuccess or SendTaskFailure.",
+        "C": "A Wait state of 48 hours, followed by a Choice state that reads the decision from Parameter Store.",
+        "D": "An Express workflow with a Map state that retries until approval."
+      },
+      "correct": ["B"], "choose": 1,
+      "explanation": "The callback pattern (.waitForTaskToken) pauses the execution without any running compute. Standard workflows can wait up to a year. The workflow continues the moment the approver's action calls SendTaskSuccess or SendTaskFailure with the token. Add a timeout (TimeoutSeconds or HeartbeatSeconds) so it can't wait forever.",
+      "whyWrong": {
+        "A": "Lambda runs for at most 15 minutes, and polling for days wastes invocations and money.",
+        "C": "It always waits the full 48 hours, even if the approval comes in 5 minutes, so it isn't responsive.",
+        "D": "Express workflows run for at most 5 minutes, so they cannot wait days for a person."
+      }
+    },
+    {
+      "id": "m2-q17", "domain": 5, "topic": "Lambda SQS event source maximum concurrency",
+      "question": "A Lambda function consumes an SQS standard queue and writes to an Amazon RDS database. During a traffic burst, Lambda scaled to hundreds of concurrent executions and used up all the database connections. The team then set reserved concurrency to 20 on the function, but now many messages land in the dead-letter queue even though they were never processed.\n\nWhat should the DevOps engineer do to limit concurrency without sending messages to the DLQ prematurely?",
+      "options": {
+        "A": "Increase the queue's maxReceiveCount to 100 and keep the reserved concurrency.",
+        "B": "Remove the reserved concurrency limit and set maximum concurrency on the SQS event source mapping to 20.",
+        "C": "Set provisioned concurrency on the function to 20.",
+        "D": "Switch to an SQS FIFO queue with a single message group ID."
+      },
+      "correct": ["B"], "choose": 1,
+      "explanation": "With reserved concurrency, the SQS pollers keep receiving messages and then get throttled when they invoke the function. Each throttled message goes back to the queue with a higher receive count, so it can reach the DLQ without ever being processed. Maximum concurrency on the event source mapping limits how many invocations the pollers start, so there is no throttling. Adding RDS Proxy would also help with connection pooling.",
+      "whyWrong": {
+        "A": "This only hides the symptom. Throttles still happen and messages are delayed, and a big enough burst can still reach the DLQ.",
+        "C": "Provisioned concurrency pre-warms execution environments. It does not cap concurrency.",
+        "D": "A single message group processes everything one at a time, which destroys throughput. That isn't the goal."
+      }
+    },
+    {
+      "id": "m2-q18", "domain": 6, "topic": "ABAC with session tags",
+      "question": "A company is moving to attribute-based access control (ABAC). Developers sign in through IAM Identity Center, and their sessions carry a 'project' session tag from the identity provider. Developers must manage only EC2 instances whose project tag matches their own, and any instance they launch must be tagged with their own project value.\n\nWhich TWO policy elements achieve this? (Choose TWO.)",
+      "options": {
+        "A": "For actions on existing instances, allow them only when aws:ResourceTag/project equals ${aws:PrincipalTag/project}.",
+        "B": "Allow ec2:* only when aws:SourceIp is in the corporate CIDR range.",
+        "C": "Create one IAM role per project that lists that project's instance ARNs explicitly.",
+        "D": "For ec2:RunInstances and ec2:CreateTags, allow them only when aws:RequestTag/project equals ${aws:PrincipalTag/project}, and deny changing or removing the project tag otherwise.",
+        "E": "Use an SCP that allows ec2:* only for the matching project tag."
+      },
+      "correct": ["A", "D"], "choose": 2,
+      "explanation": "ABAC compares the principal's tags with the resource's tags (aws:ResourceTag) for existing resources, and with the tags in the request (aws:RequestTag) when resources are created or tagged. One policy then works for every project, with no changes as projects are added. Also stop users from retagging resources into another project.",
+      "whyWrong": {
+        "B": "A network condition says nothing about which project a resource belongs to.",
+        "C": "This is role-based access control. The number of policies grows with every project, which is exactly what ABAC avoids.",
+        "E": "SCPs never grant permissions. They only limit the maximum that IAM policies can allow."
+      }
+    },
+    {
+      "id": "m2-q19", "domain": 6, "topic": "ACM certificates for CloudFront and ALB",
+      "question": "A web application uses Amazon CloudFront in front of an Application Load Balancer in eu-west-1. Both must serve HTTPS for app.example.com (hosted in Route 53), and certificates must renew automatically with no manual work.\n\nWhich solution meets these requirements?",
+      "options": {
+        "A": "Request one public ACM certificate in eu-west-1 and attach it to both CloudFront and the ALB.",
+        "B": "Request public ACM certificates with DNS validation, one in us-east-1 for CloudFront and one in eu-west-1 for the ALB, and create the validation CNAME records in Route 53.",
+        "C": "Import a third-party certificate into ACM in us-east-1 and attach it to both CloudFront and the ALB.",
+        "D": "Request public ACM certificates with email validation in both Regions."
+      },
+      "correct": ["B"], "choose": 1,
+      "explanation": "CloudFront only uses ACM certificates from us-east-1 (N. Virginia), while an ALB needs a certificate in its own Region. With DNS validation, ACM renews public certificates automatically as long as the CNAME record stays in place.",
+      "whyWrong": {
+        "A": "CloudFront cannot use a certificate from eu-west-1.",
+        "C": "ACM does not renew imported certificates automatically, and the ALB needs a certificate in eu-west-1 anyway.",
+        "D": "Email validation needs a person to approve each renewal, so it isn't hands-off."
+      }
+    },
+    {
+      "id": "m2-q20", "domain": 6, "topic": "Amazon Inspector across the organization",
+      "question": "A company wants continuous vulnerability scanning of EC2 instances, container images in Amazon ECR, and Lambda functions across all 90 accounts in its organization, including new accounts. Findings must go to AWS Security Hub, with the LEAST operational effort.\n\nWhich solution meets these requirements?",
+      "options": {
+        "A": "Enable Amazon Macie in every account with automated sensitive data discovery.",
+        "B": "Run a weekly SSM Run Command job that installs and runs an open-source scanner on every instance.",
+        "C": "Enable GuardDuty Malware Protection in every account.",
+        "D": "Designate a delegated administrator for Amazon Inspector, enable EC2, ECR and Lambda scanning with auto-enable for new member accounts, and turn on the Inspector integration in Security Hub."
+      },
+      "correct": ["D"], "choose": 1,
+      "explanation": "Amazon Inspector continuously scans EC2 (through the SSM Agent, or agentless), ECR images (enhanced scanning) and Lambda functions for software vulnerabilities (CVEs) and network exposure. A delegated administrator can turn it on for every account and auto-enable new ones, and findings flow into Security Hub.",
+      "whyWrong": {
+        "A": "Macie finds sensitive data such as PII in S3. It doesn't scan for software vulnerabilities.",
+        "B": "This is custom, high-maintenance, and misses ECR images and Lambda functions.",
+        "C": "GuardDuty Malware Protection looks for malware, not unpatched CVEs, and doesn't cover ECR images or Lambda functions."
+      }
+    }
+  ]
+}

@@ -1,0 +1,459 @@
+{
+  "title": "Mock A – 20 questions",
+  "questions": [
+    {
+      "id": "q01",
+      "domain": 1,
+      "topic": "CodeArtifact central repository",
+      "question": "A company has 40 AWS accounts in AWS Organizations. Development teams in every account build Node.js services and currently pull packages directly from the public npm registry. After a supply-chain incident, the security team requires that all npm packages come from a single, centrally governed source that caches approved public packages, and that every account in the organization can read from it.\n\nWhich solution meets these requirements with the LEAST operational overhead?",
+      "options": {
+        "A": "Run a Sonatype Nexus repository on an EC2 Auto Scaling group in a shared services account that proxies npmjs.com, and share its internal Application Load Balancer with the other accounts by using AWS RAM.",
+        "B": "Create a private Amazon ECR repository in a shared services account, push the npm packages to it as OCI artifacts, and add a repository policy that grants the organization read access.",
+        "C": "Create an AWS CodeArtifact domain and repository in a shared services account. Add an upstream repository with an external connection to npmjs. Add domain and repository resource policies that allow principals whose aws:PrincipalOrgID matches the organization. Developers run aws codeartifact login --tool npm.",
+        "D": "Mirror the required packages into an S3 bucket configured for static website hosting and set the npm registry URL in every project to the bucket's website endpoint."
+      },
+      "correct": [
+        "C"
+      ],
+      "choose": 1,
+      "explanation": "CodeArtifact is a fully managed package repository that speaks the native npm protocol. An upstream repository with an external connection to npmjs fetches and caches public packages on first request, so you get one governed source. A domain policy (for GetAuthorizationToken) and a repository policy (for reading packages) using the aws:PrincipalOrgID condition give every account in the organization access without listing account IDs. There are no servers to run.",
+      "whyWrong": {
+        "A": "It works, but you own the servers, patching, scaling, storage and availability. That's far more overhead. Also, AWS RAM cannot share an Application Load Balancer.",
+        "B": "npm clients cannot use Amazon ECR as an npm registry. ECR stores container images and OCI artifacts, not npm packages behind the npm registry API.",
+        "D": "An S3 website endpoint is not an npm registry. It has no package metadata API and no authentication, it is HTTP-only and public, and mirroring would be manual."
+      }
+    },
+    {
+      "id": "q02",
+      "domain": 1,
+      "topic": "Elastic Beanstalk deployment policies",
+      "question": "An application runs on AWS Elastic Beanstalk in a load-balanced environment with 12 instances. Recent deployments with the Rolling policy left the environment running a mix of old and new versions after a batch failed, and recovery needed a second full deployment.\n\nThe team wants new deployments to keep full capacity throughout. If the new version fails health checks, it must be rolled back quickly by simply terminating the new instances, without creating a new environment or changing DNS.\n\nWhich deployment policy should the DevOps engineer configure?",
+      "options": {
+        "A": "All at once",
+        "B": "Rolling with additional batch",
+        "C": "Blue/green deployment by cloning the environment and using Swap environment URLs",
+        "D": "Immutable"
+      },
+      "correct": [
+        "D"
+      ],
+      "choose": 1,
+      "explanation": "Immutable deployments launch a full set of new instances in a temporary Auto Scaling group behind the same load balancer. Only when they pass health checks are they moved into the original group, and the old instances are terminated. If they fail, Elastic Beanstalk terminates the temporary group, so the old instances keep serving traffic untouched. Capacity never drops, the environment stays the same, and DNS does not change.",
+      "whyWrong": {
+        "A": "It deploys to every instance at once, which causes downtime, and a failure leaves the whole environment broken.",
+        "B": "It keeps capacity, but it still updates existing instances in batches. A failure leaves mixed versions and you have to redeploy, which is exactly the problem described.",
+        "C": "Blue/green in Elastic Beanstalk needs a second environment and a CNAME swap, which is a DNS change. The requirement rules out both."
+      }
+    },
+    {
+      "id": "q03",
+      "domain": 1,
+      "topic": "CodeDeploy Lambda hooks and alarm rollback",
+      "question": "A team deploys an AWS Lambda function with AWS CodeDeploy using the LambdaCanary10Percent5Minutes deployment configuration. Before ANY production traffic shifts to the new version, the team must run automated integration tests that invoke the new version directly. During the canary window, the deployment must roll back automatically if the function's error rate rises.\n\nWhich TWO actions should the DevOps engineer take? (Choose TWO.)",
+      "options": {
+        "A": "Add a BeforeAllowTraffic hook to the AppSpec file that runs a validation Lambda function. The function invokes the new version and reports Succeeded or Failed by calling PutLifecycleEventHookExecutionStatus.",
+        "B": "Add a ValidateService hook to the AppSpec file that runs the integration test script.",
+        "C": "Set the function's reserved concurrency to 10% of the account limit for the duration of the deployment.",
+        "D": "Create a CloudWatch alarm on the Errors metric for the function alias, add it to the deployment group, and enable automatic rollback when an alarm threshold is met.",
+        "E": "Add an AfterAllowTraffic hook that runs the integration tests and calls PutLifecycleEventHookExecutionStatus."
+      },
+      "correct": [
+        "A",
+        "D"
+      ],
+      "choose": 2,
+      "explanation": "For Lambda deployments, AppSpec supports only two hooks: BeforeAllowTraffic and AfterAllowTraffic. BeforeAllowTraffic runs before the alias shifts any traffic, so it is the place for pre-production tests, and the hook function must report back with PutLifecycleEventHookExecutionStatus. Automatic rollback while traffic is shifting comes from CloudWatch alarms attached to the deployment group with 'roll back when alarm thresholds are met' turned on.",
+      "whyWrong": {
+        "B": "ValidateService is a lifecycle event for EC2/on-premises deployments only. It does not exist for the Lambda compute platform.",
+        "C": "Reserved concurrency limits scaling. It does not test the new version or trigger a rollback.",
+        "E": "AfterAllowTraffic runs after traffic has already shifted, which is too late for 'before ANY production traffic'. It's useful for post-deployment checks."
+      }
+    },
+    {
+      "id": "q04",
+      "domain": 1,
+      "topic": "ECR cross-account image pull",
+      "question": "A company uses a central CI/CD account where AWS CodeBuild builds container images and pushes them to an Amazon ECR private repository in the same account. Amazon ECS services on AWS Fargate in three workload accounts must pull these images. The security team does not want images duplicated across accounts and wants access limited to the three workload accounts.\n\nWhich solution meets these requirements with the LEAST effort?",
+      "options": {
+        "A": "Configure ECR cross-account replication from the CI/CD account to each workload account.",
+        "B": "Add a repository policy to the ECR repository that allows the workload accounts' principals ecr:BatchGetImage, ecr:GetDownloadUrlForLayer and ecr:BatchCheckLayerAvailability. Make sure the ECS task execution role in each workload account has ECR pull permissions, including ecr:GetAuthorizationToken.",
+        "C": "Move the repository to Amazon ECR Public and reference the public image URI in the task definitions.",
+        "D": "Add a CodeBuild project in each workload account that pulls the image from the CI/CD account and pushes it to a local ECR repository."
+      },
+      "correct": [
+        "B"
+      ],
+      "choose": 1,
+      "explanation": "Cross-account pulls need permission on both sides. The repository policy (a resource policy) in the owning account grants the pull actions to the workload accounts, and the identity policy on the task execution role in each workload account allows the pull, including ecr:GetAuthorizationToken. The managed AmazonECSTaskExecutionRolePolicy already includes these actions. Images live in one place only.",
+      "whyWrong": {
+        "A": "Replication copies images into every account, which is exactly the duplication the security team wants to avoid.",
+        "C": "ECR Public makes images readable by anyone on the internet, which breaks the 'workload accounts only' requirement.",
+        "D": "This duplicates images and adds a build pipeline to every account. It's more effort and more cost."
+      }
+    },
+    {
+      "id": "q05",
+      "domain": 2,
+      "topic": "SCPs and the management account",
+      "question": "An organization in AWS Organizations has all features enabled. An administrator attaches a service control policy (SCP) to the root that denies ec2:RunInstances unless ec2:InstanceType matches t3.*.\n\nAfterwards, developers in member accounts correctly cannot launch m5 instances. However, an administrator using an IAM role in the management account can still launch m5.large instances.\n\nWhat explains this behavior?",
+      "options": {
+        "A": "SCPs can take up to 24 hours to propagate to all accounts in the organization.",
+        "B": "SCPs do not affect users or roles in the management account.",
+        "C": "The administrator role has an explicit Allow in its identity-based policy, which overrides the SCP's Deny.",
+        "D": "An SCP attached to the root applies only to OUs, so it must also be attached directly to each account."
+      },
+      "correct": [
+        "B"
+      ],
+      "choose": 1,
+      "explanation": "SCPs never restrict principals in the management account, wherever the policy is attached. That's one reason AWS recommends running no workloads in the management account and tightly controlling who can access it. In member accounts, SCPs set the maximum available permissions.",
+      "whyWrong": {
+        "A": "SCP changes take effect quickly (eventual consistency, usually seconds to minutes), not 24 hours. Besides, member accounts were already blocked.",
+        "C": "An explicit Deny always wins over an Allow, and an identity policy can never override an SCP. The real reason is that SCPs don't apply to the management account.",
+        "D": "An SCP attached to the root applies to every member account in the organization. No per-account attachment is needed."
+      }
+    },
+    {
+      "id": "q06",
+      "domain": 2,
+      "topic": "CloudFormation custom resources",
+      "question": "A CloudFormation stack includes a custom resource backed by a Lambda function that creates a DNS record with a third-party provider. When the team deletes the stack, it stays in DELETE_IN_PROGRESS for about an hour and then fails. CloudWatch Logs show the function was invoked with RequestType Delete and threw an unhandled exception because the record no longer existed.\n\nWhich TWO changes will stop the stack from hanging in the future? (Choose TWO.)",
+      "options": {
+        "A": "Increase the Lambda function timeout to 15 minutes.",
+        "B": "Handle the Delete request type explicitly and send a SUCCESS response to the pre-signed ResponseURL even when the record is already gone.",
+        "C": "Configure an SQS dead-letter queue on the Lambda function.",
+        "D": "Enable termination protection on the stack.",
+        "E": "Wrap the function logic in error handling that always sends a response (FAILED or SUCCESS) to the ResponseURL before the function exits, for example by using the cfn-response module in a try/finally block."
+      },
+      "correct": [
+        "B",
+        "E"
+      ],
+      "choose": 2,
+      "explanation": "CloudFormation waits for the custom resource to PUT a response to the pre-signed S3 ResponseURL. If the function crashes without responding, CloudFormation waits until the custom resource timeout (one hour by default) and then fails. The fix is to always respond: handle Delete idempotently (a resource that is already gone counts as success) and catch every error so FAILED is sent instead of nothing. Note: custom resources now also support a ServiceTimeout property to shorten the wait. Check the current CloudFormation docs.",
+      "whyWrong": {
+        "A": "The function failed quickly with an exception, not a timeout. A longer timeout still sends no response.",
+        "C": "A DLQ only catches failed asynchronous invocations. It sends nothing to CloudFormation, so the stack still hangs.",
+        "D": "Termination protection blocks stack deletion entirely. It does not fix the missing response."
+      }
+    },
+    {
+      "id": "q07",
+      "domain": 2,
+      "topic": "SSM Run Command rate control",
+      "question": "A DevOps engineer must run a one-time shell command on 300 Amazon Linux instances tagged Environment=Prod to rotate a local log file. All instances run the SSM Agent and have an instance profile with AmazonSSMManagedInstanceCore. The command must run on no more than 10% of instances at a time, stop if more than 5 instances fail, and save the full output to Amazon S3 for audit.\n\nWhich approach requires the LEAST operational effort?",
+      "options": {
+        "A": "Use Systems Manager Run Command with the AWS-RunShellScript document. Target the instances by tag, set the concurrency to 10% and the error threshold to 5, and configure output to an S3 bucket.",
+        "B": "Create a State Manager association with AWS-RunShellScript that runs every 30 minutes, and disable it after the first run.",
+        "C": "Use Session Manager to open a session to each instance and run the command, with session logging to S3.",
+        "D": "Write a Lambda function that connects to each instance over SSH in batches of 30, using a key pair stored in AWS Secrets Manager."
+      },
+      "correct": [
+        "A"
+      ],
+      "choose": 1,
+      "explanation": "Run Command is designed for ad-hoc, one-time actions at scale. Tag targeting, rate control (MaxConcurrency, MaxErrors) and S3 output are all built in. Remember that the instance profile also needs s3:PutObject on the output bucket, because AmazonSSMManagedInstanceCore does not grant it.",
+      "whyWrong": {
+        "B": "State Manager keeps a desired state by running on a schedule. Using it for a one-off job and then disabling it is a workaround, not the intended tool.",
+        "C": "Opening 300 interactive sessions by hand is slow and error-prone, and has no rate control or error threshold.",
+        "D": "This is custom code plus SSH key management and network access. It's the most effort of all the options."
+      }
+    },
+    {
+      "id": "q08",
+      "domain": 2,
+      "topic": "Service Catalog launch constraints",
+      "question": "A platform team wants data scientists in several accounts to launch Amazon SageMaker notebook instances, but only in pre-approved configurations: specific instance types, encrypted volumes and private subnets. The data scientists must NOT receive IAM permissions to create SageMaker, EC2 or IAM resources directly.\n\nWhich solution meets these requirements?",
+      "options": {
+        "A": "Grant the data scientists AmazonSageMakerFullAccess and attach an SCP that denies unapproved instance types.",
+        "B": "Deploy the approved configuration to each account with CloudFormation StackSets and let data scientists update the stack parameters.",
+        "C": "Publish a CloudFormation template as an AWS Service Catalog product in a portfolio shared with the accounts. Add a launch constraint with an IAM role that has the required permissions, and give data scientists permissions only for Service Catalog end-user actions.",
+        "D": "Create an IAM permissions boundary that allows only sagemaker:CreateNotebookInstance and attach it to the data scientists' roles."
+      },
+      "correct": [
+        "C"
+      ],
+      "choose": 1,
+      "explanation": "A Service Catalog launch constraint names an IAM role that Service Catalog assumes to provision the product. Users only need Service Catalog end-user permissions, never direct SageMaker/EC2/IAM permissions. The template fixes the approved configuration, and template constraints can further limit parameter values such as instance type.",
+      "whyWrong": {
+        "A": "It gives users direct, broad SageMaker permissions, which the requirement forbids. The SCP also only controls instance type, not encryption or subnets.",
+        "B": "Updating a stack means the user needs CloudFormation permissions plus the permissions for the underlying resources (unless a service role is forced). It also isn't self-service for new notebooks.",
+        "D": "A permissions boundary still leaves the user with direct create permissions, and it cannot enforce encrypted volumes or private subnets."
+      }
+    },
+    {
+      "id": "q09",
+      "domain": 3,
+      "topic": "Multi-Region active-active (DynamoDB global tables)",
+      "question": "A global gaming company runs its player-profile API in us-east-1 and eu-west-1. Players must be able to read and write their profile in the Region closest to them with single-digit-millisecond database latency. If one Region becomes unavailable, players must be routed to the other Region automatically, with at most a few seconds of recent writes lost.\n\nWhich TWO solutions together meet these requirements? (Choose TWO.)",
+      "options": {
+        "A": "Amazon Aurora Global Database with write forwarding enabled in the secondary Region.",
+        "B": "DynamoDB Streams in each Region with a Lambda function that copies changed items to a table in the other Region.",
+        "C": "DynamoDB global tables with replicas in both Regions.",
+        "D": "Route 53 latency-based routing records for the two Regional API endpoints, each associated with a health check.",
+        "E": "A Route 53 simple routing record that contains both Regional endpoints."
+      },
+      "correct": [
+        "C",
+        "D"
+      ],
+      "choose": 2,
+      "explanation": "DynamoDB global tables are multi-active: every replica accepts reads and writes locally, and replication is asynchronous, usually within about a second (the default eventual-consistency mode). Route 53 latency-based routing sends each player to the closest Region, and health checks take an unhealthy Region out of DNS answers automatically. Note: DynamoDB also offers multi-Region strong consistency (MRSC) for zero RPO. Check the docs for Region and feature limits.",
+      "whyWrong": {
+        "A": "Aurora Global Database has a single writer Region. Write forwarding sends writes from the secondary across Regions to the primary, adding cross-Region latency, so writes are not local or single-digit-ms.",
+        "B": "This is home-made replication. You'd own conflict handling, retries, loop prevention and monitoring, when global tables already do all of it.",
+        "E": "Simple routing cannot use health checks and returns the values in random order, so it gives neither latency-based routing nor automatic failover."
+      }
+    },
+    {
+      "id": "q10",
+      "domain": 3,
+      "topic": "Auto Scaling warm pools",
+      "question": "An e-commerce service runs on EC2 instances in an Auto Scaling group. New instances take about 7 minutes to become ready, because user data installs dependencies and downloads large assets to the EBS volume at first boot. Traffic spikes are sudden and unpredictable, and during spikes users see errors before new instances are ready.\n\nWhich solution reduces scale-out time in the MOST cost-effective way?",
+      "options": {
+        "A": "Add a warm pool to the Auto Scaling group with instances kept in the Stopped state, so pre-initialized instances can be started quickly when the group scales out.",
+        "B": "Raise the group's minimum capacity so it can handle peak traffic at all times.",
+        "C": "Add scheduled scaling actions that increase capacity every morning before business hours.",
+        "D": "Replace target tracking with step scaling that adds instances when CPU exceeds 40%."
+      },
+      "correct": [
+        "A"
+      ],
+      "choose": 1,
+      "explanation": "A warm pool keeps instances that have already run their slow first-boot initialization. In the Stopped state you pay only for EBS storage (and any Elastic IPs), not compute. On scale-out, a stopped instance starts in a fraction of the time, because the assets are already on its EBS volume. If the app needed in-memory state, the Hibernated state would preserve RAM.",
+      "whyWrong": {
+        "B": "Running peak capacity 24/7 is the most expensive option.",
+        "C": "The spikes are unpredictable, so a schedule won't line up with them.",
+        "D": "Scaling earlier still leaves a 7-minute boot, and a low CPU threshold over-provisions most of the time."
+      }
+    },
+    {
+      "id": "q11",
+      "domain": 3,
+      "topic": "AWS Backup cross-account copy and Vault Lock",
+      "question": "After a ransomware incident at a peer company, a financial services firm requires that backups of its Amazon RDS databases and EBS volumes be copied to a separate AWS account in a different Region. NO ONE, including the root user of that backup account, may delete the backups or shorten their retention for 1 year.\n\nWhich TWO actions meet these requirements? (Choose TWO.)",
+      "options": {
+        "A": "Create an AWS Backup plan in each workload account with a copy rule that copies recovery points to a backup vault in a central backup account in another Region, with cross-account backup enabled in AWS Organizations.",
+        "B": "Enable S3 Object Lock on the bucket where the RDS snapshots are stored.",
+        "C": "Set the RDS automated backup retention period to 35 days and enable cross-Region automated backup replication.",
+        "D": "Attach an IAM policy in the backup account that denies backup:DeleteRecoveryPoint to all IAM users.",
+        "E": "Apply AWS Backup Vault Lock in compliance mode to the destination vault with a minimum retention period of 365 days."
+      },
+      "correct": [
+        "A",
+        "E"
+      ],
+      "choose": 2,
+      "explanation": "AWS Backup copy rules can copy recovery points across accounts (inside the same organization) and across Regions in one step. Vault Lock in compliance mode becomes immutable once its grace period ends. After that, nobody, root user and AWS included, can delete the recovery points early or remove the lock. Also look at AWS Backup logically air-gapped vaults, a newer purpose-built option for this.",
+      "whyWrong": {
+        "B": "RDS snapshots are not stored in a customer-visible S3 bucket, so S3 Object Lock cannot protect them.",
+        "C": "Automated backups max out at 35 days, stay in the same account and can be deleted by an admin. That fails the 1-year, separate-account and immutable requirements.",
+        "D": "An IAM policy does not restrict the root user, and any administrator can change it. It is not immutable."
+      }
+    },
+    {
+      "id": "q12",
+      "domain": 4,
+      "topic": "X-Ray / OpenTelemetry tracing on Fargate",
+      "question": "A company runs 25 microservices on Amazon ECS with AWS Fargate. Users report occasional slow checkouts, and the team needs end-to-end request traces across services to find which downstream call adds latency.\n\nWhich TWO steps are required to send traces to AWS X-Ray? (Choose TWO.)",
+      "options": {
+        "A": "Install the CloudWatch agent on the Fargate hosts by using Systems Manager.",
+        "B": "Add the AWS Distro for OpenTelemetry (ADOT) collector, or the X-Ray daemon, as a sidecar container in each task definition.",
+        "C": "Instrument the application code with an OpenTelemetry or X-Ray SDK, and grant the ECS task role permissions such as xray:PutTraceSegments and xray:PutTelemetryRecords.",
+        "D": "Enable VPC Flow Logs on the task subnets and analyze them with CloudWatch Logs Insights.",
+        "E": "Turn on CloudTrail data events for Amazon ECS."
+      },
+      "correct": [
+        "B",
+        "C"
+      ],
+      "choose": 2,
+      "explanation": "Tracing needs code that creates and propagates trace context (SDK instrumentation), a local collector to buffer and forward spans (a sidecar on Fargate, since you have no host access), and IAM permission for the task role to write to X-Ray. Note: AWS now points new instrumentation toward OpenTelemetry/ADOT. Check the X-Ray docs for the current status of the X-Ray SDKs and daemon.",
+      "whyWrong": {
+        "A": "Fargate gives you no access to the underlying hosts, so you can't install agents on them. Anything extra runs as a container in the task.",
+        "D": "Flow logs record IP-level traffic metadata, not application requests or per-call latency.",
+        "E": "CloudTrail records AWS API calls, not your application's request paths."
+      }
+    },
+    {
+      "id": "q13",
+      "domain": 4,
+      "topic": "CloudWatch agent for memory and disk metrics",
+      "question": "A DevOps engineer must raise an alarm when memory utilization goes above 85% or root-volume usage goes above 90% on 400 EC2 instances (Linux and Windows) in one account. The configuration must be consistent across the fleet and easy to update.\n\nWhich solution requires the LEAST operational effort?",
+      "options": {
+        "A": "Enable EC2 detailed monitoring on all instances and create alarms on the MemoryUtilization metric.",
+        "B": "Add a cron job or scheduled task on each instance that calls aws cloudwatch put-metric-data every minute.",
+        "C": "Turn on AWS Compute Optimizer and create alarms from its memory recommendations.",
+        "D": "Store a CloudWatch agent configuration in Systems Manager Parameter Store. Install and configure the agent on all instances with Systems Manager (Distributor package plus a State Manager association that runs AmazonCloudWatch-ManageAgent), then create alarms on mem_used_percent and disk_used_percent."
+      },
+      "correct": [
+        "D"
+      ],
+      "choose": 1,
+      "explanation": "EC2 does not publish memory or disk usage by default, because those are inside the guest OS. The unified CloudWatch agent collects them. Keeping one config in Parameter Store and rolling it out with Systems Manager makes the fleet consistent, and updating means changing the parameter and re-running the association.",
+      "whyWrong": {
+        "A": "Detailed monitoring only changes the frequency of hypervisor-level metrics to 1 minute. There is no MemoryUtilization metric without an agent.",
+        "B": "Custom scripts on 400 servers are hard to keep consistent, update and monitor.",
+        "C": "Compute Optimizer gives rightsizing recommendations, not real-time alarms, and it only uses memory data when the CloudWatch agent is already installed."
+      }
+    },
+    {
+      "id": "q14",
+      "domain": 4,
+      "topic": "CloudTrail vs Config for change investigation",
+      "question": "At 03:10 an inbound rule allowing 0.0.0.0/0 on port 22 appeared on a production security group, and it was removed at 03:40. AWS Config is recording all resource types. The security team must find out WHICH IAM principal added the rule and see EXACTLY how the security group's rules looked before and after the change.\n\nWhich TWO AWS services or features provide this information with the LEAST effort? (Choose TWO.)",
+      "options": {
+        "A": "AWS CloudTrail event history, filtered for the AuthorizeSecurityGroupIngress event on that security group.",
+        "B": "VPC Flow Logs for the network interfaces that use the security group.",
+        "C": "Amazon GuardDuty findings for the account.",
+        "D": "The AWS Config resource timeline (configuration history) for the security group.",
+        "E": "AWS Trusted Advisor security checks."
+      },
+      "correct": [
+        "A",
+        "D"
+      ],
+      "choose": 2,
+      "explanation": "CloudTrail answers 'who did what, when, from where': the AuthorizeSecurityGroupIngress event shows the principal, the source IP and the request parameters. Event history covers the last 90 days of management events at no extra cost. Config answers 'what did the resource look like over time': its timeline shows the security group's configuration before and after, and links to the related CloudTrail event.",
+      "whyWrong": {
+        "B": "Flow logs show traffic that hit the interfaces, not who changed the rule or what the rules were.",
+        "C": "GuardDuty looks for threats. It may flag suspicious activity, but it is not a configuration history.",
+        "E": "Trusted Advisor runs point-in-time best-practice checks. It does not record who made a change or keep configuration history."
+      }
+    },
+    {
+      "id": "q15",
+      "domain": 5,
+      "topic": "ECS CannotPullContainerError in private subnets",
+      "question": "An ECS service on AWS Fargate runs in private subnets with no NAT gateway and no internet gateway route, for compliance reasons. After a redeployment, tasks fail to start with 'CannotPullContainerError: ... dial tcp ...: i/o timeout' when pulling from Amazon ECR in the same Region. The task execution role has the AmazonECSTaskExecutionRolePolicy attached.\n\nWhat should the DevOps engineer do to fix this while keeping the subnets private?",
+      "options": {
+        "A": "Attach the AmazonEC2ContainerRegistryReadOnly policy to the task role.",
+        "B": "Create interface VPC endpoints for com.amazonaws.<region>.ecr.api and com.amazonaws.<region>.ecr.dkr, plus a gateway VPC endpoint for Amazon S3. Enable private DNS and allow HTTPS from the tasks in the endpoint security groups.",
+        "C": "Enable assignPublicIp for the service's tasks.",
+        "D": "Increase the task's CPU and memory, because the image pull is timing out under load."
+      },
+      "correct": [
+        "B"
+      ],
+      "choose": 1,
+      "explanation": "An i/o timeout means a network path problem, not a permissions problem. Without NAT, the tasks need private endpoints: ecr.api for authentication and API calls, ecr.dkr for the Docker registry, and S3 because ECR stores image layers in S3. If the tasks use the awslogs driver, add a logs endpoint too, and a secretsmanager or ssm endpoint if they pull secrets.",
+      "whyWrong": {
+        "A": "A permissions problem would show an access-denied error, not a timeout. Also, the execution role pulls images, not the task role.",
+        "C": "A public IP is useless without an internet gateway route, and it would break the compliance requirement anyway.",
+        "D": "Task size does not affect network reachability to ECR."
+      }
+    },
+    {
+      "id": "q16",
+      "domain": 5,
+      "topic": "SNS to SQS fan-out",
+      "question": "When an order is placed, an order service must notify three independent consumers: billing, shipping and analytics. Each consumer is owned by a different team, scales independently, and may be down for maintenance for up to an hour. No order event may be lost, and every consumer must receive every event.\n\nWhich design is MOST appropriate?",
+      "options": {
+        "A": "Send each event to a single Amazon SQS standard queue that all three consumers poll.",
+        "B": "Publish to an Amazon SNS topic with three HTTPS subscriptions, one per consumer endpoint.",
+        "C": "Publish to an Amazon SNS topic and subscribe three Amazon SQS queues (one per consumer), each with its own dead-letter queue.",
+        "D": "Have the order service invoke the three consumers' Lambda functions synchronously."
+      },
+      "correct": [
+        "C"
+      ],
+      "choose": 1,
+      "explanation": "Fan-out from SNS to SQS gives every consumer its own durable buffer. Messages wait in each queue (retained for up to 14 days) while a consumer is down, and each team scales and fails on its own. An EventBridge rule with three SQS targets is an equally valid modern pattern.",
+      "whyWrong": {
+        "A": "With one queue, the consumers compete: each message goes to only one of them, so the others miss it.",
+        "B": "HTTPS endpoints have no buffer. If a consumer is down longer than the delivery retry policy, messages are dropped unless a DLQ is configured.",
+        "D": "Synchronous calls tightly couple the services. If one consumer is down, the order service fails or loses the event."
+      }
+    },
+    {
+      "id": "q17",
+      "domain": 5,
+      "topic": "CodeDeploy ApplicationStop failures",
+      "question": "A CodeDeploy deployment to an EC2 deployment group fails on every instance at the ApplicationStop lifecycle event. The engineer finds that the stop_server.sh script in the PREVIOUS (currently installed) revision has a bug. They have already fixed the script in the new revision, but redeploying the new revision still fails at ApplicationStop.\n\nWhat is the FASTEST way to get the new revision deployed?",
+      "options": {
+        "A": "Redeploy the new revision with the option to ignore ApplicationStop failures (--ignore-application-stop-failures), because ApplicationStop runs the script from the last successfully deployed revision.",
+        "B": "Increase the timeout of the ApplicationStop hook in the new revision's appspec.yml.",
+        "C": "Reinstall the CodeDeploy agent on all instances.",
+        "D": "Change the deployment configuration to CodeDeployDefault.AllAtOnce."
+      },
+      "correct": [
+        "A"
+      ],
+      "choose": 1,
+      "explanation": "ApplicationStop runs before the new revision is downloaded, so CodeDeploy uses the AppSpec file and scripts from the last successful revision on the instance. Fixing the script in the new revision cannot help this time. Telling CodeDeploy to ignore ApplicationStop failures lets this deployment through, and the next deployment then uses the fixed script.",
+      "whyWrong": {
+        "B": "The new appspec.yml isn't used for ApplicationStop at all, and the problem is a bug, not a timeout.",
+        "C": "The agent works fine. It is faithfully running a broken script.",
+        "D": "The deployment configuration only changes how many instances update at once. The same script fails everywhere."
+      }
+    },
+    {
+      "id": "q18",
+      "domain": 6,
+      "topic": "Cross-account KMS for S3 SSE-KMS",
+      "question": "Account A owns an S3 bucket encrypted with SSE-KMS using a customer managed key in account A. An analytics role in account B gets AccessDenied when it calls GetObject, even though the bucket policy already allows that role s3:GetObject.\n\nWhich TWO changes are required? (Choose TWO.)",
+      "options": {
+        "A": "Switch the bucket to the AWS managed key aws/s3 so that account B can use it.",
+        "B": "Update the KMS key policy in account A to allow the account B role (or account B) to use kms:Decrypt.",
+        "C": "Add an identity-based policy to the role in account B that allows kms:Decrypt on the key ARN in account A.",
+        "D": "Enable automatic key rotation on the KMS key.",
+        "E": "Create an SCP for account B that allows kms:Decrypt."
+      },
+      "correct": [
+        "B",
+        "C"
+      ],
+      "choose": 2,
+      "explanation": "Cross-account KMS needs both sides to allow the action: the key policy in the key's account must trust account B (or the specific role), AND the role's own IAM policy in account B must allow kms:Decrypt on that key ARN. S3 permissions alone are not enough with SSE-KMS, because S3 calls KMS on the caller's behalf.",
+      "whyWrong": {
+        "A": "You cannot edit the key policy of an AWS managed key, so it can never be shared across accounts.",
+        "D": "Rotation creates new key material but does not change who has access.",
+        "E": "SCPs never grant permissions. They only set the maximum that IAM policies can allow."
+      }
+    },
+    {
+      "id": "q19",
+      "domain": 6,
+      "topic": "IAM Identity Center with external IdP and SCIM",
+      "question": "A company with 80 AWS accounts in AWS Organizations uses Microsoft Entra ID as its corporate identity provider. Employees should sign in once with their corporate credentials and reach the accounts they need. Users and groups must stay in sync automatically when HR makes changes, with the LEAST ongoing administrative effort.\n\nWhich solution meets these requirements?",
+      "options": {
+        "A": "Create an IAM SAML identity provider and federated roles in each of the 80 accounts, and maintain the role mappings in Entra ID.",
+        "B": "Create IAM users in a central identity account and let them assume cross-account roles.",
+        "C": "Use Amazon Cognito user pools federated with Entra ID, and use identity pools to issue AWS credentials for each account.",
+        "D": "Enable IAM Identity Center in the organization's management account (optionally with a delegated administrator). Connect Entra ID as an external identity provider using SAML 2.0 with automatic provisioning through SCIM, and assign groups to accounts with permission sets."
+      },
+      "correct": [
+        "D"
+      ],
+      "choose": 1,
+      "explanation": "IAM Identity Center is the AWS-recommended way to manage workforce access across accounts in an organization. SAML 2.0 handles single sign-on, and SCIM provisions users and groups automatically when HR changes them in Entra ID. Permission sets are defined once and turned into roles in each assigned account for you.",
+      "whyWrong": {
+        "A": "Per-account SAML providers and roles across 80 accounts is the old, heavy-maintenance approach.",
+        "B": "IAM users mean long-term credentials and manual lifecycle management, with no corporate SSO.",
+        "C": "Cognito is meant for customer (app) identities, not workforce access to the AWS console and CLI across accounts."
+      }
+    },
+    {
+      "id": "q20",
+      "domain": 6,
+      "topic": "Firewall Manager WAF policies",
+      "question": "A company has 60 accounts with public-facing Application Load Balancers and Amazon CloudFront distributions, created by many teams. Security must make sure every current AND future ALB and CloudFront distribution in the organization is protected by a common set of AWS WAF rules (the AWS managed SQL injection rule group plus a rate-based rule), and that non-compliant resources are fixed automatically.\n\nWhich solution requires the LEAST operational effort?",
+      "options": {
+        "A": "Enable AWS Shield Advanced in every account and turn on automatic application layer DDoS mitigation.",
+        "B": "Use AWS Firewall Manager from a delegated administrator account to create AWS WAF policies with the required rule groups, scoped to the organization, with automatic remediation enabled.",
+        "C": "Deploy AWS Network Firewall in every VPC with stateful rules that block SQL injection.",
+        "D": "Use CloudFormation StackSets to deploy a web ACL into each account, and ask teams to associate it with their resources."
+      },
+      "correct": [
+        "B"
+      ],
+      "choose": 1,
+      "explanation": "Firewall Manager centrally applies WAF policies across the organization, including to resources created later, and can automatically associate the web ACL with in-scope resources that are non-compliant. Prerequisites: AWS Organizations, a Firewall Manager administrator account, and AWS Config enabled in the member accounts and Regions.",
+      "whyWrong": {
+        "A": "Shield Advanced is for DDoS protection. It does not enforce a common SQL-injection or rate-limit rule set, and it is costly per account.",
+        "C": "Network Firewall protects VPC traffic. It cannot attach to CloudFront and is not a WAF-rule manager for ALBs.",
+        "D": "This deploys the web ACL, but associating it is left to teams, and new resources aren't covered or fixed automatically."
+      }
+    }
+  ]
+}

@@ -1,0 +1,34 @@
+# Top level = production. [env.staging] = staging (separate Worker and separate database).
+name = "dop-c02-mock"
+main = "src/worker.js"
+compatibility_date = "2025-09-01"
+
+# App + question bank. Requests that match a file are served directly; everything else (/api/*) runs the Worker.
+[assets]
+directory = "./public"
+binding = "ASSETS"
+
+[observability]
+enabled = true
+
+[[d1_databases]]
+binding = "DB"
+database_name = "dop-c02-mock"
+# Replace with the id printed by: npx wrangler d1 create dop-c02-mock
+database_id = "00000000-0000-0000-0000-000000000000"
+migrations_dir = "migrations"
+
+# Uncomment and set your subdomain to serve on your own domain (zone must be on Cloudflare).
+# routes = [{ pattern = "dop.example.com", custom_domain = true }]
+
+[env.staging]
+name = "dop-c02-mock-staging"
+
+[[env.staging.d1_databases]]
+binding = "DB"
+database_name = "dop-c02-mock-staging"
+# Replace with the id printed by: npx wrangler d1 create dop-c02-mock-staging
+database_id = "00000000-0000-0000-0000-000000000001"
+migrations_dir = "migrations"
+
+# routes = [{ pattern = "dop-staging.example.com", custom_domain = true }]

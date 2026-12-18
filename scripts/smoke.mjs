@@ -1,0 +1,60 @@
+// End-to-end checks against a running deployment.
+//   node scripts/smoke.mjs <base-url>          public checks (safe against staging/production)
+//   node scripts/smoke.mjs <base-url> --auth   also signs in with the local dev login and exercises sync,
+//                                              idempotency, validation, reports and data deletion (wrangler dev only)
+const base = (process.argv[2] || "").replace(/\/$/, "");
+const withAuth = process.argv.includes("--auth");
+if (!/^https?:\/\//.test(base)) { console.error("Usage: node scripts/smoke.mjs <base-url> [--auth]"); process.exit(2); }
+
+const failures = [];
+const check = (name, ok, detail = "") => { console.log(`${ok ? "ok  " : "FAIL"} ${name}${ok ? "" : ` ${detail}`}`); if (!ok) failures.push(name); };
+let cookie = "";
+const req = (path, opt = {}) => fetch(base + path, { redirect: "manual", ...opt, headers: { ...(cookie && { cookie }), ...opt.headers } });
+const post = (path, body, origin = base, method = "POST") => req(path, { method, headers: { "content-type": "application/json", origin }, body: body === undefined ? undefined : typeof body === "string" ? body : JSON.stringify(body) });
+
+// Public surface
+const home = await req("/");
+const html = await home.text();
+check("home page loads", home.status === 200 && html.includes("DOP-C02"), `status ${home.status}`);
+check("security headers set", (home.headers.get("content-security-policy") || "").includes("frame-ancestors 'none'") && home.headers.get("x-content-type-options") === "nosniff");
+const app = await req("/app.js");
+check("app script loads", app.status === 200);
+const manifest = await (await req("/bank/manifest.json")).json();
+const bankIds = [];
+for (const f of manifest.files) {
+  const r = await req(`/bank/${f}`);
+  check(`bank file ${f}`, r.status === 200, `status ${r.status}`);
+  if (r.status === 200) (await r.json()).questions.forEach(q => bankIds.push(q.id));
+}
+const me = await (await req("/api/me")).json();
+check("/api/me answers for guests", me.user === null && Array.isArray(me.providers));
+check("progress needs sign-in", (await req("/api/progress")).status === 401);
+check("writes from other sites rejected", (await post("/api/attempts", {}, "https://evil.example")).status === 403);
+check("unknown API path is 404", (await req("/api/nope")).status === 404);
+
+if (withAuth) {
+  const login = await req("/api/auth/login/dev?name=smoke-test");
+  cookie = (login.headers.get("set-cookie") || "").match(/sid=[^;]+/)?.[0] || "";
+  check("dev sign-in sets an HttpOnly session", login.status === 302 && /HttpOnly/i.test(login.headers.get("set-cookie") || "") && !!cookie);
+  check("/api/me shows the user", (await (await req("/api/me")).json()).user?.name === "smoke-test");
+
+  const ids = bankIds.slice(0, 3), now = Date.now();
+  const attempt = { id: `smoke-${now}`, date: now, title: "Smoke test", mode: "exam", n: 3, c: 2, scaled: 700, used: 60,
+    dom: { 1: [2, 3] }, missed: [ids[2]], results: { [ids[0]]: 1, [ids[1]]: 1, [ids[2]]: 0 } };
+  check("attempt saved", (await post("/api/attempts", { attempts: [attempt] })).status === 200);
+  check("retried upload accepted", (await post("/api/attempts", { attempts: [attempt] })).status === 200);
+  const p = await (await req("/api/progress")).json();
+  check("retry not double-counted", p.attempts.length === 1 && p.qstats[ids[0]]?.seen === 1, JSON.stringify(p.qstats[ids[0]]));
+  check("missed question recorded", p.qstats[ids[2]]?.last_ok === 0);
+  check("unknown question id rejected", (await post("/api/attempts", { attempts: [{ ...attempt, id: `smoke-x-${now}`, results: { "not-in-bank": 1 } }] })).status === 400);
+  check("impossible score rejected", (await post("/api/attempts", { attempts: [{ ...attempt, id: `smoke-y-${now}`, c: 9 }] })).status === 400);
+  check("oversized batch rejected", (await post("/api/attempts", { attempts: Array(21).fill(attempt) })).status === 400);
+  check("invalid JSON rejected", (await post("/api/attempts", "{x")).status === 400);
+  check("report saved", (await post("/api/reports", { qid: ids[0], reason: "typo", text: "smoke test" })).status === 200);
+  check("report for unknown question rejected", (await post("/api/reports", { qid: "nope", reason: "typo", text: "" })).status === 400);
+  check("delete my data", (await post("/api/me", undefined, base, "DELETE")).status === 200);
+  check("session gone after delete", (await req("/api/progress")).status === 401);
+}
+
+console.log(failures.length ? `\n${failures.length} check(s) failed.` : "\nAll checks passed.");
+process.exit(failures.length ? 1 : 0);

@@ -1,0 +1,95 @@
+# Pull request: test only.
+# Push to main: test -> deploy staging -> smoke test staging -> (manual approval) -> deploy production -> smoke test production.
+name: CI/CD
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  WRANGLER_SEND_METRICS: "false"
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Validate question bank
+        run: node scripts/validate-bank.mjs
+      - name: Syntax check
+        run: node --check src/worker.js && node --check public/app.js && node --check public/validate.js
+      - name: Start local Worker with a fresh database
+        run: |
+          echo "DEV_LOGIN=1" > .dev.vars
+          npx wrangler d1 migrations apply dop-c02-mock --local
+          npx wrangler dev --port 8787 --ip 127.0.0.1 > wrangler.log 2>&1 &
+          for i in $(seq 1 60); do curl -sf http://127.0.0.1:8787/api/me > /dev/null && exit 0; sleep 1; done
+          cat wrangler.log; exit 1
+      - name: End-to-end tests (incl. sign-in, sync, delete)
+        run: node scripts/smoke.mjs http://127.0.0.1:8787 --auth
+      - name: Worker log on failure
+        if: failure()
+        run: cat wrangler.log
+
+  staging:
+    needs: test
+    # Deploys start once the repo variables point at real environments (see README, First deployment).
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && vars.STAGING_URL != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment:
+      name: staging
+      url: ${{ vars.STAGING_URL }}
+    concurrency: staging
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Apply database migrations (staging)
+        run: npx wrangler d1 migrations apply DB --env staging --remote
+      - name: Deploy (staging)
+        run: npx wrangler deploy --env staging --message "${{ github.sha }}"
+      - name: Smoke test (staging)
+        run: node scripts/smoke.mjs "${{ vars.STAGING_URL }}"
+
+  production:
+    needs: staging
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment:
+      name: production
+      url: ${{ vars.PRODUCTION_URL }}
+    concurrency: production
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Apply database migrations (production)
+        run: npx wrangler d1 migrations apply DB --remote
+      - name: Deploy (production)
+        run: npx wrangler deploy --message "${{ github.sha }}"
+      - name: Smoke test (production)
+        run: node scripts/smoke.mjs "${{ vars.PRODUCTION_URL }}"
