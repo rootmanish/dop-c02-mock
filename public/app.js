@@ -34,7 +34,7 @@ const isAns = q => (A.ans[q.id] || []).length === q.choose;
 function toast(m) { const t = document.createElement("div"); t.className = "toast"; t.setAttribute("role", "status"); t.textContent = m; document.body.appendChild(t); setTimeout(() => t.remove(), 2600); }
 let ovFn = null;
 function dialog(html, fn) { $("#ovl").innerHTML = `<div class="ov" role="dialog" aria-modal="true"><div>${html}</div></div>`; ovFn = fn; ($("#ovl textarea,#ovl select,#ovl [data-a=ovok]") || $("#ovl button")).focus(); }
-function ask(msg, ok, fn) { dialog(`<p>${esc(msg)}</p><div class="row" style="justify-content:flex-end;margin-top:16px"><button data-a="ovno">Cancel</button><button class="pri" data-a="ovok">${esc(ok)}</button></div>`, fn); }
+function ask(msg, ok, fn) { dialog(`<p>${esc(msg)}</p><div class="row" style="justify-content:flex-end;margin-top:16px"><button class="btn" data-a="ovno">Cancel</button><button class="btn pri" data-a="ovok">${esc(ok)}</button></div>`, fn); }
 const closeOv = () => { $("#ovl").innerHTML = ""; ovFn = null; };
 
 /* ---------- server ---------- */
@@ -96,22 +96,22 @@ const bankCount = d => BANK.filter(q => q.domain === d).length;
 // Weakest domains below the pass line, each with a one-click practice drill.
 function focusHtml(dom) {
   const weak = [1, 2, 3, 4, 5, 6].filter(d => dom[d] && dom[d][1] && bankCount(d)).map(d => ({ d, p: dom[d][0] / dom[d][1] })).sort((a, b) => a.p - b.p).filter(x => x.p < .75).slice(0, 2);
-  if (!weak.length) return `<p>You're at 75% or better in every domain you've practised. A full 75-question mock is the best next test.</p><button class="pri" data-a="quick" data-n="75" data-m="exam">Start a full mock</button>`;
-  return weak.map(({ d, p }) => { const k = Math.min(10, bankCount(d)); return `<div class="focus"><div><b>D${d} · ${DOM[d]}</b><span class="mut sm">${Math.round(p * 100)}% right · ${WT[d]}% of the exam</span></div><button class="pri" data-a="drill" data-d="${d}">Practise ${k} questions</button></div>`; }).join("");
+  if (!weak.length) return `<p>You're at 75% or better in every domain you've practised. A full 75-question mock is the best next test.</p><button class="btn pri" data-a="quick" data-n="75" data-m="exam">Start a full mock</button>`;
+  return weak.map(({ d, p }) => { const k = Math.min(10, bankCount(d)); return `<div class="focus"><div><b>D${d} · ${DOM[d]}</b><span class="mut sm">${Math.round(p * 100)}% right · ${WT[d]}% of the exam</span></div><button class="btn pri" data-a="drill" data-d="${d}">Practise ${k} questions</button></div>`; }).join("");
 }
 
 const LOGO = `<svg width="30" height="30" viewBox="0 0 30 30" aria-hidden="true"><rect width="30" height="30" rx="8" fill="var(--teal)"/><path d="M8.5 15.5l4.2 4.2 8.8-9.4" fill="none" stroke="var(--on)" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
 const PNAMES = { github: "GitHub", google: "Google", dev: "local test account" };
 function acctHtml() {
-  if (me) return `<details class="menu"><summary aria-label="Account"><span class="av">${esc((me.name || "?").trim()[0].toUpperCase())}</span><span class="hide-s">${esc(me.name)}</span></summary><div class="pop"><p class="sm mut" style="margin:0 0 4px">Signed in as <b>${esc(me.name)}</b>. Your progress syncs to your account.</p><button data-a="logout">Sign out</button><button class="danger" data-a="delme">Delete my data</button></div></details>`;
-  return providers.length ? `<button class="pri" data-a="signin">Sign in</button>` : "";
+  if (me) return `<details class="menu"><summary aria-label="Account"><span class="av">${esc((me.name || "?").trim()[0].toUpperCase())}</span><span class="hide-s">${esc(me.name)}</span></summary><div class="pop"><p class="sm mut" style="margin:0 0 4px">Signed in as <b>${esc(me.name)}</b>. Your progress syncs to your account.</p><button class="btn" data-a="logout">Sign out</button><button class="btn danger" data-a="delme">Delete my data</button></div></details>`;
+  return providers.length ? `<button class="btn pri" data-a="signin">Sign in</button>` : "";
 }
 function topbar() { return `<header class="top"><div class="wrap tin"><a class="brand" href="/">${LOGO}<span>DOP-C02 Mock</span></a>${acctHtml()}</div></header>`; }
 function notes() {
   const n = [bankErr && `<div class="err">${esc(bankErr)}</div>`, syncMsg && `<div class="note">${esc(syncMsg)}</div>`, !storeOK && `<div class="note">This browser blocks local storage (private mode?), so progress won't be kept after you close the tab.</div>`].filter(Boolean);
   return n.length ? `<div class="wrap" style="padding-top:12px">${n.join("")}</div>` : "";
 }
-const footerHtml = () => `<footer><div class="wrap"><p>Not affiliated with or endorsed by Amazon Web Services. AWS and related marks are trademarks of Amazon.com, Inc. or its affiliates. The questions are original practice material and may contain mistakes. Please use “Report a problem” on any question that looks wrong.</p><p class="row" style="gap:18px"><a href="/privacy">Privacy policy</a><a href="#" data-a="imppage">Use your own questions</a><a href="https://github.com/rootmanish/dop-c02-mock">Source</a></p></div></footer>`;
+const footerHtml = () => `<footer class="sitefoot"><div class="wrap"><p>Not affiliated with or endorsed by Amazon Web Services. AWS and related marks are trademarks of Amazon.com, Inc. or its affiliates. The questions are original practice material and may contain mistakes. Please use “Report a problem” on any question that looks wrong.</p><p class="row" style="gap:18px"><a href="/privacy">Privacy policy</a><a href="#" data-a="imppage">Use your own questions</a><a href="https://github.com/rootmanish/dop-c02-mock">Source</a></p></div></footer>`;
 
 function rHome() {
   const srcs = [{ id: "bank", title: `Question bank (${BANK.length} questions)` }, ...sets.map(s => ({ id: s.id, title: `${s.title} (${s.questions.length}, imported)` }))];
@@ -132,16 +132,16 @@ function rHome() {
      <p class="eyebrow">AWS Certified DevOps Engineer – Professional</p>
      <h1>Realistic DOP-C02 practice, free.</h1>
      <p class="lead">Timed mocks built from ${BANK.length || "a growing bank of"} original scenario questions, scored like the real exam, with an explanation for every answer.</p>
-     <div class="cta"><button class="pri lg" data-a="quick" data-n="20" data-m="exam" ${can ? "" : "disabled"}>Start a 20-question mock</button><button class="lg" data-a="quick" data-n="10" data-m="practice" ${can ? "" : "disabled"}>Quick 10 · practice mode</button></div>
+     <div class="cta"><button class="btn pri lg" data-a="quick" data-n="20" data-m="exam" ${can ? "" : "disabled"}>Start a 20-question mock</button><button class="btn lg" data-a="quick" data-n="10" data-m="practice" ${can ? "" : "disabled"}>Quick 10 · practice mode</button></div>
      <p class="cmeta">Exam mode · ${suggest(20)} minutes · all six domains · <a href="#customise" data-a="cust">Customise</a></p>
     </div>${side}</section>
 
    <details class="card cust" id="customise" ${prefs.open ? "open" : ""}><summary><div><h2>Customise a mock</h2><p class="mut sm" style="margin:4px 0 0">Number of questions, domains, mode, time limit and your own question sets.</p></div></summary>
     <form id="startF"><div class="formg">
-     <div class="full"><label class="lab" for="src">Questions from</label><select id="src">${srcs.map(s => `<option value="${esc(s.id)}" ${s.id === prefs.src ? "selected" : ""}>${esc(s.title)}</option>`).join("")}</select></div>
-     <div><label class="lab" for="size">Questions</label><select id="size">${SIZES.map(n => `<option value="${n}" ${n === prefs.size ? "selected" : ""}>${n}${n === 75 ? " (full exam)" : ""}</option>`).join("")}</select></div>
-     <div><label class="lab" for="focus">Domains</label><select id="focus"><option value="0">All six, exam weighting</option>${[1, 2, 3, 4, 5, 6].map(d => `<option value="${d}" ${d === prefs.focus ? "selected" : ""}>D${d} · ${DOM[d]}</option>`).join("")}</select></div>
-     <div><label class="lab" for="min">Time limit (minutes, 0 = none)</label><input id="min" type="number" min="0" max="600" value="${suggest(prefs.size)}"></div>
+     <div class="full"><label class="lab" for="src">Questions from</label><select class="field" id="src">${srcs.map(s => `<option value="${esc(s.id)}" ${s.id === prefs.src ? "selected" : ""}>${esc(s.title)}</option>`).join("")}</select></div>
+     <div><label class="lab" for="size">Questions</label><select class="field" id="size">${SIZES.map(n => `<option value="${n}" ${n === prefs.size ? "selected" : ""}>${n}${n === 75 ? " (full exam)" : ""}</option>`).join("")}</select></div>
+     <div><label class="lab" for="focus">Domains</label><select class="field" id="focus"><option value="0">All six, exam weighting</option>${[1, 2, 3, 4, 5, 6].map(d => `<option value="${d}" ${d === prefs.focus ? "selected" : ""}>D${d} · ${DOM[d]}</option>`).join("")}</select></div>
+     <div><label class="lab" for="min">Time limit (minutes, 0 = none)</label><input class="field" id="min" type="number" min="0" max="600" value="${suggest(prefs.size)}"></div>
      <div class="full"><span class="lab">Mode</span><div class="seg">
       <label><input type="radio" name="mode" value="exam" ${prefs.mode !== "practice" ? "checked" : ""}><span>Exam mode<small>Answers hidden until you submit, like the real test</small></span></label>
       <label><input type="radio" name="mode" value="practice" ${prefs.mode === "practice" ? "checked" : ""}><span>Practice mode<small>Check each answer and read the explanation as you go</small></span></label></div></div>
@@ -150,7 +150,7 @@ function rHome() {
       <label class="chk"><input type="checkbox" id="shq" ${prefs.shq ? "checked" : ""}> Shuffle questions</label>
       <label class="chk"><input type="checkbox" id="sho" ${prefs.sho ? "checked" : ""}> Shuffle answers</label></div>
     </div>
-    <div class="row" style="margin-top:18px;justify-content:space-between"><button class="pri lg" type="submit" ${BANK.length || sets.length ? "" : "disabled"}>Start this mock</button><a href="#" data-a="imppage">Use your own questions</a></div>
+    <div class="row" style="margin-top:18px;justify-content:space-between"><button class="btn pri lg" type="submit" ${BANK.length || sets.length ? "" : "disabled"}>Start this mock</button><a href="#" data-a="imppage">Use your own questions</a></div>
     <p class="mut sm" style="margin:14px 0 0">Keys during the exam: <kbd>A</kbd>–<kbd>E</kbd> select · <kbd>N</kbd> next · <kbd>P</kbd> previous · <kbd>F</kbd> flag</p>
     </form></details>
 
@@ -160,7 +160,7 @@ function rHome() {
      <div class="card"><h2>Focus next</h2>${focusHtml(domAgg())}</div></div>
     <div class="grid2"><div class="card"><h2>By domain, all attempts</h2><div class="bars">${domBars(domAgg(), true)}</div></div>
      <div class="card"><h2>Question bank coverage</h2><p class="mut sm">Right the last time you saw them. The notch marks 75%, roughly the pass level.</p><div class="bars">${bankCover()}</div></div></div>
-    <div class="card sec"><h2>Attempt history</h2><table class="stack"><thead><tr><th>Date</th><th>Attempt</th><th>Mode</th><th>Score</th><th>Correct</th><th>Result</th></tr></thead><tbody>
+    <div class="card sec"><h2>Attempt history</h2><table class="tbl stack"><thead><tr><th>Date</th><th>Attempt</th><th>Mode</th><th>Score</th><th>Correct</th><th>Result</th></tr></thead><tbody>
      ${hist.slice().reverse().map(h => `<tr><td>${esc(day(h.date))}</td><td>${esc(h.title)}</td><td>${esc(h.mode)}</td><td><b>${h.scaled}</b></td><td>${h.c}/${h.n} (${Math.round(h.c / h.n * 100)}%)</td><td><span class="pill ${h.scaled >= 750 ? "pass" : "fail"}">${h.scaled >= 750 ? "Pass" : "Not yet"}</span></td></tr>`).join("")}
     </tbody></table></div></section>`
     : can ? `<section class="grid2" style="margin-top:44px"><div class="card"><h2>What's in the bank</h2><ul class="dlist">${[1, 2, 3, 4, 5, 6].map(d => `<li><span>D${d} · ${DOM[d]}</span><span>${bankCount(d)} questions · ${WT[d]}%</span></li>`).join("")}</ul></div>
@@ -173,11 +173,11 @@ function rImport() {
   return `${topbar()}<div class="wrap narrow page"><p><a href="#" data-a="home">← Back</a></p><h1 style="font-size:34px;margin-bottom:10px">Use your own questions</h1>
    <p class="mut">Paste a question set in JSON, or choose a .json file. Imported sets stay in this browser and are never uploaded. Then pick the set under “Customise a mock”.</p>
    <div class="card sec"><label class="lab" for="impT" style="margin-top:0">Question set JSON</label>
-    <textarea id="impT" spellcheck="false" placeholder='{"title":"My set","questions":[...]}'></textarea>
-    <div class="row" style="margin-top:12px"><button class="pri" data-a="imp">Validate and load</button><label class="btn" style="position:relative">Choose .json file<input type="file" id="impF" accept=".json,application/json" style="position:absolute;opacity:0;width:1px"></label><button class="ghost" data-a="tpl">Copy example JSON</button></div>
+    <textarea class="field" id="impT" spellcheck="false" placeholder='{"title":"My set","questions":[...]}'></textarea>
+    <div class="row" style="margin-top:12px"><button class="btn pri" data-a="imp">Validate and load</button><label class="btn" style="position:relative">Choose .json file<input type="file" id="impF" accept=".json,application/json" style="position:absolute;opacity:0;width:1px"></label><button class="btn ghost" data-a="tpl">Copy example JSON</button></div>
     <div id="impM">${impMsg}</div></div>
    <div class="card sec"><h2>Imported sets</h2>
-    ${sets.length ? `<ul class="sets">${sets.map(s => `<li><span>${esc(s.title)} <span class="mut sm">${esc(day(s.added))} · ${s.questions.length} q</span></span><button class="ghost sm danger" data-a="dels" data-id="${esc(s.id)}">Delete</button></li>`).join("")}</ul>` : `<p class="mut sm" style="margin:0">None yet.</p>`}</div>
+    ${sets.length ? `<ul class="sets">${sets.map(s => `<li><span>${esc(s.title)} <span class="mut sm">${esc(day(s.added))} · ${s.questions.length} q</span></span><button class="btn ghost sm danger" data-a="dels" data-id="${esc(s.id)}">Delete</button></li>`).join("")}</ul>` : `<p class="mut sm" style="margin:0">None yet.</p>`}</div>
   </div>`;
 }
 
@@ -244,40 +244,40 @@ function optsHtml(q, reveal, sel) {
   }).join("");
 }
 const letters = (q, ks) => ks.map(k => LET[A.opt[q.id].indexOf(k)]).sort();
-const reportBtn = q => q.src === "bank" ? `<button class="ghost sm" data-a="report" data-q="${esc(q.id)}">Report a problem with this question</button>` : "";
+const reportBtn = q => q.src === "bank" ? `<button class="btn ghost sm" data-a="report" data-q="${esc(q.id)}">Report a problem with this question</button>` : "";
 function fbHtml(q, sel) {
   const ok = same(sel, q.correct);
   return `<div class="fb ${ok ? "good" : "wrong"}"><h3>${ok ? "Correct" : sel.length ? "Incorrect" : "Not answered"} · answer: ${letters(q, q.correct).join(", ")}</h3><p>${esc(q.explanation)}</p>${reportBtn(q)}</div>`;
 }
 function navHtml(rev) {
-  return `<div class="grid">${A.order.map((qi, i) => {
+  return `<div class="qgrid">${A.order.map((qi, i) => {
     const q = A.qs[qi], s = A.ans[q.id] || []; let c = rev ? (A.res.per[q.id] ? "ok" : "bad") : s.length === q.choose ? "a" : s.length ? "p" : "";
     if (A.flag[q.id]) c += " fl"; if (i === (rev ? rvIdx() : A.cur)) c += " cur";
-    return `<button class="${c}" data-a="${rev ? "rjump" : "jump"}" data-i="${i}" aria-label="Question ${i + 1}${A.flag[q.id] ? ", flagged" : ""}">${i + 1}</button>`;
+    return `<button class="btn ${c}" data-a="${rev ? "rjump" : "jump"}" data-i="${i}" aria-label="Question ${i + 1}${A.flag[q.id] ? ", flagged" : ""}">${i + 1}</button>`;
   }).join("")}</div>`;
 }
 const GRID_ICO = `<svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true" fill="currentColor"><rect x="1" y="1" width="7" height="7" rx="2"/><rect x="10" y="1" width="7" height="7" rx="2"/><rect x="1" y="10" width="7" height="7" rx="2"/><rect x="10" y="10" width="7" height="7" rx="2"/></svg>`;
 function asideHtml(rev, sub) {
-  return `${navOpen ? '<div class="scrim" data-a="nav"></div>' : ""}<aside class="card ${navOpen ? "open" : ""}"><div class="ah"><h3>Questions</h3><button class="ghost x" data-a="nav" aria-label="Close question list">Close</button></div><p class="mut sm" style="margin:4px 0 12px">${sub}</p>${navHtml(rev)}
+  return `${navOpen ? '<div class="scrim" data-a="nav"></div>' : ""}<aside class="card ${navOpen ? "open" : ""}"><div class="ah"><h3>Questions</h3><button class="btn ghost x" data-a="nav" aria-label="Close question list">Close</button></div><p class="mut sm" style="margin:4px 0 12px">${sub}</p>${navHtml(rev)}
    ${rev ? `<div class="legend"><span><i style="background:var(--okbg);border-color:var(--ok)"></i>Correct</span><span><i style="background:var(--badbg);border-color:var(--bad)"></i>Incorrect</span></div>` : `<div class="legend"><span><i style="background:var(--tbg)"></i>Answered</span><span><i style="border-style:dashed"></i>Partly</span><span><i style="border-color:var(--line)"></i>Unanswered</span><span><i style="background:var(--flag);border-color:var(--flag);border-radius:50%"></i>Flagged</span></div>`}</aside>`;
 }
 function rExam() {
   const q = cq(), sel = A.ans[q.id] || [], n = A.order.length, pr = A.mode === "practice", rev = pr && A.chk[q.id];
   const answered = A.qs.filter(isAns).length, flags = Object.values(A.flag).filter(Boolean).length;
   return `<div class="xbar"><div class="xin"><span class="t"><span class="hide-s">${esc(A.title)} · </span>${A.cur + 1}<span class="mut"> / ${n}</span></span>${timerHtml()}
-   <button id="navT" class="ico" data-a="nav" aria-expanded="${navOpen}" aria-label="Question list">${GRID_ICO}</button>
-   <button data-a="end">${pr ? "Finish" : `<span class="hide-s">Review &amp; submit</span><span class="only-s">Submit</span>`}</button></div>
+   <button id="navT" class="btn ico" data-a="nav" aria-expanded="${navOpen}" aria-label="Question list">${GRID_ICO}</button>
+   <button class="btn" data-a="end">${pr ? "Finish" : `<span class="hide-s">Review &amp; submit</span><span class="only-s">Submit</span>`}</button></div>
    <div class="prog" role="progressbar" aria-label="Questions answered" aria-valuemin="0" aria-valuemax="${n}" aria-valuenow="${answered}"><i style="width:${100 * answered / n}%"></i></div></div>
   <div class="ex"><main>
    <div class="meta"><b>Question ${A.cur + 1} of ${n}</b><span class="tag">D${q.domain} · ${DOM[q.domain]}</span>${pr ? '<span class="tag" style="background:var(--pan);color:var(--mut)">Practice</span>' : ""}${A.flag[q.id] ? '<span class="tag f">Flagged</span>' : ""}</div>
    <div class="qt">${esc(q.question)}</div>
    <p class="hint">${q.choose > 1 ? `Choose ${["", "ONE", "TWO", "THREE", "FOUR"][q.choose] || q.choose} · ${sel.length} of ${q.choose} selected` : "Choose ONE"}</p>
    <div class="opts" role="${q.choose > 1 ? "group" : "radiogroup"}">${optsHtml(q, rev, sel)}</div>
-   ${pr && !rev ? `<div class="row" style="margin-top:18px"><button class="pri" data-a="check" ${sel.length === q.choose ? "" : "disabled"}>Check answer</button></div>` : ""}
+   ${pr && !rev ? `<div class="row" style="margin-top:18px"><button class="btn pri" data-a="check" ${sel.length === q.choose ? "" : "disabled"}>Check answer</button></div>` : ""}
    ${rev ? fbHtml(q, sel) : ""}
    <p class="keys"><kbd>A</kbd>–<kbd>E</kbd> select · <kbd>N</kbd> next · <kbd>P</kbd> previous · <kbd>F</kbd> flag</p>
   </main>${asideHtml(false, `${answered} of ${n} answered · ${flags} flagged`)}</div>
-  <div class="foot"><button data-a="prev" ${A.cur ? "" : "disabled"}>‹<span class="hide-s"> Previous</span></button><div class="row"><button data-a="flag" class="${A.flag[q.id] ? "flagon" : ""}" aria-pressed="${!!A.flag[q.id]}">${A.flag[q.id] ? "Flagged" : "Flag"}<span class="hide-s">${A.flag[q.id] ? "" : " for review"}</span></button>${A.cur < n - 1 ? `<button class="pri" data-a="next">Next ›</button>` : `<button class="pri" data-a="end">${pr ? "Finish" : "Review & submit"}</button>`}</div></div>`;
+  <div class="foot"><button class="btn" data-a="prev" ${A.cur ? "" : "disabled"}>‹<span class="hide-s"> Previous</span></button><div class="row"><button data-a="flag" class="btn ${A.flag[q.id] ? "flagon" : ""}" aria-pressed="${!!A.flag[q.id]}">${A.flag[q.id] ? "Flagged" : "Flag"}<span class="hide-s">${A.flag[q.id] ? "" : " for review"}</span></button>${A.cur < n - 1 ? `<button class="btn pri" data-a="next">Next ›</button>` : `<button class="btn pri" data-a="end">${pr ? "Finish" : "Review & submit"}</button>`}</div></div>`;
 }
 function pick(i) {
   const q = cq(); if (A.mode === "practice" && A.chk[q.id]) return;
@@ -295,14 +295,14 @@ function toggleFlag() { const q = cq(); A.flag[q.id] = !A.flag[q.id]; save(); re
 function rPre() {
   const list = A.order.map((qi, i) => ({ q: A.qs[qi], i }));
   const un = list.filter(x => !isAns(x.q)), fl = list.filter(x => A.flag[x.q.id]);
-  const chips = a => `<div class="chips">${a.map(x => `<button data-a="jump" data-i="${x.i}">${x.i + 1}</button>`).join("")}</div>`;
+  const chips = a => `<div class="chips">${a.map(x => `<button class="btn" data-a="jump" data-i="${x.i}">${x.i + 1}</button>`).join("")}</div>`;
   return `<div class="xbar"><div class="xin"><span class="t">${esc(A.title)}</span>${timerHtml()}</div></div>
   <div class="wrap narrow page">
    <h1 style="font-size:34px;margin-bottom:18px">Ready to submit?</h1>
    <div class="facts"><div><b>${list.length - un.length}</b><span>answered</span></div><div><b>${un.length}</b><span>unanswered</span></div><div><b>${fl.length}</b><span>flagged</span></div></div>
    ${un.length ? `<div class="card sec"><h3>Unanswered</h3><p class="mut sm" style="margin:0">There's no penalty for guessing, so give every question an answer.</p>${chips(un)}</div>` : `<div class="okm sec">Every question has an answer.</div>`}
    ${fl.length ? `<div class="card sec"><h3>Flagged for review</h3><p class="mut sm" style="margin:0">Tap a number to go back to it.</p>${chips(fl)}</div>` : ""}
-   <div class="row" style="margin-top:26px"><button data-a="back">Back to exam</button><button class="pri" data-a="submit">Submit exam</button></div>
+   <div class="row" style="margin-top:26px"><button class="btn" data-a="back">Back to exam</button><button class="btn pri" data-a="submit">Submit exam</button></div>
   </div>`;
 }
 
@@ -330,7 +330,7 @@ function rRes() {
   const list = rsF === "all" ? all : wrong;
   const gap = Math.abs(r.scaled - 750);
   return `${topbar()}<div class="wrap page">
-   <div class="card score"><div>
+   <div class="card scorecard"><div>
      <p class="eyebrow">${esc(A.title)} · ${A.mode === "practice" ? "Practice" : "Exam"} mode${A.auto ? " · submitted at time-out" : ""}</p>
      <div class="big">${r.scaled}<small> / 1000</small></div>
      <p class="verdict"><span class="pill ${p ? "pass" : "fail"}">${p ? "Pass" : "Not yet"}</span>${p ? `${gap} above` : `${gap} below`} the 750 pass mark</p>
@@ -338,13 +338,13 @@ function rRes() {
      <div class="facts"><div><b>${r.c}/${r.n}</b><span>correct · ${Math.round(r.pct * 100)}%</span></div><div><b>${dur(A.used)}</b><span>total time</span></div><div><b>${dur(A.used / r.n)}</b><span>per question</span></div></div>
     </div>
     <div><h2>By domain</h2><div class="bars">${domBars(r.dom, false)}</div></div></div>
-   <div class="row acts"><button class="pri" data-a="rev">Review all answers</button><button data-a="home">New mock</button><button class="ghost" data-a="copy">Copy results summary</button></div>
+   <div class="row acts"><button class="btn pri" data-a="rev">Review all answers</button><button class="btn" data-a="home">New mock</button><button class="btn ghost" data-a="copy">Copy results summary</button></div>
    <div id="cpy"></div>
    <div class="grid2">
     <section class="card"><h2>Focus next</h2>${A.qs[0]?.src === "bank" ? focusHtml(r.dom) : `<p class="mut">Drills use the main question bank.</p>`}</section>
     <section class="card"><div class="row" style="justify-content:space-between;align-items:baseline"><h2>Questions</h2>
       <div class="tabs" role="group" aria-label="Show"><button data-a="rsf" data-f="wrong" aria-pressed="${rsF === "wrong"}">Missed (${wrong.length})</button><button data-a="rsf" data-f="all" aria-pressed="${rsF === "all"}">All (${all.length})</button></div></div>
-     ${list.length ? `<div class="qlist">${list.map(({ q, i }) => `<button class="qrow" data-a="open" data-i="${i}"><span class="qn ${r.per[q.id] ? "ok" : "bad"}" aria-label="${r.per[q.id] ? "Correct" : "Incorrect"}">${i + 1}</span><span class="qx">${esc(q.question)}</span><span class="tag hide-s">D${q.domain}</span></button>`).join("")}</div>` : `<p class="mut">Nothing missed. Well done.</p>`}
+     ${list.length ? `<div class="qlist">${list.map(({ q, i }) => `<button class="btn qrow" data-a="open" data-i="${i}"><span class="qn ${r.per[q.id] ? "ok" : "bad"}" aria-label="${r.per[q.id] ? "Correct" : "Incorrect"}">${i + 1}</span><span class="qx">${esc(q.question)}</span><span class="tag hide-s">D${q.domain}</span></button>`).join("")}</div>` : `<p class="mut">Nothing missed. Well done.</p>`}
     </section></div>
    <p class="mut sm" style="margin-top:22px">The score is an estimate: the raw percentage is mapped straight onto 100–1000, so about 72% ≈ 750. AWS uses its own scaling, so treat anything under 800 as borderline.</p>
   </div>`;
@@ -379,9 +379,9 @@ function rRev() {
     <div class="opts">${optsHtml(q, true, sel)}</div>
     <div class="fb ${ok ? "good" : "wrong"}"><h3>Why ${cl.join(" and ")} ${cl.length > 1 ? "are" : "is"} right</h3><p>${esc(q.explanation)}</p>${reportBtn(q)}</div>`;
   }
-  return `<div class="xbar"><div class="xin"><span class="t" style="flex:none"><span class="hide-s">Answer review · </span>${l.length ? rv.i + 1 : 0}<span class="mut"> / ${l.length}</span></span><select id="rvf" aria-label="Filter questions" style="flex:1 1 0;width:auto;max-width:320px">${fo.map(o => `<option value="${o[0]}" ${rv.f === o[0] ? "selected" : ""}>${o[1]}</option>`).join("")}</select><button id="navT" class="ico" data-a="nav" aria-expanded="${navOpen}" aria-label="Question list">${GRID_ICO}</button><button data-a="res"><span class="hide-s">Back to results</span><span class="only-s">Results</span></button></div></div>
+  return `<div class="xbar"><div class="xin"><span class="t" style="flex:none"><span class="hide-s">Answer review · </span>${l.length ? rv.i + 1 : 0}<span class="mut"> / ${l.length}</span></span><select class="field" id="rvf" aria-label="Filter questions" style="flex:1 1 0;width:auto;max-width:320px">${fo.map(o => `<option value="${o[0]}" ${rv.f === o[0] ? "selected" : ""}>${o[1]}</option>`).join("")}</select><button id="navT" class="btn ico" data-a="nav" aria-expanded="${navOpen}" aria-label="Question list">${GRID_ICO}</button><button class="btn" data-a="res"><span class="hide-s">Back to results</span><span class="only-s">Results</span></button></div></div>
   <div class="ex"><main>${body}</main>${asideHtml(true, `${l.length} shown with this filter`)}</div>
-  <div class="foot"><button data-a="rprev" ${rv.i > 0 ? "" : "disabled"}>‹ Previous</button><span class="mut sm" style="align-self:center">${l.length ? rv.i + 1 : 0} / ${l.length}</span><button class="pri" data-a="rnext" ${rv.i < l.length - 1 ? "" : "disabled"}>Next ›</button></div>`;
+  <div class="foot"><button class="btn" data-a="rprev" ${rv.i > 0 ? "" : "disabled"}>‹ Previous</button><span class="mut sm" style="align-self:center">${l.length ? rv.i + 1 : 0} / ${l.length}</span><button class="btn pri" data-a="rnext" ${rv.i < l.length - 1 ? "" : "disabled"}>Next ›</button></div>`;
 }
 
 /* ---------- import, copy, report ---------- */
@@ -399,16 +399,16 @@ async function copy(txt, okMsg) {
   try { await navigator.clipboard.writeText(txt); toast(okMsg); }
   catch {
     const b = $("#cpy") || $("#impM"); if (!b) return;
-    b.innerHTML = `<p class="sm mut" style="margin-top:12px">Copying didn't work here. Select the text below and copy it yourself.</p><textarea readonly id="cpyT"></textarea>`;
+    b.innerHTML = `<p class="sm mut" style="margin-top:12px">Copying didn't work here. Select the text below and copy it yourself.</p><textarea class="field" readonly id="cpyT"></textarea>`;
     const t = $("#cpyT"); t.value = txt; t.focus(); t.select();
   }
 }
 function reportDialog(qid) {
-  if (!me) { dialog(`<p>${providers.length ? "Sign in to report a problem with a question. It helps us follow up and keeps out spam." : "Question reports need an account, and sign-in isn't set up on this site yet."}</p><div class="row" style="justify-content:flex-end;margin-top:16px"><button data-a="ovno">Close</button></div>`); return; }
+  if (!me) { dialog(`<p>${providers.length ? "Sign in to report a problem with a question. It helps us follow up and keeps out spam." : "Question reports need an account, and sign-in isn't set up on this site yet."}</p><div class="row" style="justify-content:flex-end;margin-top:16px"><button class="btn" data-a="ovno">Close</button></div>`); return; }
   dialog(`<h3>Report a problem</h3><p class="mut sm">Question ${esc(qid)}</p>
-   <label class="lab" for="rr">What's wrong?</label><select id="rr">${REASONS.map(r => `<option value="${r[0]}">${r[1]}</option>`).join("")}</select>
-   <label class="lab" for="rt">Details (optional). A link to the AWS docs helps.</label><textarea id="rt" maxlength="1000"></textarea>
-   <div class="row" style="justify-content:flex-end;margin-top:16px"><button data-a="ovno">Cancel</button><button class="pri" data-a="ovok">Send report</button></div>`,
+   <label class="lab" for="rr">What's wrong?</label><select class="field" id="rr">${REASONS.map(r => `<option value="${r[0]}">${r[1]}</option>`).join("")}</select>
+   <label class="lab" for="rt">Details (optional). A link to the AWS docs helps.</label><textarea class="field" id="rt" maxlength="1000"></textarea>
+   <div class="row" style="justify-content:flex-end;margin-top:16px"><button class="btn" data-a="ovno">Cancel</button><button class="btn pri" data-a="ovok">Send report</button></div>`,
     async () => {
       try { await api("/api/reports", { method: "POST", body: JSON.stringify({ qid, reason: $("#rr").value, text: $("#rt").value }) }); closeOv(); toast("Thanks, your report was sent."); }
       catch (e) { toast(`Couldn't send the report: ${e.message}`); }
@@ -428,7 +428,7 @@ const actions = {
   imppage() { view = "imp"; render(true); },
   rsf(b) { rsF = b.dataset.f; render(false); },
   open(b) { rv = { f: "all", i: +b.dataset.i }; navOpen = false; view = "rev"; render(true); },
-  signin() { dialog(`<h3 style="font-size:20px">Sign in</h3><p class="mut">Keep your scores and weak spots across devices. We only receive your name, never your email or contacts.</p><div class="stackv" style="margin:18px 0 6px">${providers.map(p => `<a class="btn lg" href="/api/auth/login/${esc(p)}">Continue with ${PNAMES[p] || esc(p)}</a>`).join("")}</div><div class="row end"><button class="ghost" data-a="ovno">Not now</button></div>`); },
+  signin() { dialog(`<h3 style="font-size:20px">Sign in</h3><p class="mut">Keep your scores and weak spots across devices. We only receive your name, never your email or contacts.</p><div class="stackv" style="margin:18px 0 6px">${providers.map(p => `<a class="btn lg" href="/api/auth/login/${esc(p)}">Continue with ${PNAMES[p] || esc(p)}</a>`).join("")}</div><div class="row end"><button class="btn ghost" data-a="ovno">Not now</button></div>`); },
   nav() { navOpen = !navOpen; render(false); },
   check() { A.chk[cq().id] = true; save(); render(false); },
   end() {

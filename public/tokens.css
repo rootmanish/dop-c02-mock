@@ -1,0 +1,93 @@
+/* DOP-C02 design system — generated from tokens.json */
+:root, [data-theme="light"] {
+  --bg: #f4f6f7;
+  --card: #ffffff;
+  --pan: #eef2f3;
+  --ink: #13171b;
+  --mut: #5b646b;
+  --rule: #e3e7ea;
+  --line: #cfd6da;
+  --teal: #0a6168;
+  --teal2: #074c52;
+  --tbg: #e3f1f1;
+  --on: #ffffff;
+  --ok: #11723a;
+  --okbg: #e5f4ea;
+  --bad: #b3261e;
+  --badbg: #fbe9e7;
+  --flag: #9a5700;
+  --flagbg: #fdf1e1;
+  --shc: rgb(15 30 40 / 0.07);
+  --shadow-card: 0 1px 2px rgb(15 30 40 / 0.07), 0 6px 24px rgb(15 30 40 / 0.07);
+  --shadow-hair: 0 1px 2px rgb(15 30 40 / 0.07);
+  --shadow-pop: 0 10px 40px rgb(15 30 40 / 0.07);
+}
+[data-theme="dark"] {
+  --bg: #0b1214;
+  --card: #111b1f;
+  --pan: #16232a;
+  --ink: #e3e9eb;
+  --mut: #93a3a9;
+  --rule: #1f2d34;
+  --line: #2f414a;
+  --teal: #5ec4cb;
+  --teal2: #86d6dc;
+  --tbg: #0f2a2d;
+  --on: #0b1214;
+  --ok: #5ad08a;
+  --okbg: #0f281a;
+  --bad: #ff8a80;
+  --badbg: #311816;
+  --flag: #ffb74d;
+  --flagbg: #2c210f;
+  --shc: rgb(0 0 0 / 0.4);
+  --shadow-card: 0 1px 2px rgb(0 0 0 / 0.4), 0 6px 24px rgb(0 0 0 / 0.4);
+  --shadow-hair: 0 1px 2px rgb(0 0 0 / 0.4);
+  --shadow-pop: 0 10px 40px rgb(0 0 0 / 0.4);
+}
+:root {
+  --space-1: 4px;
+  --space-2: 6px;
+  --space-3: 8px;
+  --space-4: 10px;
+  --space-5: 12px;
+  --space-6: 14px;
+  --space-7: 18px;
+  --space-8: 22px;
+  --space-9: 24px;
+  --space-10: 28px;
+  --space-11: 40px;
+  --space-12: 64px;
+  --radius-xs: 7px;
+  --radius-sm: 9px;
+  --radius-md: 10px;
+  --radius-lg: 12px;
+  --radius-xl: 14px;
+  --radius-2xl: 16px;
+  --radius-sheet: 20px;
+  --radius-pill: 99px;
+  --wrap-max: 1120px;
+  --narrow-max: 760px;
+  --workspace-max: 1240px;
+  --main-max: 780px;
+  --aside-w: 300px;
+  --bar-h: 60px;
+  --touch-min: 44px;
+  --touch-lg: 52px;
+  --font-sans: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+.score { font-family: var(--font-sans); font-size: 84px; line-height: 1; font-weight: 650; letter-spacing: -0.035em; }
+.display { font-family: var(--font-sans); font-size: 54px; line-height: 1.15; font-weight: 650; letter-spacing: -0.025em; }
+.title { font-family: var(--font-sans); font-size: 34px; line-height: 1.15; font-weight: 650; letter-spacing: -0.015em; }
+.h2 { font-family: var(--font-sans); font-size: 21px; line-height: 1.15; font-weight: 650; letter-spacing: -0.015em; }
+.lead { font-family: var(--font-sans); font-size: 19px; line-height: 1.55; font-weight: 400; }
+.question { font-family: var(--font-sans); font-size: 18px; line-height: 1.6; font-weight: 400; }
+.h3 { font-family: var(--font-sans); font-size: 16px; line-height: 1.15; font-weight: 650; letter-spacing: -0.015em; }
+.body { font-family: var(--font-sans); font-size: 16px; line-height: 1.55; font-weight: 400; }
+.small { font-family: var(--font-sans); font-size: 14px; line-height: 1.55; font-weight: 400; }
+.eyebrow { font-family: var(--font-sans); font-size: 13px; line-height: 1.55; font-weight: 600; letter-spacing: 0.04em; }
+.caption { font-family: var(--font-sans); font-size: 13px; line-height: 1.55; font-weight: 400; }
+.kpi { font-family: var(--font-sans); font-size: 28px; line-height: 1.15; font-weight: 650; letter-spacing: -0.02em; }
+.timer { font-family: var(--font-sans); font-size: 19px; line-height: 1.55; font-weight: 700; }
+.code { font-family: var(--font-mono); font-size: 14px; line-height: 1.55; font-weight: 400; }

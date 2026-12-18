@@ -3,7 +3,9 @@
 A free practice exam for AWS Certified DevOps Engineer – Professional. It runs on a Cloudflare Worker, with static assets for the app and the question bank, and D1 for signed-in users' progress. GitHub Actions validates and deploys it.
 
 ```
-public/            the app (index.html, app.js), shared schema check (validate.js), security headers (_headers)
+public/            landing page (index.html, landing.js), the app (practice.html, app.js), shared schema check (validate.js), security headers (_headers)
+public/*.css       tokens.css + ds.css: copied unchanged from the DOP-C02 design system; styles.css: app-only layouts and pieces
+public/theme.js    sets data-theme (light/dark) from the OS setting, which tokens.css switches on
 public/bank/       question bank: manifest.json lists every bank file
 src/worker.js      /api/*: GitHub/Google sign-in, progress sync, question reports, delete-my-data
 migrations/        D1 schema
@@ -21,6 +23,10 @@ npm run db:local                      # create the local D1 tables
 npm run dev                           # http://localhost:8787
 npm run smoke                         # in another terminal: end-to-end tests against it
 ```
+
+## Styles
+
+Colours, type, spacing and the shared components come from the DOP-C02 design system (a Claude artifact). `public/tokens.css` and `public/ds.css` are its `tokens.css` and `components/bundle.css`, copied byte for byte: change a value in the design system, then copy both files over again; don't edit them here. Page markup uses its classes (`btn`, `card`, `field`, `tbl`, `opt`, `qgrid`…, with `class="ds"` on `<body>`). Anything only this app needs goes in `styles.css`, written with the design-system tokens (`var(--teal)`, `var(--space-8)`).
 
 ## Add questions
 

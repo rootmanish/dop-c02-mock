@@ -25,7 +25,7 @@ async function sample() {
         return `<button class="${c}" data-k="${k}" role="radio" aria-checked="${k === pick}" ${done ? "disabled" : ""}><span class="k">${LET[i]}</span><span>${esc(q.options[k])}</span></button>${ww}`;
       }).join("")}</div>
       ${done ? `<div class="fb ${ok ? "good" : "wrong"}"><h3>${ok ? "Correct" : "Not quite"} · the answer is ${LET[keys.indexOf(q.correct[0])]}</h3><p>${esc(q.explanation)}</p></div>
-      <div class="row" style="margin-top:20px"><a class="btn pri" href="/practice?start=20">Try 20 more like this</a><button class="ghost" data-again>Try again</button></div>` : ""}`;
+      <div class="row" style="margin-top:20px"><a class="btn pri" href="/practice?start=20">Try 20 more like this</a><button class="btn ghost" data-again>Try again</button></div>` : ""}`;
   };
   box.addEventListener("click", e => {
     const b = e.target.closest("[data-k]"); if (b) draw(b.dataset.k);
