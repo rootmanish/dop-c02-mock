@@ -24,7 +24,7 @@ const IDB = {
 
 let BANK = [], bankErr = "", sets = [], hist = [], QS = {}, A = null, storeOK = true;
 let prefs = { src: "bank", size: 20, focus: 0, smart: true, mode: "exam", shq: true, sho: true };
-let me = null, providers = [], syncMsg = "", view = "home", navOpen = false, impMsg = "", rv = { f: "all", i: 0 };
+let me = null, providers = [], syncMsg = "", view = "home", navOpen = false, impMsg = "", rv = { f: "all", i: 0 }, rsF = "wrong";
 
 const save = () => IDB.set("cur", A);
 const saveProgress = () => { IDB.set("hist", hist); IDB.set("qs", QS); };
@@ -71,93 +71,114 @@ function applyStats(h) {
 
 /* ---------- render ---------- */
 function render(top) {
-  $("#app").innerHTML = { home: rHome, exam: rExam, pre: rPre, res: rRes, rev: rRev }[view]();
+  $("#app").innerHTML = { home: rHome, imp: rImport, exam: rExam, pre: rPre, res: rRes, rev: rRev }[view]();
   if (view === "home") drawTrend();
   labelStacks();
-  if (top) window.scrollTo(0, 0);
+  if (top) window.scrollTo({ top: 0, behavior: "instant" });
 }
 function labelStacks() { for (const c of document.querySelectorAll(".stack td:not([data-l])")) { let i = 0, p = c; while ((p = p.previousElementSibling)) i += p.colSpan; c.dataset.l = c.closest("table").rows[0].cells[i]?.textContent || ""; } }
 
-function bar(label, p, sub) { return `<div class="bar"><span>${label} <span class="mut">${sub}</span></span><b>${p}%</b><div class="tr"><i class="${p < 75 ? "lo" : ""}" style="width:${p}%"></i><em></em></div></div>`; }
+function bar(label, p, sub) { return `<div class="bar"><span>${label}<br><span class="mut">${sub}</span></span><b>${p}%</b><div class="tr"><i class="${p < 75 ? "lo" : ""}" style="width:${p}%"></i><em></em></div></div>`; }
 function domBars(d, sortLow) {
   let ks = [1, 2, 3, 4, 5, 6].filter(i => d[i] && d[i][1] > 0);
   if (sortLow) ks.sort((a, b) => d[a][0] / d[a][1] - d[b][0] / d[b][1]);
-  return ks.map(i => bar(`D${i} · ${DOM[i]}`, Math.round(100 * d[i][0] / d[i][1]), `· ${d[i][0]}/${d[i][1]} correct · ${WT[i]}% of exam`)).join("");
+  return ks.map(i => bar(`D${i} · ${DOM[i]}`, Math.round(100 * d[i][0] / d[i][1]), `${d[i][0]} of ${d[i][1]} correct · ${WT[i]}% of exam`)).join("");
 }
 function domAgg() { const d = {}; for (let i = 1; i <= 6; i++) d[i] = [0, 0]; hist.forEach(h => { for (let i = 1; i <= 6; i++) { const x = h.dom && h.dom[i]; if (x) { d[i][0] += x[0]; d[i][1] += x[1]; } } }); return d; }
 function bankCover() {
   return [1, 2, 3, 4, 5, 6].map(d => {
     const qs = BANK.filter(q => q.domain === d), seen = qs.filter(q => QS[q.id]).length, ok = qs.filter(q => QS[q.id]?.last_ok).length;
-    return qs.length ? bar(`D${d} · ${DOM[d]}`, Math.round(100 * ok / qs.length), `· ${ok} of ${qs.length} last answered right · ${qs.length - seen} unseen`) : "";
+    return qs.length ? bar(`D${d} · ${DOM[d]}`, Math.round(100 * ok / qs.length), `${ok} of ${qs.length} right last time · ${qs.length - seen} unseen`) : "";
   }).join("");
 }
+const bankCount = d => BANK.filter(q => q.domain === d).length;
 
-function acctHtml() {
-  if (me) return `<div class="acct"><span>Signed in as <b>${esc(me.name)}</b> · progress syncs to your account</span><button data-a="logout">Sign out</button><button data-a="delme">Delete my data</button></div>`;
-  const names = { github: "GitHub", google: "Google", dev: "local test account" };
-  return `<div class="acct">${providers.map(p => `<a class="btn" href="/api/auth/login/${p}">Sign in with ${names[p] || esc(p)}</a>`).join("")}<span class="sm">${providers.length ? "Optional: sign in to keep your progress across devices." : "Your progress is saved in this browser."}</span></div>`;
+// Weakest domains below the pass line, each with a one-click practice drill.
+function focusHtml(dom) {
+  const weak = [1, 2, 3, 4, 5, 6].filter(d => dom[d] && dom[d][1] && bankCount(d)).map(d => ({ d, p: dom[d][0] / dom[d][1] })).sort((a, b) => a.p - b.p).filter(x => x.p < .75).slice(0, 2);
+  if (!weak.length) return `<p>You're at 75% or better in every domain you've practised. A full 75-question mock is the best next test.</p><button class="pri" data-a="quick" data-n="75" data-m="exam">Start a full mock</button>`;
+  return weak.map(({ d, p }) => { const k = Math.min(10, bankCount(d)); return `<div class="focus"><div><b>D${d} · ${DOM[d]}</b><span class="mut sm">${Math.round(p * 100)}% right · ${WT[d]}% of the exam</span></div><button class="pri" data-a="drill" data-d="${d}">Practise ${k} questions</button></div>`; }).join("");
 }
+
+const LOGO = `<svg width="30" height="30" viewBox="0 0 30 30" aria-hidden="true"><rect width="30" height="30" rx="8" fill="var(--teal)"/><path d="M8.5 15.5l4.2 4.2 8.8-9.4" fill="none" stroke="var(--on)" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+const PNAMES = { github: "GitHub", google: "Google", dev: "local test account" };
+function acctHtml() {
+  if (me) return `<details class="menu"><summary aria-label="Account"><span class="av">${esc((me.name || "?").trim()[0].toUpperCase())}</span><span class="hide-s">${esc(me.name)}</span></summary><div class="pop"><p class="sm mut" style="margin:0 0 4px">Signed in as <b>${esc(me.name)}</b>. Your progress syncs to your account.</p><button data-a="logout">Sign out</button><button class="danger" data-a="delme">Delete my data</button></div></details>`;
+  return providers.length ? `<button class="pri" data-a="signin">Sign in</button>` : "";
+}
+function topbar() { return `<header class="top"><div class="wrap tin"><a class="brand" href="/" data-a="home">${LOGO}<span>DOP-C02 Mock</span></a>${acctHtml()}</div></header>`; }
+function notes() {
+  const n = [bankErr && `<div class="err">${esc(bankErr)}</div>`, syncMsg && `<div class="note">${esc(syncMsg)}</div>`, !storeOK && `<div class="note">This browser blocks local storage (private mode?), so progress won't be kept after you close the tab.</div>`].filter(Boolean);
+  return n.length ? `<div class="wrap" style="padding-top:12px">${n.join("")}</div>` : "";
+}
+const footerHtml = () => `<footer><div class="wrap"><p>Not affiliated with or endorsed by Amazon Web Services. AWS and related marks are trademarks of Amazon.com, Inc. or its affiliates. The questions are original practice material and may contain mistakes. Please use “Report a problem” on any question that looks wrong.</p><p class="row" style="gap:18px"><a href="/privacy">Privacy policy</a><a href="#" data-a="imppage">Use your own questions</a><a href="https://github.com/rootmanish/dop-c02-mock">Source</a></p></div></footer>`;
 
 function rHome() {
   const srcs = [{ id: "bank", title: `Question bank (${BANK.length} questions)` }, ...sets.map(s => ({ id: s.id, title: `${s.title} (${s.questions.length}, imported)` }))];
   if (!srcs.some(s => s.id === prefs.src)) prefs.src = "bank";
   const best = hist.length ? Math.max(...hist.map(h => h.scaled)) : null, last = hist[hist.length - 1];
-  const seen = BANK.filter(q => QS[q.id]).length;
-  return `<div class="band mast"><div class="wrap"><h1>DOP-C02 mock exam</h1>
-   <p>Free practice for the AWS Certified DevOps Engineer – Professional exam. Timed, domain-weighted mocks drawn from a growing bank of original scenario questions, with an explanation for every option.</p>${acctHtml()}</div></div>
-  ${bankErr ? `<div class="band"><div class="wrap err">${esc(bankErr)}</div></div>` : ""}
-  ${syncMsg || !storeOK ? `<div class="band" style="padding-bottom:0"><div class="wrap">${syncMsg ? `<div class="note">${esc(syncMsg)}</div>` : ""}${storeOK ? "" : `<div class="note">This browser blocks local storage (private mode?), so progress won't be kept after you close the tab.</div>`}</div></div>` : ""}
-  <div class="band"><div class="wrap cols">
-   <form id="startF">
-    <h2>Start an attempt</h2>
-    <label class="lab" for="src">Questions from</label>
-    <select id="src">${srcs.map(s => `<option value="${esc(s.id)}" ${s.id === prefs.src ? "selected" : ""}>${esc(s.title)}</option>`).join("")}</select>
-    <div class="two">
-     <div><label class="lab" for="size">Number of questions</label><select id="size">${SIZES.map(n => `<option value="${n}" ${n === prefs.size ? "selected" : ""}>${n}${n === 75 ? " (full exam)" : ""}</option>`).join("")}</select></div>
-     <div><label class="lab" for="focus">Domains</label><select id="focus"><option value="0">All, weighted like the exam</option>${[1, 2, 3, 4, 5, 6].map(d => `<option value="${d}" ${d === prefs.focus ? "selected" : ""}>D${d} only · ${DOM[d]}</option>`).join("")}</select></div>
+  const seen = BANK.filter(q => QS[q.id]).length, can = BANK.length > 0;
+  const side = last ? `<div class="card"><p class="eyebrow">Your last mock</p><div class="big" style="font-size:56px">${last.scaled}<small> / 1000</small></div>
+    <p class="verdict" style="margin-bottom:6px"><span class="pill ${last.scaled >= 750 ? "pass" : "fail"}">${last.scaled >= 750 ? "Pass" : "Not yet"}</span>${esc(last.title)}</p>
+    <p class="mut sm" style="margin:0">Best ${best} · ${hist.length} attempt${hist.length > 1 ? "s" : ""} · <a href="#progress">See your progress</a></p></div>`
+    : `<div class="card"><ul class="ticks">
+      <li><div><b>Scenario questions like the real exam</b><span>Multi-select, long stems, close distractors.</span></div></li>
+      <li><div><b>An explanation for every option</b><span>Why the answer is right and why each wrong one is wrong.</span></div></li>
+      <li><div><b>Weighted like DOP-C02</b><span>Questions drawn across all six domains in exam proportions.</span></div></li>
+      <li><div><b>Finds your weak spots</b><span>Missed questions come back first, and each domain is tracked.</span></div></li></ul></div>`;
+  return `${topbar()}${notes()}
+  <div class="wrap">
+   <section class="hero"><div>
+     <p class="eyebrow">AWS Certified DevOps Engineer – Professional</p>
+     <h1>Realistic DOP-C02 practice, free.</h1>
+     <p class="lead">Timed mocks built from ${BANK.length || "a growing bank of"} original scenario questions, scored like the real exam, with an explanation for every answer.</p>
+     <div class="cta"><button class="pri lg" data-a="quick" data-n="20" data-m="exam" ${can ? "" : "disabled"}>Start a 20-question mock</button><button class="lg" data-a="quick" data-n="10" data-m="practice" ${can ? "" : "disabled"}>Quick 10 · practice mode</button></div>
+     <p class="cmeta">Exam mode · ${suggest(20)} minutes · all six domains · <a href="#customise" data-a="cust">Customise</a></p>
+    </div>${side}</section>
+
+   <details class="card cust" id="customise" ${prefs.open ? "open" : ""}><summary><div><h2>Customise a mock</h2><p class="mut sm" style="margin:4px 0 0">Number of questions, domains, mode, time limit and your own question sets.</p></div></summary>
+    <form id="startF"><div class="formg">
+     <div class="full"><label class="lab" for="src">Questions from</label><select id="src">${srcs.map(s => `<option value="${esc(s.id)}" ${s.id === prefs.src ? "selected" : ""}>${esc(s.title)}</option>`).join("")}</select></div>
+     <div><label class="lab" for="size">Questions</label><select id="size">${SIZES.map(n => `<option value="${n}" ${n === prefs.size ? "selected" : ""}>${n}${n === 75 ? " (full exam)" : ""}</option>`).join("")}</select></div>
+     <div><label class="lab" for="focus">Domains</label><select id="focus"><option value="0">All six, exam weighting</option>${[1, 2, 3, 4, 5, 6].map(d => `<option value="${d}" ${d === prefs.focus ? "selected" : ""}>D${d} · ${DOM[d]}</option>`).join("")}</select></div>
+     <div><label class="lab" for="min">Time limit (minutes, 0 = none)</label><input id="min" type="number" min="0" max="600" value="${suggest(prefs.size)}"></div>
+     <div class="full"><span class="lab">Mode</span><div class="seg">
+      <label><input type="radio" name="mode" value="exam" ${prefs.mode !== "practice" ? "checked" : ""}><span>Exam mode<small>Answers hidden until you submit, like the real test</small></span></label>
+      <label><input type="radio" name="mode" value="practice" ${prefs.mode === "practice" ? "checked" : ""}><span>Practice mode<small>Check each answer and read the explanation as you go</small></span></label></div></div>
+     <div class="full row" style="gap:4px 24px;margin-top:8px">
+      <label class="chk"><input type="checkbox" id="smart" ${prefs.smart ? "checked" : ""}> Missed and unseen questions first</label>
+      <label class="chk"><input type="checkbox" id="shq" ${prefs.shq ? "checked" : ""}> Shuffle questions</label>
+      <label class="chk"><input type="checkbox" id="sho" ${prefs.sho ? "checked" : ""}> Shuffle answers</label></div>
     </div>
-    <label class="chk"><input type="checkbox" id="smart" ${prefs.smart ? "checked" : ""}> Missed and unseen questions first</label>
-    <span class="lab">Mode</span>
-    <div class="seg">
-     <label><input type="radio" name="mode" value="exam" ${prefs.mode !== "practice" ? "checked" : ""}><span>Exam mode<small>Answers hidden until you submit</small></span></label>
-     <label><input type="radio" name="mode" value="practice" ${prefs.mode === "practice" ? "checked" : ""}><span>Practice mode<small>Check each answer as you go</small></span></label>
-    </div>
-    <label class="lab" for="min">Time limit in minutes (0 = untimed) · real exam: 180 min for 75 questions</label>
-    <input id="min" type="number" min="0" max="600" value="${suggest(prefs.size)}">
-    <label class="chk"><input type="checkbox" id="shq" ${prefs.shq ? "checked" : ""}> Shuffle question order</label>
-    <label class="chk"><input type="checkbox" id="sho" ${prefs.sho ? "checked" : ""}> Shuffle answer options</label>
-    <div class="row" style="margin-top:14px"><button class="pri" type="submit" ${BANK.length || sets.length ? "" : "disabled"}>Start attempt</button></div>
-    <p class="mut sm" style="margin-top:12px">Keys during the exam: <kbd>A</kbd>–<kbd>E</kbd> select · <kbd>N</kbd> next · <kbd>P</kbd> previous · <kbd>F</kbd> flag</p>
-   </form>
-   <div>
-    <h2>Your progress</h2>
-    ${hist.length ? `<div class="kpis"><div><b>${hist.length}</b><span>attempts</span></div><div><b>${best}</b><span>best score</span></div><div><b>${last.scaled}</b><span>last score</span></div></div>
-    <svg id="trend" width="100%" height="190" role="img" aria-label="Scaled score across attempts"></svg>
-    <h3 style="margin-top:18px">Weakest domains, all attempts</h3><div class="bars">${domBars(domAgg(), true)}</div>` : `<p class="mut">No attempts yet. After your first mock you'll see your score trend and weakest domains here.</p>`}
-    ${BANK.length ? `<h3 style="margin-top:22px">Question bank coverage</h3><p class="mut sm">You've seen ${seen} of ${BANK.length} questions. Bars show how many you got right the last time you saw them.</p><div class="bars">${bankCover()}</div><p class="mut sm" style="margin-top:8px">Dashed line = 75%, roughly the pass level.</p>` : ""}
-   </div>
-  </div></div>
-  ${hist.length ? `<div class="band rule"><div class="wrap"><h2>Attempt history</h2>
-   <table class="stack"><thead><tr><th>Date</th><th>Attempt</th><th>Mode</th><th>Score</th><th>Correct</th><th>Result</th></tr></thead><tbody>
-   ${hist.slice().reverse().map(h => `<tr><td>${esc(day(h.date))}</td><td>${esc(h.title)}</td><td>${esc(h.mode)}</td><td>${h.scaled}</td><td>${h.c}/${h.n} (${Math.round(h.c / h.n * 100)}%)</td><td><span class="pill ${h.scaled >= 750 ? "pass" : "fail"}">${h.scaled >= 750 ? "PASS" : "FAIL"}</span></td></tr>`).join("")}
-   </tbody></table></div></div>` : ""}
-  <div class="band rule"><div class="wrap cols">
-   <div><h2>Import your own questions</h2>
-    <p class="mut sm">Paste a question set in JSON, or choose a .json file. Imported sets stay in this browser and are not uploaded.</p>
-    <label class="lab" for="impT">Question set JSON</label>
+    <div class="row" style="margin-top:18px;justify-content:space-between"><button class="pri lg" type="submit" ${BANK.length || sets.length ? "" : "disabled"}>Start this mock</button><a href="#" data-a="imppage">Use your own questions</a></div>
+    <p class="mut sm" style="margin:14px 0 0">Keys during the exam: <kbd>A</kbd>–<kbd>E</kbd> select · <kbd>N</kbd> next · <kbd>P</kbd> previous · <kbd>F</kbd> flag</p>
+    </form></details>
+
+   ${hist.length ? `<section id="progress" style="margin-top:44px"><h2 style="font-size:26px">Your progress</h2>
+    <div class="kpis"><div class="card"><b>${hist.length}</b><span>attempts</span></div><div class="card"><b>${best}</b><span>best score</span></div><div class="card"><b>${last.scaled}</b><span>last score</span></div><div class="card"><b>${seen}<span style="font-size:15px;color:var(--mut)">/${BANK.length}</span></b><span>questions seen</span></div></div>
+    <div class="grid2"><div class="card"><h2>Score trend</h2><svg id="trend" width="100%" height="200" role="img" aria-label="Scaled score across attempts"></svg></div>
+     <div class="card"><h2>Focus next</h2>${focusHtml(domAgg())}</div></div>
+    <div class="grid2"><div class="card"><h2>By domain, all attempts</h2><div class="bars">${domBars(domAgg(), true)}</div></div>
+     <div class="card"><h2>Question bank coverage</h2><p class="mut sm">Right the last time you saw them. The notch marks 75%, roughly the pass level.</p><div class="bars">${bankCover()}</div></div></div>
+    <div class="card sec"><h2>Attempt history</h2><table class="stack"><thead><tr><th>Date</th><th>Attempt</th><th>Mode</th><th>Score</th><th>Correct</th><th>Result</th></tr></thead><tbody>
+     ${hist.slice().reverse().map(h => `<tr><td>${esc(day(h.date))}</td><td>${esc(h.title)}</td><td>${esc(h.mode)}</td><td><b>${h.scaled}</b></td><td>${h.c}/${h.n} (${Math.round(h.c / h.n * 100)}%)</td><td><span class="pill ${h.scaled >= 750 ? "pass" : "fail"}">${h.scaled >= 750 ? "Pass" : "Not yet"}</span></td></tr>`).join("")}
+    </tbody></table></div></section>`
+    : can ? `<section class="grid2" style="margin-top:44px"><div class="card"><h2>What's in the bank</h2><ul class="dlist">${[1, 2, 3, 4, 5, 6].map(d => `<li><span>D${d} · ${DOM[d]}</span><span>${bankCount(d)} questions · ${WT[d]}%</span></li>`).join("")}</ul></div>
+      <div class="card"><h2>Your progress</h2><p class="mut">After your first mock you'll see your score trend, your weakest domains and one-click drills to fix them.</p>${providers.length && !me ? `<p class="mut">Progress is saved in this browser. <a href="#" data-a="signin">Sign in</a> to keep it across devices.</p>` : ""}</div></section>` : ""}
+  </div>
+  <div style="margin-top:56px">${footerHtml()}</div>`;
+}
+
+function rImport() {
+  return `${topbar()}<div class="wrap narrow page"><p><a href="#" data-a="home">← Back</a></p><h1 style="font-size:34px;margin-bottom:10px">Use your own questions</h1>
+   <p class="mut">Paste a question set in JSON, or choose a .json file. Imported sets stay in this browser and are never uploaded. Then pick the set under “Customise a mock”.</p>
+   <div class="card sec"><label class="lab" for="impT" style="margin-top:0">Question set JSON</label>
     <textarea id="impT" spellcheck="false" placeholder='{"title":"My set","questions":[...]}'></textarea>
-    <div class="row" style="margin-top:10px"><button class="pri" data-a="imp">Validate and load</button><label class="chk" style="border:1px solid var(--rule);border-radius:8px;padding:0 14px">Choose .json file<input type="file" id="impF" accept=".json,application/json" style="position:absolute;opacity:0;width:1px"></label><button data-a="tpl">Copy example JSON</button></div>
-    <div id="impM">${impMsg}</div>
-   </div>
-   <div><h2>Imported sets</h2>
-    ${sets.length ? `<ul class="sets">${sets.map(s => `<li><span>${esc(s.title)} <span class="mut sm">${esc(day(s.added))} · ${s.questions.length} q</span></span><button class="ghost sm" data-a="dels" data-id="${esc(s.id)}">Delete</button></li>`).join("")}</ul>` : `<p class="mut sm">None yet.</p>`}
-   </div>
-  </div></div>
-  <footer class="band rule"><div class="wrap">
-   <p>Not affiliated with or endorsed by Amazon Web Services. AWS and related marks are trademarks of Amazon.com, Inc. or its affiliates. The questions are original practice material and may contain mistakes. Please use “Report a problem” on any question that looks wrong.</p>
-   <details><summary>Privacy</summary><p style="margin-top:8px">Without signing in, everything stays in your browser. If you sign in, we store your sign-in provider's user ID, your display name, your exam results and per-question results, so your progress follows you across devices, plus any question reports you send. One cookie keeps you signed in. There are no ads, analytics or trackers. “Delete my data” removes your account and results. Reports you sent are kept without your name so the questions can be fixed.</p></details>
-   <p><a href="/privacy.html">Privacy policy</a> · <a href="https://github.com/rootmanish/dop-c02-mock">Source</a></p>
-  </div></footer>`;
+    <div class="row" style="margin-top:12px"><button class="pri" data-a="imp">Validate and load</button><label class="btn" style="position:relative">Choose .json file<input type="file" id="impF" accept=".json,application/json" style="position:absolute;opacity:0;width:1px"></label><button class="ghost" data-a="tpl">Copy example JSON</button></div>
+    <div id="impM">${impMsg}</div></div>
+   <div class="card sec"><h2>Imported sets</h2>
+    ${sets.length ? `<ul class="sets">${sets.map(s => `<li><span>${esc(s.title)} <span class="mut sm">${esc(day(s.added))} · ${s.questions.length} q</span></span><button class="ghost sm danger" data-a="dels" data-id="${esc(s.id)}">Delete</button></li>`).join("")}</ul>` : `<p class="mut sm" style="margin:0">None yet.</p>`}</div>
+  </div>`;
 }
 
 function drawTrend() {
@@ -193,18 +214,22 @@ function pickQuestions(all, n, focus, smart) {
   picked.push(...ranked(pool.filter(q => !ids.has(q.id)), smart).slice(0, n - picked.length));
   return picked;
 }
-function startExam() {
-  const src = $("#src").value, size = +$("#size").value, focus = +$("#focus").value, smart = $("#smart").checked;
-  const mode = document.querySelector("[name=mode]:checked").value, min = Math.max(0, Math.min(600, parseInt($("#min").value) || 0));
-  prefs = { src, size, focus, smart, mode, shq: $("#shq").checked, sho: $("#sho").checked }; IDB.set("prefs", prefs);
-  const set = src === "bank" ? { title: "", questions: BANK } : sets.find(s => s.id === src);
-  const qs = pickQuestions(set.questions, size, focus, smart).map(q => structuredClone(q));
+function formCfg() {
+  return { src: $("#src").value, size: +$("#size").value, focus: +$("#focus").value, smart: $("#smart").checked, mode: document.querySelector("[name=mode]:checked").value,
+    min: Math.max(0, Math.min(600, parseInt($("#min").value) || 0)), shq: $("#shq").checked, sho: $("#sho").checked };
+}
+function startExam(cfg, remember) {
+  const c = { src: "bank", focus: 0, smart: true, shq: true, sho: true, ...cfg };
+  if (c.min == null) c.min = c.mode === "practice" ? 0 : suggest(c.size);
+  if (remember) { const { min, ...p } = c; prefs = { ...prefs, ...p }; IDB.set("prefs", prefs); }
+  const set = c.src === "bank" ? { title: "", questions: BANK } : sets.find(s => s.id === c.src);
+  const qs = pickQuestions(set.questions, c.size, c.focus, c.smart).map(q => structuredClone(q));
   if (!qs.length) { toast("No questions match that choice."); return; }
-  if (!prefs.shq) qs.sort((a, b) => a.domain - b.domain);
-  const opt = {}; qs.forEach(q => { const k = Object.keys(q.options).sort(); opt[q.id] = prefs.sho ? shuffle(k) : k; });
-  const title = (src === "bank" ? `${focus ? `D${focus} drill` : "Mock"} · ${qs.length} questions` : `${set.title} · ${qs.length} questions`).slice(0, 120);
-  A = { title, qs, order: qs.map((_, i) => i), opt, ans: {}, flag: {}, chk: {}, cur: 0, mode, dur: min * 60, used: 0, ts: Date.now(), done: false };
-  save(); view = "exam"; render(true);
+  if (!c.shq) qs.sort((a, b) => a.domain - b.domain);
+  const opt = {}; qs.forEach(q => { const k = Object.keys(q.options).sort(); opt[q.id] = c.sho ? shuffle(k) : k; });
+  const title = (c.src === "bank" ? `${c.focus ? `D${c.focus} drill` : "Mock"} · ${qs.length} questions` : `${set.title} · ${qs.length} questions`).slice(0, 120);
+  A = { title, qs, order: qs.map((_, i) => i), opt, ans: {}, flag: {}, chk: {}, cur: 0, mode: c.mode, dur: c.min * 60, used: 0, ts: Date.now(), done: false };
+  navOpen = false; save(); view = "exam"; render(true);
 }
 
 /* ---------- exam ---------- */
@@ -231,21 +256,28 @@ function navHtml(rev) {
     return `<button class="${c}" data-a="${rev ? "rjump" : "jump"}" data-i="${i}" aria-label="Question ${i + 1}${A.flag[q.id] ? ", flagged" : ""}">${i + 1}</button>`;
   }).join("")}</div>`;
 }
+const GRID_ICO = `<svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true" fill="currentColor"><rect x="1" y="1" width="7" height="7" rx="2"/><rect x="10" y="1" width="7" height="7" rx="2"/><rect x="1" y="10" width="7" height="7" rx="2"/><rect x="10" y="10" width="7" height="7" rx="2"/></svg>`;
+function asideHtml(rev, sub) {
+  return `${navOpen ? '<div class="scrim" data-a="nav"></div>' : ""}<aside class="card ${navOpen ? "open" : ""}"><div class="ah"><h3>Questions</h3><button class="ghost x" data-a="nav" aria-label="Close question list">Close</button></div><p class="mut sm" style="margin:4px 0 12px">${sub}</p>${navHtml(rev)}
+   ${rev ? `<div class="legend"><span><i style="background:var(--okbg);border-color:var(--ok)"></i>Correct</span><span><i style="background:var(--badbg);border-color:var(--bad)"></i>Incorrect</span></div>` : `<div class="legend"><span><i style="background:var(--tbg)"></i>Answered</span><span><i style="border-style:dashed"></i>Partly</span><span><i style="border-color:var(--line)"></i>Unanswered</span><span><i style="background:var(--flag);border-color:var(--flag);border-radius:50%"></i>Flagged</span></div>`}</aside>`;
+}
 function rExam() {
   const q = cq(), sel = A.ans[q.id] || [], n = A.order.length, pr = A.mode === "practice", rev = pr && A.chk[q.id];
   const answered = A.qs.filter(isAns).length, flags = Object.values(A.flag).filter(Boolean).length;
-  return `<div class="bar-top"><span class="t">${esc(A.title)} <span class="mut sm">· ${pr ? "Practice" : "Exam"} mode</span></span>${timerHtml()}<button id="navT" data-a="nav" aria-expanded="${navOpen}">Questions</button><button data-a="end">${pr ? "Finish" : "Review & submit"}</button></div>
+  return `<div class="xbar"><div class="xin"><span class="t"><span class="hide-s">${esc(A.title)} · </span>${A.cur + 1}<span class="mut"> / ${n}</span></span>${timerHtml()}
+   <button id="navT" class="ico" data-a="nav" aria-expanded="${navOpen}" aria-label="Question list">${GRID_ICO}</button>
+   <button data-a="end">${pr ? "Finish" : `<span class="hide-s">Review &amp; submit</span><span class="only-s">Submit</span>`}</button></div>
+   <div class="prog" role="progressbar" aria-label="Questions answered" aria-valuemin="0" aria-valuemax="${n}" aria-valuenow="${answered}"><i style="width:${100 * answered / n}%"></i></div></div>
   <div class="ex"><main>
-   <div class="meta"><b>Question ${A.cur + 1} of ${n}</b><span class="tag">D${q.domain} · ${DOM[q.domain]}</span>${A.flag[q.id] ? '<span class="tag f">Flagged</span>' : ""}</div>
+   <div class="meta"><b>Question ${A.cur + 1} of ${n}</b><span class="tag">D${q.domain} · ${DOM[q.domain]}</span>${pr ? '<span class="tag" style="background:var(--pan);color:var(--mut)">Practice</span>' : ""}${A.flag[q.id] ? '<span class="tag f">Flagged</span>' : ""}</div>
    <div class="qt">${esc(q.question)}</div>
-   <p class="hint">${q.choose > 1 ? `Choose ${["", "ONE", "TWO", "THREE", "FOUR"][q.choose] || q.choose}. Selected ${sel.length} of ${q.choose}.` : "Choose ONE."}</p>
+   <p class="hint">${q.choose > 1 ? `Choose ${["", "ONE", "TWO", "THREE", "FOUR"][q.choose] || q.choose} · ${sel.length} of ${q.choose} selected` : "Choose ONE"}</p>
    <div class="opts" role="${q.choose > 1 ? "group" : "radiogroup"}">${optsHtml(q, rev, sel)}</div>
-   ${pr && !rev ? `<div class="row" style="margin-top:16px"><button class="pri" data-a="check" ${sel.length === q.choose ? "" : "disabled"}>Check answer</button></div>` : ""}
+   ${pr && !rev ? `<div class="row" style="margin-top:18px"><button class="pri" data-a="check" ${sel.length === q.choose ? "" : "disabled"}>Check answer</button></div>` : ""}
    ${rev ? fbHtml(q, sel) : ""}
-  </main>
-  <aside class="${navOpen ? "open" : ""}"><h3>Questions</h3><p class="mut sm">${answered} of ${n} answered · ${flags} flagged</p>${navHtml(false)}
-   <div class="legend"><span><i style="background:var(--tbg)"></i>Answered</span><span><i style="border-style:dashed"></i>Partly answered</span><span><i style="border-color:var(--rule)"></i>Unanswered</span><span><i style="background:var(--flag);border-color:var(--flag);border-radius:50%"></i>Flagged</span></div></aside></div>
-  <div class="foot"><button data-a="prev" ${A.cur ? "" : "disabled"}>‹ Previous</button><div class="row"><button data-a="flag" class="${A.flag[q.id] ? "flagon" : ""}" aria-pressed="${!!A.flag[q.id]}">${A.flag[q.id] ? "Flagged" : "Flag for review"}</button>${A.cur < n - 1 ? `<button class="pri" data-a="next">Next ›</button>` : `<button class="pri" data-a="end">${pr ? "Finish" : "Review & submit"}</button>`}</div></div>`;
+   <p class="keys"><kbd>A</kbd>–<kbd>E</kbd> select · <kbd>N</kbd> next · <kbd>P</kbd> previous · <kbd>F</kbd> flag</p>
+  </main>${asideHtml(false, `${answered} of ${n} answered · ${flags} flagged`)}</div>
+  <div class="foot"><button data-a="prev" ${A.cur ? "" : "disabled"}>‹<span class="hide-s"> Previous</span></button><div class="row"><button data-a="flag" class="${A.flag[q.id] ? "flagon" : ""}" aria-pressed="${!!A.flag[q.id]}">${A.flag[q.id] ? "Flagged" : "Flag"}<span class="hide-s">${A.flag[q.id] ? "" : " for review"}</span></button>${A.cur < n - 1 ? `<button class="pri" data-a="next">Next ›</button>` : `<button class="pri" data-a="end">${pr ? "Finish" : "Review & submit"}</button>`}</div></div>`;
 }
 function pick(i) {
   const q = cq(); if (A.mode === "practice" && A.chk[q.id]) return;
@@ -263,16 +295,15 @@ function toggleFlag() { const q = cq(); A.flag[q.id] = !A.flag[q.id]; save(); re
 function rPre() {
   const list = A.order.map((qi, i) => ({ q: A.qs[qi], i }));
   const un = list.filter(x => !isAns(x.q)), fl = list.filter(x => A.flag[x.q.id]);
-  const chips = a => a.length ? `<div class="chips">${a.map(x => `<button data-a="jump" data-i="${x.i}">${x.i + 1}</button>`).join("")}</div>` : `<p class="mut">None.</p>`;
-  return `<div class="bar-top"><span class="t">${esc(A.title)}</span>${timerHtml()}</div>
-  <div class="band"><div class="wrap" style="max-width:760px">
-   <h2>Review before you submit</h2>
-   <div class="kpis"><div><b>${list.length - un.length}</b><span>answered</span></div><div><b>${un.length}</b><span>unanswered</span></div><div><b>${fl.length}</b><span>flagged</span></div></div>
-   <h3>Unanswered${un.length ? " · there's no penalty for guessing" : ""}</h3>${chips(un)}
-   <h3>Flagged for review</h3>${chips(fl)}
-   <h3>All questions</h3>${navHtml(false)}
-   <div class="row" style="margin-top:24px"><button data-a="back">Back to exam</button><button class="pri" data-a="submit">Submit exam</button></div>
-  </div></div>`;
+  const chips = a => `<div class="chips">${a.map(x => `<button data-a="jump" data-i="${x.i}">${x.i + 1}</button>`).join("")}</div>`;
+  return `<div class="xbar"><div class="xin"><span class="t">${esc(A.title)}</span>${timerHtml()}</div></div>
+  <div class="wrap narrow page">
+   <h1 style="font-size:34px;margin-bottom:18px">Ready to submit?</h1>
+   <div class="facts"><div><b>${list.length - un.length}</b><span>answered</span></div><div><b>${un.length}</b><span>unanswered</span></div><div><b>${fl.length}</b><span>flagged</span></div></div>
+   ${un.length ? `<div class="card sec"><h3>Unanswered</h3><p class="mut sm" style="margin:0">There's no penalty for guessing, so give every question an answer.</p>${chips(un)}</div>` : `<div class="okm sec">Every question has an answer.</div>`}
+   ${fl.length ? `<div class="card sec"><h3>Flagged for review</h3><p class="mut sm" style="margin:0">Tap a number to go back to it.</p>${chips(fl)}</div>` : ""}
+   <div class="row" style="margin-top:26px"><button data-a="back">Back to exam</button><button class="pri" data-a="submit">Submit exam</button></div>
+  </div>`;
 }
 
 /* ---------- results ---------- */
@@ -292,20 +323,30 @@ function finish(auto) {
   if (me) sync();
 }
 function rRes() {
-  const r = A.res, p = r.scaled >= 750;
-  return `<div class="band mast"><div class="wrap res-top">
-   <div><p style="margin:0">${esc(A.title)} · ${A.mode === "practice" ? "Practice" : "Exam"} mode${A.auto ? " · auto-submitted at time-out" : ""}</p>
-    <div class="big" style="margin-top:8px">${r.scaled}<span style="font-size:.4em"> / 1000</span></div>
-    <p class="verdict">${p ? "PASS" : "FAIL"} · pass mark 750</p>
-    <p>${r.c} of ${r.n} correct (${Math.round(r.pct * 100)}%) · time ${dur(A.used)} · ${dur(A.used / r.n)} per question</p>
-    <p class="sm" style="opacity:.9">The score is an estimate: raw % is mapped straight onto 100–1000, so about 72% ≈ 750. AWS uses its own scaling, so treat anything under 800 as borderline.</p>
-   </div>
-   <div style="background:var(--bg);color:var(--ink);border-radius:12px;padding:18px 20px"><h3>By domain</h3><div class="bars">${domBars(r.dom, false)}</div></div>
-  </div></div>
-  <div class="band"><div class="wrap">
-   <div class="row"><button class="pri" data-a="rev">Review answers</button><button data-a="copy">Copy results summary</button><button data-a="home">New attempt</button></div>
+  const r = A.res, p = r.scaled >= 750, pos = v => Math.max(0, Math.min(100, (v - 100) / 9));
+  const all = A.order.map((qi, i) => ({ q: A.qs[qi], i })), wrong = all.filter(x => !r.per[x.q.id]);
+  if (!wrong.length) rsF = "all";
+  const list = rsF === "all" ? all : wrong;
+  const gap = Math.abs(r.scaled - 750);
+  return `${topbar()}<div class="wrap page">
+   <div class="card score"><div>
+     <p class="eyebrow">${esc(A.title)} · ${A.mode === "practice" ? "Practice" : "Exam"} mode${A.auto ? " · submitted at time-out" : ""}</p>
+     <div class="big">${r.scaled}<small> / 1000</small></div>
+     <p class="verdict"><span class="pill ${p ? "pass" : "fail"}">${p ? "Pass" : "Not yet"}</span>${p ? `${gap} above` : `${gap} below`} the 750 pass mark</p>
+     <div class="gauge" aria-hidden="true"><i class="${p ? "ok" : ""}" style="width:${pos(r.scaled)}%"></i><em style="left:${pos(750)}%"><span>pass 750</span></em></div>
+     <div class="facts"><div><b>${r.c}/${r.n}</b><span>correct · ${Math.round(r.pct * 100)}%</span></div><div><b>${dur(A.used)}</b><span>total time</span></div><div><b>${dur(A.used / r.n)}</b><span>per question</span></div></div>
+    </div>
+    <div><h2>By domain</h2><div class="bars">${domBars(r.dom, false)}</div></div></div>
+   <div class="row acts"><button class="pri" data-a="rev">Review all answers</button><button data-a="home">New mock</button><button class="ghost" data-a="copy">Copy results summary</button></div>
    <div id="cpy"></div>
-  </div></div>`;
+   <div class="grid2">
+    <section class="card"><h2>Focus next</h2>${A.qs[0]?.src === "bank" ? focusHtml(r.dom) : `<p class="mut">Drills use the main question bank.</p>`}</section>
+    <section class="card"><div class="row" style="justify-content:space-between;align-items:baseline"><h2>Questions</h2>
+      <div class="tabs" role="group" aria-label="Show"><button data-a="rsf" data-f="wrong" aria-pressed="${rsF === "wrong"}">Missed (${wrong.length})</button><button data-a="rsf" data-f="all" aria-pressed="${rsF === "all"}">All (${all.length})</button></div></div>
+     ${list.length ? `<div class="qlist">${list.map(({ q, i }) => `<button class="qrow" data-a="open" data-i="${i}"><span class="qn ${r.per[q.id] ? "ok" : "bad"}" aria-label="${r.per[q.id] ? "Correct" : "Incorrect"}">${i + 1}</span><span class="qx">${esc(q.question)}</span><span class="tag hide-s">D${q.domain}</span></button>`).join("")}</div>` : `<p class="mut">Nothing missed. Well done.</p>`}
+    </section></div>
+   <p class="mut sm" style="margin-top:22px">The score is an estimate: the raw percentage is mapped straight onto 100–1000, so about 72% ≈ 750. AWS uses its own scaling, so treat anything under 800 as borderline.</p>
+  </div>`;
 }
 function summary() {
   const r = A.res, ks = Object.keys(r.dom).filter(i => r.dom[i][1]);
@@ -337,8 +378,8 @@ function rRev() {
     <div class="opts">${optsHtml(q, true, sel)}</div>
     <div class="fb ${ok ? "good" : "wrong"}"><h3>Why ${cl.join(" and ")} ${cl.length > 1 ? "are" : "is"} right</h3><p>${esc(q.explanation)}</p>${reportBtn(q)}</div>`;
   }
-  return `<div class="bar-top"><span class="t">Answer review · ${esc(A.title)}</span><select id="rvf" aria-label="Filter questions" style="width:auto">${fo.map(o => `<option value="${o[0]}" ${rv.f === o[0] ? "selected" : ""}>${o[1]}</option>`).join("")}</select><button data-a="res">Back to results</button></div>
-  <div class="ex"><main>${body}</main><aside class="open"><h3>All questions</h3><p class="mut sm">${l.length} shown with this filter</p>${navHtml(true)}</aside></div>
+  return `<div class="xbar"><div class="xin"><span class="t" style="flex:none"><span class="hide-s">Answer review · </span>${l.length ? rv.i + 1 : 0}<span class="mut"> / ${l.length}</span></span><select id="rvf" aria-label="Filter questions" style="flex:1 1 0;width:auto;max-width:320px">${fo.map(o => `<option value="${o[0]}" ${rv.f === o[0] ? "selected" : ""}>${o[1]}</option>`).join("")}</select><button id="navT" class="ico" data-a="nav" aria-expanded="${navOpen}" aria-label="Question list">${GRID_ICO}</button><button data-a="res"><span class="hide-s">Back to results</span><span class="only-s">Results</span></button></div></div>
+  <div class="ex"><main>${body}</main>${asideHtml(true, `${l.length} shown with this filter`)}</div>
   <div class="foot"><button data-a="rprev" ${rv.i > 0 ? "" : "disabled"}>‹ Previous</button><span class="mut sm" style="align-self:center">${l.length ? rv.i + 1 : 0} / ${l.length}</span><button class="pri" data-a="rnext" ${rv.i < l.length - 1 ? "" : "disabled"}>Next ›</button></div>`;
 }
 
@@ -351,7 +392,7 @@ function doImport(txt) {
   const qs = o.questions.map(q => ({ id: q.id, domain: q.domain, topic: q.topic, question: q.question, options: q.options, correct: q.correct, choose: q.choose, explanation: q.explanation, whyWrong: q.whyWrong || {} }));
   const s = { id: "set-" + Date.now(), title: o.title.trim().slice(0, 100), questions: qs, added: Date.now() };
   sets.push(s); IDB.set("sets", sets); prefs.src = s.id; IDB.set("prefs", prefs);
-  impMsg = `<div class="okm">Loaded "${esc(s.title)}" with ${qs.length} questions. It's selected under Start an attempt.</div>`; render(false);
+  impMsg = `<div class="okm">Loaded "${esc(s.title)}" with ${qs.length} questions. It's selected under “Customise a mock” on the home page.</div>`; render(false);
 }
 async function copy(txt, okMsg) {
   try { await navigator.clipboard.writeText(txt); toast(okMsg); }
@@ -380,6 +421,13 @@ const actions = {
   ovno: closeOv,
   pick(b) { pick(+b.dataset.i); }, next() { go(1); }, prev() { go(-1); }, flag: toggleFlag,
   jump(b) { A.cur = +b.dataset.i; view = "exam"; navOpen = false; save(); render(true); },
+  quick(b) { startExam({ size: +b.dataset.n, mode: b.dataset.m }); },
+  drill(b) { const d = +b.dataset.d; startExam({ focus: d, size: Math.min(10, bankCount(d)), mode: "practice" }); },
+  cust() { const d = $("#customise"); if (d) { d.open = true; prefs.open = true; d.scrollIntoView(); } },
+  imppage() { view = "imp"; render(true); },
+  rsf(b) { rsF = b.dataset.f; render(false); },
+  open(b) { rv = { f: "all", i: +b.dataset.i }; navOpen = false; view = "rev"; render(true); },
+  signin() { dialog(`<h3 style="font-size:20px">Sign in</h3><p class="mut">Keep your scores and weak spots across devices. We only receive your name, never your email or contacts.</p><div class="stackv" style="margin:18px 0 6px">${providers.map(p => `<a class="btn lg" href="/api/auth/login/${esc(p)}">Continue with ${PNAMES[p] || esc(p)}</a>`).join("")}</div><div class="row end"><button class="ghost" data-a="ovno">Not now</button></div>`); },
   nav() { navOpen = !navOpen; render(false); },
   check() { A.chk[cq().id] = true; save(); render(false); },
   end() {
@@ -389,11 +437,11 @@ const actions = {
   back() { view = "exam"; render(true); },
   submit() { const un = A.qs.filter(q => !isAns(q)).length; ask(un ? `You have ${un} unanswered question(s). Submit anyway? You can't change answers after submitting.` : "Submit your exam? You can't change answers after submitting.", "Submit", () => finish(false)); },
   rev() { rv = { f: "all", i: 0 }; view = "rev"; render(true); },
-  res() { view = "res"; render(true); },
+  res() { navOpen = false; view = "res"; render(true); },
   rnext() { rv.i++; render(true); }, rprev() { rv.i = Math.max(0, rv.i - 1); render(true); },
-  rjump(b) { const i = +b.dataset.i, l = rvList(), k = l.findIndex(x => x.i === i); if (k < 0) { rv.f = "all"; rv.i = i; } else rv.i = k; render(true); },
+  rjump(b) { const i = +b.dataset.i, l = rvList(), k = l.findIndex(x => x.i === i); if (k < 0) { rv.f = "all"; rv.i = i; } else rv.i = k; navOpen = false; render(true); },
   copy() { copy(summary(), "Results copied."); },
-  home() { A = null; save(); view = "home"; render(true); },
+  home() { if (A && !A.done) { view = "exam"; render(true); return; } A = null; navOpen = false; save(); view = "home"; render(true); },
   imp() { doImport($("#impT").value); },
   tpl() { const q = BANK[0] ? { ...BANK[0] } : null; if (q) delete q.src; copy(JSON.stringify({ title: "My question set", questions: q ? [q] : [] }, null, 2), "Example JSON copied."); },
   dels(b) { const id = b.dataset.id, s = sets.find(x => x.id === id); ask(`Delete the imported set "${s ? s.title : ""}"? Your attempt history is kept.`, "Delete", () => { sets = sets.filter(x => x.id !== id); IDB.set("sets", sets); if (prefs.src === id) prefs.src = "bank"; render(false); }); },
@@ -410,10 +458,13 @@ const actions = {
   }
 };
 document.addEventListener("click", e => {
+  const m = document.querySelector("details.menu[open]"); if (m && !m.contains(e.target)) m.open = false;
   const b = e.target.closest("[data-a]"); if (!b) return;
+  if (b.tagName === "A") e.preventDefault();
   actions[b.dataset.a]?.(b);
 });
-document.addEventListener("submit", e => { if (e.target.id === "startF") { e.preventDefault(); startExam(); } });
+document.addEventListener("submit", e => { if (e.target.id === "startF") { e.preventDefault(); startExam(formCfg(), true); } });
+document.addEventListener("toggle", e => { if (e.target.id === "customise") prefs.open = e.target.open; }, true);
 document.addEventListener("change", e => {
   const t = e.target;
   if (t.id === "size") $("#min").value = suggest(+t.value);
@@ -422,6 +473,7 @@ document.addEventListener("change", e => {
 });
 document.addEventListener("keydown", e => {
   if ($("#ovl").innerHTML) { if (e.key === "Escape") closeOv(); return; }
+  if (e.key === "Escape" && navOpen) { navOpen = false; render(false); return; }
   if (e.ctrlKey || e.metaKey || e.altKey || e.target.matches("input,textarea,select")) return;
   const k = e.key.toLowerCase();
   if (view === "exam") {
