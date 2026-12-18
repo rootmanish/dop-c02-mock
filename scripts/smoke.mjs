@@ -12,6 +12,12 @@ let cookie = "";
 const req = (path, opt = {}) => fetch(base + path, { redirect: "manual", ...opt, headers: { ...(cookie && { cookie }), ...opt.headers } });
 const post = (path, body, origin = base, method = "POST") => req(path, { method, headers: { "content-type": "application/json", origin }, body: body === undefined ? undefined : typeof body === "string" ? body : JSON.stringify(body) });
 
+// A freshly created custom domain can take a minute to resolve: wait for it before testing.
+for (let i = 0; ; i++) {
+  try { await fetch(base + "/api/me"); break; }
+  catch (e) { if (i >= 24) throw e; console.log(`waiting for ${base} (${e.cause?.code || e.message})`); await new Promise(r => setTimeout(r, 5000)); }
+}
+
 // Public surface
 const home = await req("/");
 const html = await home.text();
