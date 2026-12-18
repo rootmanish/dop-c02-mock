@@ -33,7 +33,7 @@ jobs:
         run: |
           echo "DEV_LOGIN=1" > .dev.vars
           npx wrangler d1 migrations apply dop-c02-mock --local
-          npx wrangler dev --port 8787 --ip 127.0.0.1 > wrangler.log 2>&1 &
+          npx wrangler dev --port 8787 --ip 127.0.0.1 --local-upstream 127.0.0.1:8787 > wrangler.log 2>&1 &
           for i in $(seq 1 60); do curl -sf http://127.0.0.1:8787/api/me > /dev/null && exit 0; sleep 1; done
           cat wrangler.log; exit 1
       - name: End-to-end tests (incl. sign-in, sync, delete)
