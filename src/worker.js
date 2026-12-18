@@ -137,7 +137,7 @@ async function signIn(env, provider, pid, name) {
     env.DB.prepare("DELETE FROM sessions WHERE user_id = ? AND expires < ?").bind(u.id, now),
     env.DB.prepare("INSERT INTO sessions (id, user_id, expires) VALUES (?, ?, ?)").bind(await sha256(t), u.id, now + SESSION_MS)
   ]);
-  const h = new Headers({ location: "/?signed-in" });
+  const h = new Headers({ location: "/practice?signed-in" });
   h.append("set-cookie", setCookie("sid", t, SESSION_MS / 1000));
   h.append("set-cookie", setCookie("oauth_state", "", 0, "/api/auth"));
   return new Response(null, { status: 302, headers: h });

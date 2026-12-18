@@ -106,7 +106,7 @@ function acctHtml() {
   if (me) return `<details class="menu"><summary aria-label="Account"><span class="av">${esc((me.name || "?").trim()[0].toUpperCase())}</span><span class="hide-s">${esc(me.name)}</span></summary><div class="pop"><p class="sm mut" style="margin:0 0 4px">Signed in as <b>${esc(me.name)}</b>. Your progress syncs to your account.</p><button data-a="logout">Sign out</button><button class="danger" data-a="delme">Delete my data</button></div></details>`;
   return providers.length ? `<button class="pri" data-a="signin">Sign in</button>` : "";
 }
-function topbar() { return `<header class="top"><div class="wrap tin"><a class="brand" href="/" data-a="home">${LOGO}<span>DOP-C02 Mock</span></a>${acctHtml()}</div></header>`; }
+function topbar() { return `<header class="top"><div class="wrap tin"><a class="brand" href="/">${LOGO}<span>DOP-C02 Mock</span></a>${acctHtml()}</div></header>`; }
 function notes() {
   const n = [bankErr && `<div class="err">${esc(bankErr)}</div>`, syncMsg && `<div class="note">${esc(syncMsg)}</div>`, !storeOK && `<div class="note">This browser blocks local storage (private mode?), so progress won't be kept after you close the tab.</div>`].filter(Boolean);
   return n.length ? `<div class="wrap" style="padding-top:12px">${n.join("")}</div>` : "";
@@ -318,6 +318,7 @@ function finish(auto) {
   const results = {}; A.qs.forEach(q => { if (q.src === "bank") results[q.id] = r.per[q.id] ? 1 : 0; });
   const h = { id: crypto.randomUUID(), date: A.end, title: A.title, mode: A.mode, n: r.n, c: r.c, pct: r.pct, scaled: r.scaled, dom: r.dom, used: Math.round(A.used), missed: A.qs.filter(q => !r.per[q.id]).map(q => q.id), results, synced: false };
   hist.push(h); applyStats(h); saveProgress(); save();
+  try { localStorage.setItem("dop-returning", "1"); } catch { }
   view = "res"; render(true);
   if (auto) toast("Time's up. Your exam was submitted automatically.");
   if (me) sync();
@@ -518,6 +519,11 @@ async function boot() {
   await Promise.all([loadBank(), loadMe()]);
   if (A) { A.ts = Date.now(); view = A.done ? "res" : "exam"; }
   render(true);
-  if (location.search.includes("signed-in")) { history.replaceState(null, "", "/"); if (me) toast(`Signed in as ${me.name}. Your progress is synced.`); }
+  // Returning visitors skip the landing page next time (see landing.js).
+  try { if (hist.length || me) localStorage.setItem("dop-returning", "1"); } catch { }
+  const qp = new URLSearchParams(location.search);
+  if (qp.has("start") && !A && BANK.length) startExam({ size: SIZES.includes(+qp.get("start")) ? +qp.get("start") : 20, mode: "exam" });
+  if (location.search) history.replaceState(null, "", "/practice");
+  if (qp.has("signed-in") && me) toast(`Signed in as ${me.name}. Your progress is synced.`);
 }
 boot();

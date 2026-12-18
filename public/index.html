@@ -3,223 +3,113 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>DOP-C02 mock exam</title>
-<meta name="description" content="Free timed practice exams for the AWS Certified DevOps Engineer – Professional (DOP-C02): scenario questions, domain-weighted mocks, explanations for every option, and progress tracking.">
-<style>
-:root{color-scheme:light dark;--bg:light-dark(#f4f6f7,#0b1214);--card:light-dark(#fff,#111b1f);--ink:light-dark(#13171b,#e3e9eb);--mut:light-dark(#5b646b,#93a3a9);--rule:light-dark(#e3e7ea,#1f2d34);--line:light-dark(#cfd6da,#2f414a);--teal:light-dark(#0a6168,#5ec4cb);--teal2:light-dark(#074c52,#86d6dc);--tbg:light-dark(#e3f1f1,#0f2a2d);--pan:light-dark(#eef2f3,#16232a);--ok:light-dark(#11723a,#5ad08a);--okbg:light-dark(#e5f4ea,#0f281a);--bad:light-dark(#b3261e,#ff8a80);--badbg:light-dark(#fbe9e7,#311816);--flag:light-dark(#9a5700,#ffb74d);--flagbg:light-dark(#fdf1e1,#2c210f);--on:light-dark(#fff,#0b1214);--shc:light-dark(rgb(15 30 40/.07),rgb(0 0 0/.4))}
-*{box-sizing:border-box;min-width:0}
-html{scroll-behavior:smooth;scroll-padding-top:80px}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow-x:clip;-webkit-font-smoothing:antialiased}
-h1,h2,h3,.big{font-weight:650;letter-spacing:-.015em;line-height:1.15;margin:0}
-h1{font-size:clamp(34px,5.2vw,54px);letter-spacing:-.025em}h2{font-size:21px;margin-bottom:14px}h3{font-size:16px;margin-bottom:8px}
-p{margin:0 0 10px}
-a{color:var(--teal)}
-button,select,input,textarea{font:inherit;color:inherit}
-button,a.btn{cursor:pointer;min-height:44px;padding:10px 18px;border-radius:10px;border:1px solid var(--line);background:var(--card);display:inline-flex;align-items:center;justify-content:center;gap:8px;text-decoration:none;color:inherit;font-weight:550;transition:background .15s,border-color .15s}
-button:hover,a.btn:hover{border-color:var(--teal)}
-button.pri,a.btn.pri{background:var(--teal);color:var(--on);border-color:var(--teal)}
-button.pri:hover,a.btn.pri:hover{background:var(--teal2);border-color:var(--teal2)}
-button.lg,a.btn.lg{min-height:52px;padding:12px 24px;font-size:17px}
-button.ghost{border-color:transparent;background:transparent}
-button.ghost:hover{background:var(--pan)}
-button.danger{color:var(--bad)}
-button:disabled{opacity:.45;cursor:not-allowed}
-:focus-visible{outline:3px solid var(--teal);outline-offset:2px}
-select,input[type=number],textarea{font-size:16px;border:1px solid var(--line);border-radius:10px;padding:10px 12px;background:var(--card);min-height:44px;width:100%}
-textarea{min-height:160px;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:14px}
-.wrap{max-width:1120px;margin:0 auto;padding-inline:max(4vw,16px)}
-.page{padding-block:28px 64px}
-.narrow{max-width:760px}
-.card{background:var(--card);border:1px solid var(--rule);border-radius:16px;padding:22px 24px;box-shadow:0 1px 2px var(--shc),0 6px 24px var(--shc)}
-.eyebrow{font-size:13px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:var(--teal);margin-bottom:10px}
-.mut{color:var(--mut)}.sm{font-size:14px}
-.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
-.end{justify-content:flex-end}
-.stackv{display:grid;gap:10px}
-@media(max-width:640px){.hide-s{display:none!important}}
-@media(min-width:641px){.only-s{display:none!important}}
-/* top bar */
-.top{position:sticky;top:0;z-index:10;background:color-mix(in srgb,var(--bg) 85%,transparent);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border-bottom:1px solid var(--rule)}
-.tin{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:60px}
-.brand{display:flex;align-items:center;gap:10px;font-weight:700;color:var(--ink);text-decoration:none;letter-spacing:-.01em;font-size:17px}
-.brand svg{flex:none}
-.menu{position:relative}
-.menu summary{list-style:none;cursor:pointer;display:flex;align-items:center;gap:8px;min-height:44px;padding:4px 10px 4px 4px;border-radius:99px;border:1px solid var(--line);background:var(--card);font-weight:550}
-.menu summary::-webkit-details-marker{display:none}
-.av{width:32px;height:32px;border-radius:50%;background:var(--tbg);color:var(--teal);display:grid;place-items:center;font-weight:700}
-.pop{position:absolute;right:0;top:calc(100% + 8px);width:250px;background:var(--card);border:1px solid var(--rule);border-radius:14px;padding:14px;box-shadow:0 10px 40px var(--shc);display:grid;gap:8px;z-index:12}
-.pop button{width:100%}
-/* home */
-.hero{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:clamp(24px,5vw,64px);align-items:center;padding-block:clamp(32px,6vw,72px) clamp(28px,4vw,44px)}
-@media(max-width:860px){.hero{grid-template-columns:minmax(0,1fr)}}
-.lead{font-size:clamp(17px,1.6vw,19px);color:var(--mut);max-width:56ch;margin:18px 0 26px}
-.cta{display:flex;gap:12px;flex-wrap:wrap}
-@media(max-width:520px){.cta>*{flex:1 1 100%}}
-.cmeta{font-size:14px;color:var(--mut);margin-top:14px}
-.ticks{list-style:none;padding:0;margin:0;display:grid;gap:14px}
-.ticks li{display:grid;grid-template-columns:28px minmax(0,1fr);gap:12px;align-items:start}
-.ticks li::before{content:"";width:28px;height:28px;border-radius:8px;background:var(--tbg) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%230a6168' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12l5 5 9-10'/%3E%3C/svg%3E") center/16px no-repeat}
-.ticks b{display:block}
-.ticks span{color:var(--mut);font-size:14px}
-.sec{margin-top:22px}
-.grid2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:22px;margin-top:22px}
-@media(max-width:860px){.grid2{grid-template-columns:minmax(0,1fr)}}
-.kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px}
-@media(max-width:700px){.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}}
-.kpis .card{padding:16px 18px}
-.kpis b{display:block;font-size:28px;font-weight:650;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
-.kpis span{font-size:13px;color:var(--mut)}
-details.cust>summary{list-style:none;cursor:pointer;display:flex;justify-content:space-between;align-items:center;gap:12px}
-details.cust>summary::-webkit-details-marker{display:none}
-details.cust>summary::after{content:"";width:10px;height:10px;border-right:2px solid var(--mut);border-bottom:2px solid var(--mut);transform:rotate(45deg);margin-right:6px;transition:transform .2s;flex:none}
-details.cust[open]>summary::after{transform:rotate(-135deg)}
-details.cust>summary h2{margin:0}
-.formg{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px 18px;margin-top:18px}
-@media(max-width:760px){.formg{grid-template-columns:minmax(0,1fr)}}
-.formg .full{grid-column:1/-1}
-.lab{font-size:14px;color:var(--mut);display:block;margin:12px 0 6px}
-.seg{display:flex;gap:10px;flex-wrap:wrap}
-.seg label{flex:1 1 180px;display:flex;gap:10px;align-items:flex-start;border:1px solid var(--line);border-radius:12px;padding:12px 14px;cursor:pointer;min-height:44px;background:var(--card)}
-.seg label:has(input:checked){border-color:var(--teal);background:var(--tbg)}
-.seg small{display:block;color:var(--mut);font-size:13px}
-.chk{display:flex;gap:10px;align-items:center;min-height:40px;cursor:pointer}
-.chk input,.seg input{width:20px;height:20px;accent-color:var(--teal);flex:none;margin-top:2px}
-.dlist{list-style:none;padding:0;margin:0}
-.dlist li{display:flex;justify-content:space-between;gap:12px;padding:10px 0;border-bottom:1px solid var(--rule);font-size:15px}
-.dlist li:last-child{border-bottom:0}
-.dlist span:last-child{color:var(--mut);white-space:nowrap}
-/* bars */
-.bars{display:grid;gap:14px}
-.bar{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 10px;font-size:14px}
-.bar .tr{grid-column:1/-1;height:8px;background:var(--pan);border-radius:99px;overflow:hidden;position:relative}
-.bar .tr i{display:block;height:100%;background:var(--teal);border-radius:99px;min-width:4px}
-.bar .tr i.lo{background:var(--bad)}
-.bar .tr em{position:absolute;top:-2px;bottom:-2px;left:75%;border-left:2px solid var(--card)}
-.bar b{text-align:right;font-weight:650;font-variant-numeric:tabular-nums}
-.bar .mut{font-size:13px}
-svg text{font-size:12px;fill:var(--mut)}
-/* focus next */
-.focus{display:flex;justify-content:space-between;align-items:center;gap:14px;padding:14px 0;border-bottom:1px solid var(--rule)}
-.focus:last-child{border-bottom:0;padding-bottom:0}
-.focus:first-of-type{padding-top:0}
-.focus b{display:block}
-@media(max-width:520px){.focus{flex-direction:column;align-items:stretch}}
-/* tables */
-table{border-collapse:collapse;width:100%;font-size:15px}
-th,td{text-align:left;padding:11px 8px;border-bottom:1px solid var(--rule)}
-tr:last-child td{border-bottom:0}
-th{font-weight:550;color:var(--mut);font-size:13px}
-.pill{display:inline-block;padding:3px 10px;border-radius:99px;font-size:13px;font-weight:650}
-.pass{background:var(--okbg);color:var(--ok)}.fail{background:var(--badbg);color:var(--bad)}
-.err{background:var(--badbg);color:var(--bad);border-radius:12px;padding:12px 16px;font-size:14px;margin-top:12px}
-.err ul{margin:4px 0 0;padding-left:18px}
-.okm{background:var(--okbg);color:var(--ok);border-radius:12px;padding:12px 16px;font-size:14px;margin-top:12px}
-.note{background:var(--pan);border-radius:12px;padding:12px 16px;font-size:14px;margin-top:12px}
-.sets{list-style:none;padding:0;margin:0}
-.sets li{display:flex;justify-content:space-between;gap:10px;align-items:center;padding:8px 0;border-bottom:1px solid var(--rule)}
-footer{color:var(--mut);font-size:14px;border-top:1px solid var(--rule);padding-block:28px 40px}
-footer p{max-width:80ch}
-/* exam */
-.xbar{position:sticky;top:0;z-index:10;background:var(--card);border-bottom:1px solid var(--rule)}
-.xin{display:flex;gap:10px;align-items:center;min-height:60px;max-width:1240px;margin:0 auto;padding-inline:max(3vw,12px)}
-.xin .t{flex:1 1 auto;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.prog{height:3px;background:var(--pan)}
-.prog i{display:block;height:100%;background:var(--teal);transition:width .25s}
-.tm{font-variant-numeric:tabular-nums;font-size:19px;font-weight:700;padding:6px 12px;border-radius:10px;background:var(--pan);white-space:nowrap}
-.tm.low{background:var(--badbg);color:var(--bad)}
-.ico{padding-inline:12px}
-.ex{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:40px;max-width:1240px;margin:0 auto;padding:28px max(3vw,16px) 130px}
-.ex main{max-width:780px}
-.ex aside{position:sticky;top:84px;align-self:start}
-.ex aside .x{display:none}
-@media(min-width:961px){#navT{display:none}}
-@media(max-width:960px){.ex{grid-template-columns:minmax(0,1fr)}.ex aside{display:none}
- .ex aside.open{display:block;position:fixed;left:0;right:0;bottom:0;top:auto;max-height:78vh;overflow:auto;border-radius:20px 20px 0 0;z-index:16;padding:20px 20px max(20px,env(safe-area-inset-bottom))}
- .ex aside .x{display:inline-flex}}
-.scrim{position:fixed;inset:0;background:rgb(0 0 0/.4);z-index:15}
-.ah{display:flex;justify-content:space-between;align-items:center;gap:10px}
-.ah h3{margin:0}
-.meta{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:16px;font-size:14px}
-.tag{background:var(--tbg);color:var(--teal);padding:3px 10px;border-radius:99px;font-weight:600;font-size:13px;white-space:nowrap}
-.tag.f{background:var(--flagbg);color:var(--flag)}
-.qt{font-size:18px;line-height:1.6;white-space:pre-line;margin-bottom:6px}
-.hint{font-weight:600;font-size:15px;margin:14px 0 16px;color:var(--teal)}
-.opts{display:grid;gap:10px}
-.opt{display:flex;gap:14px;align-items:flex-start;text-align:left;width:100%;padding:15px 16px;border:1.5px solid var(--rule);border-radius:12px;background:var(--card);min-height:56px;line-height:1.5;font-weight:400;justify-content:flex-start;box-shadow:0 1px 2px var(--shc)}
-.opt:hover{border-color:var(--line)}
-.opt .k{flex:none;width:30px;height:30px;display:grid;place-items:center;border:1.5px solid var(--line);font-weight:700;font-size:14px;color:var(--mut)}
-.opt.r .k{border-radius:50%}.opt.c .k{border-radius:7px}
-.opt.on{border-color:var(--teal);background:var(--tbg)}
-.opt.on .k{background:var(--teal);border-color:var(--teal);color:var(--on)}
-.opt.ok{border-color:var(--ok);background:var(--okbg)}
-.opt.ok .k{background:var(--ok);border-color:var(--ok);color:var(--on)}
-.opt.bad{border-color:var(--bad);background:var(--badbg)}
-.opt.bad .k{background:var(--bad);border-color:var(--bad);color:var(--on)}
-.opt:disabled{opacity:1;cursor:default}
-.ww{font-size:14px;color:var(--mut);margin:-2px 0 6px 46px}
-.fb{margin-top:22px;padding:18px 20px;border-radius:14px;background:var(--pan);border-left:4px solid var(--mut)}
-.fb h3{font-weight:700;font-size:16px}
-.fb.good{border-left-color:var(--ok)}.fb.wrong{border-left-color:var(--bad)}
-.fb.good h3{color:var(--ok)}.fb.wrong h3{color:var(--bad)}
-.keys{margin-top:26px;font-size:13px;color:var(--mut)}
-@media(max-width:960px){.keys{display:none}}
-.foot{position:fixed;left:0;right:0;bottom:0;background:var(--card);border-top:1px solid var(--rule);padding:10px max(3vw,12px) max(10px,env(safe-area-inset-bottom));display:flex;gap:10px;justify-content:space-between;z-index:5}
-.foot .row{flex-wrap:nowrap}
-.foot button{white-space:nowrap;padding:10px 14px}
-.flagon{border-color:var(--flag);color:var(--flag);background:var(--flagbg)}
-.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(44px,1fr));gap:6px}
-.grid button{padding:0;min-height:44px;font-weight:600;font-size:14px;position:relative;border-radius:9px}
-.grid .a{background:var(--tbg);border-color:var(--teal);color:var(--teal)}
-.grid .p{border-style:dashed;border-color:var(--teal)}
-.grid .cur{outline:2.5px solid var(--ink);outline-offset:1px}
-.grid .fl::after{content:"";position:absolute;top:4px;right:4px;width:7px;height:7px;border-radius:50%;background:var(--flag)}
-.grid .ok{background:var(--okbg);border-color:var(--ok);color:var(--ok)}
-.grid .bad{background:var(--badbg);border-color:var(--bad);color:var(--bad)}
-.legend{display:flex;gap:12px;flex-wrap:wrap;font-size:13px;color:var(--mut);margin-top:14px}
-.legend i{display:inline-block;width:12px;height:12px;border-radius:3px;border:1px solid var(--teal);vertical-align:-1px;margin-right:4px}
-.chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
-.chips button{min-width:44px;padding:6px 12px}
-/* results */
-.score{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);gap:clamp(22px,4vw,48px)}
-@media(max-width:860px){.score{grid-template-columns:minmax(0,1fr)}}
-.big{font-size:clamp(56px,9vw,84px);line-height:1;letter-spacing:-.035em;font-variant-numeric:tabular-nums}
-.big small{font-size:.32em;color:var(--mut);letter-spacing:0;font-weight:550}
-.verdict{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:14px 0 18px;font-size:15px;color:var(--mut)}
-.verdict .pill{font-size:14px;padding:4px 12px}
-.gauge{position:relative;height:10px;background:var(--pan);border-radius:99px;margin:6px 0 34px}
-.gauge i{display:block;height:100%;border-radius:99px;background:var(--bad)}
-.gauge i.ok{background:var(--ok)}
-.gauge em{position:absolute;top:-5px;bottom:-5px;border-left:2px solid var(--ink)}
-.gauge em span{position:absolute;top:22px;left:0;transform:translateX(-50%);font-size:12px;font-style:normal;color:var(--mut);white-space:nowrap}
-.facts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
-.facts div{background:var(--pan);border-radius:12px;padding:12px 14px}
-.facts b{display:block;font-size:20px;font-variant-numeric:tabular-nums}
-.facts span{font-size:13px;color:var(--mut)}
-.acts{margin-top:18px}
-.tabs{display:inline-flex;background:var(--pan);border-radius:10px;padding:3px;gap:2px;margin-bottom:12px}
-.tabs button{min-height:36px;padding:6px 14px;border:0;background:transparent;font-size:14px}
-.tabs button[aria-pressed=true]{background:var(--card);box-shadow:0 1px 3px var(--shc)}
-.qlist{display:grid;gap:2px;max-height:520px;overflow:auto;margin-inline:-8px}
-.qrow{display:grid;grid-template-columns:34px minmax(0,1fr) auto;gap:12px;align-items:center;text-align:left;border:0;background:transparent;padding:8px;min-height:52px;font-weight:400;border-radius:10px;justify-content:stretch}
-.qrow:hover{background:var(--pan)}
-.qn{width:34px;height:34px;border-radius:9px;display:grid;place-items:center;font-weight:700;font-size:14px}
-.qn.ok{background:var(--okbg);color:var(--ok)}.qn.bad{background:var(--badbg);color:var(--bad)}
-.qx{font-size:14px;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
-/* dialogs */
-.ov{position:fixed;inset:0;background:rgb(0 0 0/.45);display:grid;place-items:center;z-index:20;padding:16px}
-.ov>div{background:var(--card);border-radius:18px;padding:26px;max-width:460px;width:100%;box-shadow:0 20px 60px rgb(0 0 0/.3)}
-.ov textarea{min-height:100px;font-family:inherit;font-size:16px}
-.ov .btn.lg{width:100%}
-.toast{position:fixed;left:50%;bottom:88px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:11px 18px;border-radius:12px;font-size:14px;z-index:30;max-width:90vw;box-shadow:0 8px 30px rgb(0 0 0/.25)}
-kbd{font:12px ui-monospace,monospace;border:1px solid var(--line);border-bottom-width:2px;border-radius:5px;padding:1px 6px;background:var(--card)}
-@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--rule)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;color:var(--mut)}.stack td:empty{display:none}}
-@media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important;scroll-behavior:auto!important}}
-</style>
+<title>DOP-C02 Mock · Free AWS DevOps Engineer Professional practice exams</title>
+<meta name="description" content="Free, realistic practice exams for AWS Certified DevOps Engineer – Professional (DOP-C02). Timed mocks weighted like the real exam, an explanation for every option, and drills for your weakest domains.">
+<meta property="og:title" content="DOP-C02 Mock · Free AWS DevOps Pro practice exams">
+<meta property="og:description" content="Timed mocks weighted like the real exam, an explanation for every option, and drills for your weakest domains. Free, no sign-up needed.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://dop.devopsinfo.in/">
+<link rel="canonical" href="https://dop.devopsinfo.in/">
+<link rel="stylesheet" href="/styles.css">
+<script src="/landing.js"></script>
 </head>
-<body>
-<div id="app"><div class="wrap page"><p class="mut">Loading the question bank…</p></div></div>
-<div id="ovl"></div>
-<noscript><p class="wrap page">This practice exam needs JavaScript.</p></noscript>
-<script type="module" src="/app.js"></script>
+<body class="landing">
+
+<header class="top"><div class="wrap tin">
+ <a class="brand" href="/"><svg width="30" height="30" viewBox="0 0 30 30" aria-hidden="true"><rect width="30" height="30" rx="8" fill="var(--teal)"/><path d="M8.5 15.5l4.2 4.2 8.8-9.4" fill="none" stroke="var(--on)" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg><span>DOP-C02 Mock</span></a>
+ <nav class="lnav" aria-label="Sections"><a href="#how">How it works</a><a href="#sample">Sample question</a><a href="#domains">Domains</a><a href="#exam">The exam</a><a href="#faq">FAQ</a></nav>
+ <a class="btn pri" href="/practice">Start practising</a>
+</div></header>
+
+<main>
+<section class="wrap lhero">
+ <div>
+  <p class="eyebrow">AWS Certified DevOps Engineer – Professional</p>
+  <h1>Pass DOP-C02 with practice exams that feel like the real thing.</h1>
+  <p class="lead">Long scenario questions, close distractors and a ticking clock, weighted across the six exam domains. Every answer is explained, and the questions you miss come back until you get them right.</p>
+  <div class="cta"><a class="btn pri lg" href="/practice?start=20">Start a free mock</a><a class="btn lg" href="#sample">Try a sample question</a></div>
+  <ul class="proof"><li><b>20 questions</b> in 48 minutes</li><li><b>Free</b> no ads, no paywall</li><li><b>No sign-up</b> needed to start</li><li><b>6 domains</b> weighted like the exam</li></ul>
+ </div>
+ <div class="mock" aria-hidden="true">
+  <div class="mbar"><span><b>Question 7</b> / 20</span><span class="tm">41:26</span></div>
+  <div class="prog"><i style="width:35%"></i></div>
+  <div class="mbody">
+   <span class="tag">D3 · Resilient Cloud Solutions</span>
+   <p class="mq">A company runs a stateless API on EC2 behind an Application Load Balancer in one Region. It needs an RTO of 15 minutes and an RPO of 1 minute for its Aurora database…</p>
+   <p class="hint">Choose TWO · 1 of 2 selected</p>
+   <div class="mopt"><span class="k">A</span>Create an Aurora global database with a secondary cluster in a second Region.</div>
+   <div class="mopt on"><span class="k">B</span>Deploy a warm-standby stack in the second Region with Route 53 failover routing.</div>
+   <div class="mopt"><span class="k">C</span>Take hourly snapshots and copy them to the second Region.</div>
+  </div>
+ </div>
+</section>
+
+<section class="lsec" id="how"><div class="wrap">
+ <h2 class="lh2">How it works</h2>
+ <div class="steps">
+  <div class="card"><span class="num">1</span><h3>Take a timed mock</h3><p class="mut">Pick 10 to 75 questions. Exam mode hides answers until you submit, practice mode shows them as you go. The timer is paced like the real exam.</p></div>
+  <div class="card"><span class="num">2</span><h3>Learn from every answer</h3><p class="mut">See why the right answer is right and why each wrong option is wrong, with your score estimated on the 100–1000 scale.</p></div>
+  <div class="card"><span class="num">3</span><h3>Drill your weak spots</h3><p class="mut">Your weakest domains get one-click drills, and questions you missed come first next time. Sign in to keep progress across devices.</p></div>
+ </div>
+</div></section>
+
+<section class="lsec alt" id="sample"><div class="wrap narrow">
+ <h2 class="lh2">Try a sample question</h2>
+ <p class="mut" style="margin-bottom:22px">This is a real question from the bank. Pick an answer to see the explanation.</p>
+ <div class="card" id="sampleQ"><p class="mut">Loading…</p></div>
+</div></section>
+
+<section class="lsec" id="domains"><div class="wrap">
+ <h2 class="lh2">All six exam domains, in exam proportions</h2>
+ <p class="mut lsub">Mocks draw questions across the domains using the weights from the official exam guide, so your score reflects the real exam's balance.</p>
+ <div class="doms">
+  <div class="card"><div class="dh"><b>D1 · SDLC Automation</b><span>22%</span></div><div class="dw"><i style="width:100%"></i></div><p class="mut sm">CI/CD with CodePipeline, CodeBuild and CodeDeploy, automated testing, artifacts, and deployment strategies such as blue/green and canary.</p></div>
+  <div class="card"><div class="dh"><b>D2 · Configuration Management &amp; IaC</b><span>17%</span></div><div class="dw"><i style="width:77%"></i></div><p class="mut sm">CloudFormation, CDK and SAM, StackSets, Systems Manager, and automating configuration across many accounts.</p></div>
+  <div class="card"><div class="dh"><b>D3 · Resilient Cloud Solutions</b><span>15%</span></div><div class="dw"><i style="width:68%"></i></div><p class="mut sm">High availability, multi-AZ and multi-Region designs, disaster recovery strategies, and scaling.</p></div>
+  <div class="card"><div class="dh"><b>D4 · Monitoring &amp; Logging</b><span>15%</span></div><div class="dw"><i style="width:68%"></i></div><p class="mut sm">CloudWatch metrics, logs and alarms, X-Ray tracing, and collecting and analysing logs at scale.</p></div>
+  <div class="card"><div class="dh"><b>D5 · Incident &amp; Event Response</b><span>14%</span></div><div class="dw"><i style="width:64%"></i></div><p class="mut sm">EventBridge, automated remediation, Systems Manager Automation, and troubleshooting failed deployments.</p></div>
+  <div class="card"><div class="dh"><b>D6 · Security &amp; Compliance</b><span>17%</span></div><div class="dw"><i style="width:77%"></i></div><p class="mut sm">IAM at scale, Organizations and SCPs, AWS Config, Security Hub, GuardDuty, and managing secrets.</p></div>
+ </div>
+</div></section>
+
+<section class="lsec alt" id="exam"><div class="wrap lexam">
+ <div>
+  <h2 class="lh2">About the DOP-C02 exam</h2>
+  <p class="mut">AWS Certified DevOps Engineer – Professional checks that you can provision, operate and manage distributed applications on AWS, and automate it all. It's aimed at engineers with two or more years of hands-on AWS experience.</p>
+  <p class="mut sm">Details change from time to time. Check the <a href="https://aws.amazon.com/certification/certified-devops-engineer-professional/">official exam page</a> before you book.</p>
+ </div>
+ <div class="card"><table class="facts-t"><tbody>
+  <tr><th>Questions</th><td>75: 65 scored, 10 unscored</td></tr>
+  <tr><th>Time</th><td>180 minutes</td></tr>
+  <tr><th>Question types</th><td>Multiple choice and multiple response</td></tr>
+  <tr><th>Passing score</th><td>750 on a scale of 100–1000</td></tr>
+  <tr><th>Cost</th><td>300 USD</td></tr>
+  <tr><th>Valid for</th><td>3 years</td></tr>
+ </tbody></table></div>
+</div></section>
+
+<section class="lsec" id="faq"><div class="wrap narrow">
+ <h2 class="lh2">Questions people ask</h2>
+ <div class="faq">
+  <details><summary>Is it really free?</summary><p>Yes. No ads, no paywall and no trial. It runs on low-cost infrastructure and is built for people studying for DOP-C02.</p></details>
+  <details><summary>Do I need an account?</summary><p>No. You can start straight away, and your progress is saved in your browser. Sign in with Google if you want it to follow you across devices.</p></details>
+  <details><summary>Are these real exam questions?</summary><p>No. They're original practice questions written to match the style, difficulty and topics of the exam guide. Using leaked exam content breaks the AWS certification agreement, and this site doesn't.</p></details>
+  <details><summary>How is my score calculated?</summary><p>Your percentage correct is mapped straight onto the 100–1000 scale, so about 72% is roughly 750. AWS uses its own scaled scoring, so treat anything under 800 as borderline.</p></details>
+  <details><summary>How many questions are there?</summary><p>The bank is growing, and new sets are added regularly. Missed and unseen questions are served first, so your practice time goes where it matters.</p></details>
+  <details><summary>I think an answer is wrong. What do I do?</summary><p>Use “Report a problem” on the question, either during practice or in the answer review. Every report is read, and questions are fixed or updated.</p></details>
+ </div>
+</div></section>
+
+<section class="lsec"><div class="wrap"><div class="card lfinal">
+ <h2 class="lh2" style="margin:0">Ready for your first mock?</h2>
+ <p class="mut" style="margin:10px 0 22px">20 questions, 48 minutes, every answer explained.</p>
+ <a class="btn pri lg" href="/practice?start=20">Start a free mock</a>
+</div></div></section>
+</main>
+
+<footer><div class="wrap">
+ <p>Not affiliated with or endorsed by Amazon Web Services. AWS and related marks are trademarks of Amazon.com, Inc. or its affiliates. The questions are original practice material.</p>
+ <p class="row" style="gap:18px"><a href="/practice">Practice</a><a href="/privacy">Privacy policy</a><a href="https://github.com/rootmanish/dop-c02-mock">Source</a></p>
+</div></footer>
 </body>
 </html>

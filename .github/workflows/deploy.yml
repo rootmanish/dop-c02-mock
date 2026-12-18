@@ -28,7 +28,7 @@ jobs:
       - name: Validate question bank
         run: node scripts/validate-bank.mjs
       - name: Syntax check
-        run: node --check src/worker.js && node --check public/app.js && node --check public/validate.js
+        run: node --check src/worker.js && node --check public/app.js && node --check public/validate.js && node --check public/landing.js
       - name: Start local Worker with a fresh database
         run: |
           echo "DEV_LOGIN=1" > .dev.vars
