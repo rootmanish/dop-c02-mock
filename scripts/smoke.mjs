@@ -12,10 +12,18 @@ let cookie = "";
 const req = (path, opt = {}) => fetch(base + path, { redirect: "manual", ...opt, headers: { ...(cookie && { cookie }), ...opt.headers } });
 const post = (path, body, origin = base, method = "POST") => req(path, { method, headers: { "content-type": "application/json", origin }, body: body === undefined ? undefined : typeof body === "string" ? body : JSON.stringify(body) });
 
-// A freshly created custom domain can take a minute to resolve: wait for it before testing.
+// A freshly created hostname (custom domain DNS, or a newly enabled workers.dev address that answers 404 at first)
+// can take a minute or two to reach the app: wait until the app itself answers before testing.
 for (let i = 0; ; i++) {
-  try { await fetch(base + "/api/me"); break; }
-  catch (e) { if (i >= 24) throw e; console.log(`waiting for ${base} (${e.cause?.code || e.message})`); await new Promise(r => setTimeout(r, 5000)); }
+  let why;
+  try {
+    const r = await fetch(base + "/api/me");
+    if (r.ok || r.headers.get("cf-mitigated")) break;
+    why = `status ${r.status}`;
+  } catch (e) { why = e.cause?.code || e.message; }
+  if (i >= 36) { console.error(`FAIL ${base} never reached the app (${why})`); process.exit(1); }
+  console.log(`waiting for ${base} (${why})`);
+  await new Promise(r => setTimeout(r, 5000));
 }
 
 // Cloudflare bot protection answers with a challenge page instead of the app: report that clearly.
