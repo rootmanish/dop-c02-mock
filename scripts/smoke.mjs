@@ -40,7 +40,9 @@ const home = await req("/");
 const html = await home.text();
 check("home page loads", home.status === 200 && html.includes("DOP-C02"), `status ${home.status}`);
 check("security headers set", (home.headers.get("content-security-policy") || "").includes("frame-ancestors 'none'") && home.headers.get("x-content-type-options") === "nosniff");
-for (const f of ["/landing.js", "/theme.js", "/tokens.css", "/ds.css", "/styles.css", "/app.js"]) check(`${f} loads`, (await req(f)).status === 200);
+// Right after a deploy, a newly added asset can miss for a few seconds while it reaches every edge: retry briefly.
+const asset = async path => { let r; for (let i = 0; i < 6; i++) { r = await req(path, { cache: "no-store" }); if (r.status === 200) break; await new Promise(z => setTimeout(z, 2000)); } return r; };
+for (const f of ["/landing.js", "/theme.js", "/tokens.css", "/ds.css", "/styles.css", "/app.js"]) { const r = await asset(f); check(`${f} loads`, r.status === 200, `status ${r.status}`); }
 const practice = await req("/practice");
 check("practice app page loads", practice.status === 200 && (await practice.text()).includes("/app.js"), `status ${practice.status}`);
 check("privacy page loads", (await req("/privacy")).status === 200);
