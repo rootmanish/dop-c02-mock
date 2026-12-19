@@ -1,6 +1,6 @@
 /* DOP-C02 design system — generated from tokens.json */
 :root, [data-theme="light"] {
-  --bg: #ffffff; /* Page background behind cards and the sticky top bar. */
+  --bg: #f5f6f8; /* Page background, under the grid and glow backdrop. */
   --card: #ffffff; /* Raised surfaces: cards, buttons, inputs, popovers, the exam bar and footer. */
   --pan: #f4f4f5; /* Recessed panels: notes, fact tiles, tab tracks, progress and bar tracks, the timer chip, ghost-button hover. */
   --ink: #09090b; /* Primary text on bg, card and pan (15:1 or more in both themes). Current-question outline in the nav grid. */
@@ -18,12 +18,19 @@
   --flag: #b45309; /* Flagged-for-review: text on flagbg and card, flag dot in the question grid. */
   --flagbg: #fffbeb; /* Flagged tag and active Flag button background. */
   --shc: rgb(0 0 0 / 0.06); /* Shadow colour used inside the shadow tokens. Never a fill. */
+  --glass: rgb(255 255 255 / 0.62); /* Frosted surface fill for cards, options, FAQ rows and ghost buttons, always with a backdrop blur. */
+  --glass-strong: rgb(255 255 255 / 0.78); /* Denser frosted fill for sticky bars, popovers, dialogs and the exam footer, where text scrolls underneath. */
+  --glass-edge: rgb(9 9 11 / 0.08); /* 1px border of every glass surface. */
+  --glass-hi: rgb(255 255 255 / 0.9); /* Inset top highlight that makes glass read as a pane. Never a fill. */
+  --glow-a: rgb(37 99 235 / 0.20); /* Blue backdrop glow, primary-button halo and card spotlight. Decorative only. */
+  --glow-b: rgb(6 182 212 / 0.16); /* Cyan backdrop glow. Decorative only. */
+  --grid: rgb(9 9 11 / 0.05); /* Backdrop grid lines. Decorative only. */
   --shadow-card: 0 1px 2px rgb(0 0 0 / 0.04); /* Cards: a near-invisible lift; the 1px rule border does the work. */
   --shadow-hair: 0 1px 1px rgb(0 0 0 / 0.03); /* Answer options. */
   --shadow-pop: 0 8px 30px rgb(0 0 0 / 0.08), 0 1px 2px rgb(0 0 0 / 0.04); /* Popovers and menus. */
 }
 [data-theme="dark"] {
-  --bg: #09090b;
+  --bg: #07080c;
   --card: #111113;
   --pan: #18181b;
   --ink: #fafafa;
@@ -41,6 +48,13 @@
   --flag: #fbbf24;
   --flagbg: #451a03;
   --shc: rgb(0 0 0 / 0.6);
+  --glass: rgb(255 255 255 / 0.04);
+  --glass-strong: rgb(12 13 18 / 0.72);
+  --glass-edge: rgb(255 255 255 / 0.09);
+  --glass-hi: rgb(255 255 255 / 0.07);
+  --glow-a: rgb(37 99 235 / 0.32);
+  --glow-b: rgb(6 182 212 / 0.20);
+  --grid: rgb(255 255 255 / 0.045);
   --shadow-card: 0 0 0 1px rgb(255 255 255 / 0.02);
   --shadow-hair: none;
   --shadow-pop: 0 8px 30px rgb(0 0 0 / 0.6);

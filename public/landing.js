@@ -34,3 +34,26 @@ async function sample() {
   draw(null);
 }
 document.addEventListener("DOMContentLoaded", sample);
+
+// Motion: scroll reveals, card spotlight, typed command and the hero timer. All of it stays still under reduced motion.
+const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
+function motion() {
+  const els = document.querySelectorAll(".reveal");
+  if (still || !("IntersectionObserver" in window)) els.forEach(el => el.classList.add("in"));
+  else {
+    const io = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { e.target.classList.add("in"); io.unobserve(e.target); } }), { rootMargin: "0px 0px -8% 0px" });
+    // Content already on screen animates in at once; the rest waits until it scrolls into view.
+    els.forEach(el => el.getBoundingClientRect().top < innerHeight ? setTimeout(() => el.classList.add("in"), 50) : io.observe(el));
+  }
+  document.addEventListener("pointermove", e => {
+    const c = e.target.closest?.(".spot"); if (!c) return;
+    const r = c.getBoundingClientRect();
+    c.style.setProperty("--mx", `${e.clientX - r.left}px`); c.style.setProperty("--my", `${e.clientY - r.top}px`);
+  }, { passive: true });
+  if (still) return;
+  const t = document.querySelector(".typed");
+  if (t) { const s = t.dataset.text; let n = 0; t.textContent = ""; setTimeout(function step() { t.textContent = s.slice(0, ++n); if (n < s.length) setTimeout(step, 28 + Math.random() * 40); }, 500); }
+  const tm = document.getElementById("mockTm");
+  if (tm) { let left = 41 * 60 + 26; const rm = matchMedia("(prefers-reduced-motion: reduce)"); setInterval(() => { if (rm.matches) return; left = left > 0 ? left - 1 : 41 * 60 + 26; tm.textContent = `${Math.floor(left / 60)}:${String(left % 60).padStart(2, "0")}`; }, 1000); }
+}
+document.addEventListener("DOMContentLoaded", motion);
