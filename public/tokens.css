@@ -1,96 +1,206 @@
 /* DOP-C02 design system — generated from tokens.json */
-@font-face { font-family: "Inter Variable"; src: url("fonts/InterVariable.woff2") format("woff2"); font-weight: 100 900; font-style: normal; font-display: swap; }
-@font-face { font-family: "Outfit Variable"; src: url("fonts/OutfitVariable.woff2") format("woff2"); font-weight: 100 900; font-style: normal; font-display: swap; }
 :root, [data-theme="light"] {
-  --bg: oklch(99% 0.006 275);
-  --card: oklch(100% 0 0);
-  --pan: oklch(97% 0.012 278);
-  --ink: oklch(23% 0.03 275);
-  --mut: oklch(50% 0.02 275);
-  --rule: oklch(91% 0.014 275);
-  --line: oklch(84% 0.02 275);
-  --brand: oklch(53% 0.21 275);
-  --brand-strong: oklch(44% 0.21 277);
-  --brand-soft: oklch(94% 0.035 275);
-  --on: oklch(100% 0 0);
-  --ok: oklch(50% 0.13 155);
-  --okbg: oklch(95% 0.04 155);
-  --bad: oklch(53% 0.2 25);
-  --badbg: oklch(95% 0.03 25);
-  --flag: oklch(52% 0.12 65);
-  --flagbg: oklch(95% 0.045 75);
-  --shc: hsl(275 30% 40% / 0.08);
-  --shadow-card: 0 1px 2px hsl(275 30% 40% / 0.08), 0 6px 24px hsl(275 30% 40% / 0.08);
-  --shadow-hair: 0 1px 2px hsl(275 30% 40% / 0.08);
-  --shadow-pop: 0 10px 40px hsl(275 30% 40% / 0.08);
+  --bg: #ffffff; /* Page background behind cards and the sticky top bar. */
+  --card: #ffffff; /* Raised surfaces: cards, buttons, inputs, popovers, the exam bar and footer. */
+  --pan: #f4f4f5; /* Recessed panels: notes, fact tiles, tab tracks, progress and bar tracks, the timer chip, ghost-button hover. */
+  --ink: #09090b; /* Primary text on bg, card and pan (15:1 or more in both themes). Current-question outline in the nav grid. */
+  --mut: #62626b; /* Secondary text on bg, card and pan (5.5:1 or more): leads, labels, table headers, captions, footer. */
+  --rule: #e4e4e7; /* Hairlines: card borders, table rows, list dividers, the top-bar bottom edge. Decorative only. */
+  --line: #d4d4d8; /* Control borders: buttons, inputs, selects, radio cards, answer-key circles. */
+  --brand: #2563eb; /* The one brand colour (blue-600 / blue-400): primary buttons, links, eyebrows, selected states, progress fills, focus ring. Text on bg, card, pan and brand-soft (4.7:1 or more). */
+  --brand-strong: #1d4ed8; /* Primary-button hover and pressed fill. */
+  --brand-soft: #eff6ff; /* Brand tint: selected answer, checked radio card, tags, avatar, answered cells in the question grid. */
+  --on: #ffffff; /* Text and icons on solid brand, ok and bad fills (white in light, near-black in dark). */
+  --ok: #15803d; /* Pass / correct: text on okbg and card, correct-answer border and key fill. */
+  --okbg: #f0fdf4; /* Pass pill, success message, correct-answer background. */
+  --bad: #c81e1e; /* Fail / wrong / danger: text on badbg and card, wrong-answer border, below-pass bar fill, timer under five minutes. */
+  --badbg: #fef2f2; /* Fail pill, error message, wrong-answer background, low-timer chip. */
+  --flag: #b45309; /* Flagged-for-review: text on flagbg and card, flag dot in the question grid. */
+  --flagbg: #fffbeb; /* Flagged tag and active Flag button background. */
+  --shc: rgb(0 0 0 / 0.06); /* Shadow colour used inside the shadow tokens. Never a fill. */
+  --shadow-card: 0 1px 2px rgb(0 0 0 / 0.04); /* Cards: a near-invisible lift; the 1px rule border does the work. */
+  --shadow-hair: 0 1px 1px rgb(0 0 0 / 0.03); /* Answer options. */
+  --shadow-pop: 0 8px 30px rgb(0 0 0 / 0.08), 0 1px 2px rgb(0 0 0 / 0.04); /* Popovers and menus. */
 }
 [data-theme="dark"] {
-  --bg: oklch(17% 0.022 275);
-  --card: oklch(21% 0.024 275);
-  --pan: oklch(24% 0.026 275);
-  --ink: oklch(93% 0.012 275);
-  --mut: oklch(74% 0.018 275);
-  --rule: oklch(30% 0.026 275);
-  --line: oklch(38% 0.03 275);
-  --brand: oklch(76% 0.15 275);
-  --brand-strong: oklch(84% 0.12 275);
-  --brand-soft: oklch(28% 0.055 275);
-  --on: oklch(14% 0.02 275);
-  --ok: oklch(76% 0.14 155);
-  --okbg: oklch(28% 0.05 155);
-  --bad: oklch(72% 0.16 22);
-  --badbg: oklch(28% 0.06 25);
-  --flag: oklch(80% 0.14 80);
-  --flagbg: oklch(29% 0.055 70);
-  --shc: hsl(275 40% 4% / 0.5);
-  --shadow-card: 0 1px 2px hsl(275 40% 4% / 0.5), 0 6px 24px hsl(275 40% 4% / 0.5);
-  --shadow-hair: 0 1px 2px hsl(275 40% 4% / 0.5);
-  --shadow-pop: 0 10px 40px hsl(275 40% 4% / 0.5);
+  --bg: #09090b;
+  --card: #111113;
+  --pan: #18181b;
+  --ink: #fafafa;
+  --mut: #a1a1aa;
+  --rule: #27272a;
+  --line: #3f3f46;
+  --brand: #60a5fa;
+  --brand-strong: #93c5fd;
+  --brand-soft: #172554;
+  --on: #09090b;
+  --ok: #4ade80;
+  --okbg: #052e16;
+  --bad: #f87171;
+  --badbg: #450a0a;
+  --flag: #fbbf24;
+  --flagbg: #451a03;
+  --shc: rgb(0 0 0 / 0.6);
+  --shadow-card: 0 0 0 1px rgb(255 255 255 / 0.02);
+  --shadow-hair: none;
+  --shadow-pop: 0 8px 30px rgb(0 0 0 / 0.6);
 }
 :root {
-  --space-1: 4px;
-  --space-2: 6px;
-  --space-3: 8px;
-  --space-4: 10px;
-  --space-5: 12px;
-  --space-6: 14px;
-  --space-7: 18px;
-  --space-8: 22px;
-  --space-9: 24px;
-  --space-10: 28px;
-  --space-11: 40px;
-  --space-12: 64px;
-  --radius-xs: 7px;
-  --radius-sm: 9px;
-  --radius-md: 10px;
-  --radius-lg: 12px;
-  --radius-xl: 14px;
-  --radius-2xl: 16px;
-  --radius-sheet: 20px;
-  --radius-pill: 99px;
-  --wrap-max: 1120px;
-  --narrow-max: 760px;
-  --workspace-max: 1240px;
-  --main-max: 780px;
-  --aside-w: 300px;
-  --bar-h: 60px;
-  --touch-min: 44px;
-  --touch-lg: 52px;
-  --font-display: "Outfit Variable", ui-sans-serif, system-ui, sans-serif;
-  --font-sans: "Inter Variable", ui-sans-serif, system-ui, -apple-system, sans-serif;
-  --font-mono: ui-monospace, SFMono-Regular, Menlo, monospace;
+  --space-1: 4px; /* Tab-track padding, form row gap. */
+  --space-2: 6px; /* Question-grid gap, bar label gap. */
+  --space-3: 8px; /* Icon-to-label gap in buttons, chip gap. */
+  --space-4: 10px; /* Default row and stack gap; button vertical padding. */
+  --space-5: 12px; /* Notice padding, CTA gap, fact-tile gap. */
+  --space-6: 14px; /* KPI grid gap, bar list gap, answer-option gap. */
+  --space-7: 18px; /* Button horizontal padding, form column gap. */
+  --space-8: 22px; /* Gap between cards and sections; card vertical padding. */
+  --space-9: 24px; /* Card horizontal padding. */
+  --space-10: 28px; /* Page top padding, footer padding. */
+  --space-11: 40px; /* Exam main/aside column gap. */
+  --space-12: 64px; /* Page bottom padding; widest hero column gap. */
+  --radius-xs: 4px; /* Checkbox-style answer keys (multi-select). */
+  --radius-sm: 6px; /* Question-grid cells. */
+  --radius-md: 6px; /* Buttons, inputs, selects, tab tracks, timer chip. */
+  --radius-lg: 8px; /* Answer options, radio cards, notices, fact tiles. */
+  --radius-xl: 10px; /* Popovers, feedback panels. */
+  --radius-2xl: 12px; /* Cards. */
+  --radius-sheet: 14px; /* Top corners of the mobile bottom sheet. */
+  --radius-pill: 99px; /* Pills, tags, bar tracks, the account menu trigger. */
+  --wrap-max: 1120px; /* Max width of the standard page container (.wrap). */
+  --narrow-max: 760px; /* Max width of single-column forms and reading pages (.narrow). */
+  --workspace-max: 1240px; /* Max width of the exam workspace and its bar. */
+  --main-max: 780px; /* Max width of the exam's main column (question text measure). */
+  --aside-w: 300px; /* Exam navigator sidebar width. */
+  --bar-h: 60px; /* Min height of the top bar and exam bar. */
+  --touch-min: 44px; /* Min height of every control and grid cell. */
+  --touch-lg: 52px; /* Large CTA button height. */
+  --font-display: "Geist", ui-sans-serif, system-ui, -apple-system, sans-serif;
+  --font-sans: "Geist", ui-sans-serif, system-ui, -apple-system, sans-serif;
+  --font-mono: "Geist Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+  --text-score: 600 84px/1 var(--font-display); /* The scaled score on the results page; clamps to 56px on small screens. Tabular numerals. */
+  --text-display: 600 56px/1.05 var(--font-display); /* The one H1 of a landing hero; clamps down to 34px. */
+  --text-title: 600 34px/1.1 var(--font-display); /* H1 of inner pages: forms, dialogs, review. */
+  --text-h2: 600 21px/1.15 var(--font-display); /* Card and section headings. */
+  --text-lead: 400 19px/1.55 var(--font-sans); /* Hero intro in mut, max 56ch; clamps to 17px. */
+  --text-question: 400 18px/1.6 var(--font-sans); /* Question stems in the exam view; keeps author line breaks. */
+  --text-h3: 600 16px/1.15 var(--font-display); /* Sub-headings inside cards and feedback. */
+  --text-body: 400 16px/1.55 var(--font-sans); /* Default text, inputs and buttons (buttons at weight 550). */
+  --text-small: 400 14px/1.55 var(--font-sans); /* Meta lines, notes, messages, bar labels. */
+  --text-eyebrow: 500 12px/1.55 var(--font-mono); /* Uppercase mono kicker above a heading, in brand. */
+  --text-caption: 400 13px/1.55 var(--font-sans); /* KPI labels, table headers (550), pills and tags (650), legends. */
+  --text-kpi: 600 28px/1.15 var(--font-display); /* KPI tile values. Tabular numerals. */
+  --text-timer: 500 19px/1.55 var(--font-mono); /* Countdown chip in the exam bar. Tabular numerals. */
+  --text-code: 400 14px/1.55 var(--font-mono); /* Textareas for pasted JSON and inline code. */
 }
-.score { font-family: var(--font-display); font-size: 84px; line-height: 1; font-weight: 600; letter-spacing: -0.035em; }
-.display { font-family: var(--font-display); font-size: 54px; line-height: 1.15; font-weight: 600; letter-spacing: -0.02em; }
-.title { font-family: var(--font-display); font-size: 34px; line-height: 1.15; font-weight: 600; letter-spacing: -0.01em; }
-.h2 { font-family: var(--font-display); font-size: 21px; line-height: 1.15; font-weight: 600; letter-spacing: -0.01em; }
-.lead { font-family: var(--font-sans); font-size: 19px; line-height: 1.55; font-weight: 400; }
-.question { font-family: var(--font-sans); font-size: 18px; line-height: 1.6; font-weight: 400; }
-.h3 { font-family: var(--font-display); font-size: 16px; line-height: 1.15; font-weight: 600; letter-spacing: -0.01em; }
-.body { font-family: var(--font-sans); font-size: 16px; line-height: 1.55; font-weight: 400; }
-.small { font-family: var(--font-sans); font-size: 14px; line-height: 1.55; font-weight: 400; }
-.eyebrow { font-family: var(--font-sans); font-size: 13px; line-height: 1.55; font-weight: 600; letter-spacing: 0.04em; }
-.caption { font-family: var(--font-sans); font-size: 13px; line-height: 1.55; font-weight: 400; }
-.kpi { font-family: var(--font-display); font-size: 28px; line-height: 1.15; font-weight: 600; letter-spacing: -0.02em; }
-.timer { font-family: var(--font-sans); font-size: 19px; line-height: 1.55; font-weight: 700; }
-.code { font-family: var(--font-mono); font-size: 14px; line-height: 1.55; font-weight: 400; }
+.score {
+  font-family: var(--font-display);
+  font-size: 84px;
+  line-height: 1;
+  font-weight: 600;
+  letter-spacing: -0.05em;
+}
+.display {
+  font-family: var(--font-display);
+  font-size: 56px;
+  line-height: 1.05;
+  font-weight: 600;
+  letter-spacing: -0.045em;
+}
+.title {
+  font-family: var(--font-display);
+  font-size: 34px;
+  line-height: 1.1;
+  font-weight: 600;
+  letter-spacing: -0.035em;
+}
+.h2 {
+  font-family: var(--font-display);
+  font-size: 21px;
+  line-height: 1.15;
+  font-weight: 600;
+  letter-spacing: -0.025em;
+}
+.lead {
+  font-family: var(--font-sans);
+  font-size: 19px;
+  line-height: 1.55;
+  font-weight: 400;
+  letter-spacing: -0.01em;
+}
+.question {
+  font-family: var(--font-sans);
+  font-size: 18px;
+  line-height: 1.6;
+  font-weight: 400;
+  letter-spacing: 0;
+}
+.h3 {
+  font-family: var(--font-display);
+  font-size: 16px;
+  line-height: 1.15;
+  font-weight: 600;
+  letter-spacing: -0.015em;
+}
+.body {
+  font-family: var(--font-sans);
+  font-size: 16px;
+  line-height: 1.55;
+  font-weight: 400;
+  letter-spacing: 0;
+}
+.small {
+  font-family: var(--font-sans);
+  font-size: 14px;
+  line-height: 1.55;
+  font-weight: 400;
+  letter-spacing: 0;
+}
+.eyebrow {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  line-height: 1.55;
+  font-weight: 500;
+  letter-spacing: 0.06em;
+}
+.caption {
+  font-family: var(--font-sans);
+  font-size: 13px;
+  line-height: 1.55;
+  font-weight: 400;
+  letter-spacing: 0;
+}
+.kpi {
+  font-family: var(--font-display);
+  font-size: 28px;
+  line-height: 1.15;
+  font-weight: 600;
+  letter-spacing: -0.035em;
+}
+.timer {
+  font-family: var(--font-mono);
+  font-size: 19px;
+  line-height: 1.55;
+  font-weight: 500;
+  letter-spacing: 0;
+}
+.code {
+  font-family: var(--font-mono);
+  font-size: 14px;
+  line-height: 1.55;
+  font-weight: 400;
+  letter-spacing: 0;
+}
+@font-face {
+  font-family: "Geist";
+  src: url("fonts/Geist-Variable.woff2") format("woff2");
+  font-weight: 100 900;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Geist Mono";
+  src: url("fonts/GeistMono-Variable.woff2") format("woff2");
+  font-weight: 100 900;
+  font-style: normal;
+  font-display: swap;
+}
