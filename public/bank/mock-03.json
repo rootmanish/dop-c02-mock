@@ -1,0 +1,675 @@
+{
+  "title": "Mock 3 – 30 questions",
+  "questions": [
+    {
+      "id": "m3-q01",
+      "domain": 1,
+      "topic": "ECS blue/green with CodeDeploy",
+      "question": "A company runs a customer-facing API on Amazon ECS with AWS Fargate behind an Application Load Balancer. The service uses rolling updates. Last month a bad release reached every user before anyone noticed. For future releases the company wants to:\n\n- run automated tests against the new version before it receives any production traffic,\n- shift production traffic to the new version gradually,\n- roll back automatically if a CloudWatch alarm on 5xx errors goes into ALARM.\n\nWhich solution meets these requirements?",
+      "options": {
+        "A": "Set the ECS service's deployment controller to CODE_DEPLOY. Create a CodeDeploy deployment group with two target groups, a production listener and a test listener on the ALB, a canary or linear ECS deployment configuration, an AfterAllowTestTraffic Lambda hook that runs the tests against the test listener, and the 5xx alarm with rollback on alarm enabled.",
+        "B": "Keep the rolling update (ECS) deployment controller, set minimumHealthyPercent to 100 and maximumPercent to 200, and turn on the deployment circuit breaker with rollback.",
+        "C": "Deploy each release as a second ECS service behind a second ALB, and run a scheduled Lambda function that moves Amazon Route 53 weighted records from the old ALB to the new one.",
+        "D": "Set the deployment controller to EXTERNAL and write an AWS Step Functions state machine that creates task sets, runs the tests and edits the ALB listener rules."
+      },
+      "correct": [
+        "A"
+      ],
+      "choose": 1,
+      "explanation": "CodeDeploy blue/green for ECS creates a replacement task set behind a second target group. You can test it through a test listener in the AfterAllowTestTraffic hook, then shift production traffic with a canary or linear configuration (for example CodeDeployDefault.ECSCanary10Percent5Minutes). CloudWatch alarms on the deployment group trigger an automatic rollback.",
+      "whyWrong": {
+        "B": "The circuit breaker only rolls back when new tasks fail to start or fail health checks. Every user is still sent to new tasks as soon as they are healthy, and there is no test listener.",
+        "C": "This is custom orchestration with two load balancers. DNS caching makes the traffic shift imprecise, and there's no pre-traffic test step or alarm rollback.",
+        "D": "EXTERNAL means you build and maintain the whole deployment engine yourself, which is far more effort than the managed CodeDeploy option."
+      }
+    },
+    {
+      "id": "m3-q02",
+      "domain": 1,
+      "topic": "CodeBuild caching",
+      "question": "An AWS CodeBuild project builds a Java application with Maven. Every build downloads about 1.2 GB of dependencies from Maven Central, which takes 6 minutes. Builds run at random times throughout the day, often hours apart, and the dependency list rarely changes.\n\nWhich change will reduce build time with the LEAST effort?",
+      "options": {
+        "A": "Turn on local caching in LOCAL_DOCKER_LAYER_CACHE mode.",
+        "B": "Build a custom CodeBuild image with the Maven dependencies pre-installed, push it to Amazon ECR, point the project at that image, and rebuild the image every week with a scheduled pipeline.",
+        "C": "Turn on Amazon S3 caching for the project and list the Maven repository directory (/root/.m2/**/*) under cache paths in the buildspec.",
+        "D": "Turn on local caching in LOCAL_CUSTOM_CACHE mode and list the Maven repository directory under cache paths in the buildspec."
+      },
+      "correct": [
+        "C"
+      ],
+      "choose": 1,
+      "explanation": "An S3 cache is stored in your bucket and restored at the start of any build, on any build host, so it survives long gaps between builds. AWS recommends it when builds are infrequent or spread out, and local caching when builds run often on the same host.",
+      "whyWrong": {
+        "A": "Docker layer caching only speeds up docker build steps. It doesn't keep the Maven repository.",
+        "B": "It works, but you now own an image pipeline and a weekly rebuild, which is more effort than one cache setting.",
+        "D": "A local cache is kept only on the build host and only for a short time. With builds hours apart it will rarely be reused."
+      }
+    },
+    {
+      "id": "m3-q03",
+      "domain": 1,
+      "topic": "Cross-account CodePipeline deployment",
+      "question": "A pipeline in AWS CodePipeline runs in a tooling account. Its final stage uses a CloudFormation deploy action to create a stack in a separate production account. The pipeline's S3 artifact bucket uses the default encryption that CodePipeline set up (the AWS managed key aws/s3). The deploy action fails because the production account can't read the artifacts.\n\nWhich TWO actions are required to make the cross-account deployment work? (Choose TWO.)",
+      "options": {
+        "A": "Remove encryption from the artifact bucket and allow public read access with a condition on aws:SourceAccount.",
+        "B": "Create a customer managed AWS KMS key in the tooling account, set it as the pipeline's artifact store encryption key, and add a key policy statement that lets the production account's deployment roles use it to decrypt.",
+        "C": "Set up S3 Cross-Region Replication from the artifact bucket to a bucket in the production account.",
+        "D": "Edit the key policy of the AWS managed key aws/s3 in the tooling account to allow the production account to decrypt.",
+        "E": "In the production account, create a role that trusts the tooling account and can deploy with CloudFormation, read the artifact bucket and use the KMS key. Set it as the deploy action's role, and add a bucket policy on the artifact bucket that allows the production account."
+      },
+      "correct": [
+        "B",
+        "E"
+      ],
+      "choose": 2,
+      "explanation": "Cross-account CodePipeline needs two things. First, the artifacts must be encrypted with a customer managed KMS key whose policy lets the other account decrypt. Second, the action needs a role in the target account that the pipeline can assume, with access to the bucket (granted by a bucket policy) and to the key.",
+      "whyWrong": {
+        "A": "Making pipeline artifacts public is a serious security risk and isn't needed.",
+        "C": "Replication doesn't fix the problem. The action still reads from the pipeline's artifact store and still needs decrypt access.",
+        "D": "You can't change the key policy of an AWS managed key, and AWS managed keys can't be shared across accounts."
+      }
+    },
+    {
+      "id": "m3-q04",
+      "domain": 1,
+      "topic": "AWS AppConfig feature flags",
+      "question": "A team runs its backend on AWS Lambda. Product managers want to turn features on and off without a code deployment. Each flag change must reach all functions gradually over 20 minutes and must roll back automatically if the CloudWatch alarm on the error rate goes into ALARM during the rollout. Functions must not call a remote service on every invocation to read the flags.\n\nWhich solution meets these requirements?",
+      "options": {
+        "A": "Store the flags in AWS Systems Manager Parameter Store and read them at the start of every invocation. Use an Amazon EventBridge rule on parameter changes to notify the team.",
+        "B": "Store the flags as Lambda environment variables and change them through the CodePipeline release pipeline.",
+        "C": "Store the flags in an Amazon DynamoDB table and use an AWS Step Functions workflow that changes the value for a growing percentage of items over 20 minutes.",
+        "D": "Create an AWS AppConfig feature flag configuration profile, a deployment strategy with linear growth over 20 minutes, and an environment that monitors the error-rate alarm. Add the AWS AppConfig Agent Lambda extension so that functions read flags from a local cache."
+      },
+      "correct": [
+        "D"
+      ],
+      "choose": 1,
+      "explanation": "AWS AppConfig deploys configuration with a deployment strategy (growth type, duration and bake time). It watches CloudWatch alarms on the environment and rolls back if one fires. The Lambda extension caches the configuration and refreshes it in the background, so functions don't call a remote service on every invocation.",
+      "whyWrong": {
+        "A": "Every invocation calls Parameter Store, and there's no gradual rollout or automatic rollback.",
+        "B": "Changing environment variables is a function deployment, which the team wants to avoid. It's also not gradual and has no alarm rollback.",
+        "C": "This is custom code to build and maintain, with no built-in alarm rollback, and functions still read the table remotely."
+      }
+    },
+    {
+      "id": "m3-q05",
+      "domain": 1,
+      "topic": "Secrets in a CodeBuild buildspec",
+      "question": "A security review found that a CodeBuild project's buildspec.yml in GitHub contains a plaintext database password and a third-party API token. The same values are also defined as plaintext environment variables on the project, where anyone with console access can read them.\n\nWhich solution removes the secrets from the code and the project configuration with the LEAST operational overhead?",
+      "options": {
+        "A": "Encrypt buildspec.yml with an AWS KMS key before committing it, and decrypt it in the install phase.",
+        "B": "Store the values in AWS Secrets Manager. Reference them in the env/secrets-manager section of the buildspec, and give the CodeBuild service role secretsmanager:GetSecretValue on those secrets.",
+        "C": "Remove the values from the buildspec and keep them only as plaintext environment variables on the CodeBuild project.",
+        "D": "Upload the values to a private S3 bucket encrypted with SSE-KMS, grant the CodeBuild service role s3:GetObject and kms:Decrypt, and download them with aws s3 cp in the pre_build phase."
+      },
+      "correct": [
+        "B"
+      ],
+      "choose": 1,
+      "explanation": "The buildspec env section can pull values from Secrets Manager (secrets-manager) or Parameter Store SecureString (parameter-store) at build time. The secrets then aren't in source control or the project configuration, and CodeBuild masks them in build logs. The service role only needs read access to those secrets (and kms:Decrypt if a customer managed key is used).",
+      "whyWrong": {
+        "A": "CodeBuild has to read the buildspec before any phase runs, so an encrypted buildspec can't work, and key handling becomes your problem.",
+        "C": "Plaintext project environment variables are still visible in the console and API, which is the problem the review raised.",
+        "D": "It works, but you build your own secret delivery. You get no rotation and no log masking, and the secrets are written to disk."
+      }
+    },
+    {
+      "id": "m3-q06",
+      "domain": 1,
+      "topic": "CodePipeline V2 stage rollback",
+      "question": "A V2 pipeline in AWS CodePipeline has Source, Build, Deploy-Staging and Deploy-Prod stages. When the Deploy-Prod stage fails, the team wants CodePipeline to automatically redeploy the source revisions from the last successful pipeline execution to that stage, without custom code.\n\nWhat should the DevOps engineer do?",
+      "options": {
+        "A": "Add a Lambda invoke action at the end of Deploy-Prod that calls StartPipelineExecution with the previous commit ID when the deployment fails.",
+        "B": "Change the pipeline execution mode to SUPERSEDED.",
+        "C": "Configure the Deploy-Prod stage's on-failure result as ROLLBACK.",
+        "D": "Create an Amazon EventBridge rule for failed pipeline executions that starts a CodeBuild project, which runs git revert and pushes to the main branch."
+      },
+      "correct": [
+        "C"
+      ],
+      "choose": 1,
+      "explanation": "V2 pipelines support automatic stage rollback. With the stage's on-failure result set to ROLLBACK, a failed stage starts a new execution of that stage with the source revisions of the last successful execution. You can also start a rollback manually.",
+      "whyWrong": {
+        "A": "This is custom code, and it starts a whole new execution rather than rolling back the failed stage.",
+        "B": "Execution modes (SUPERSEDED, QUEUED, PARALLEL) control how executions run alongside each other, not what happens when a stage fails.",
+        "D": "Rewriting Git history from automation is risky and slow, and it's custom tooling when a native setting exists."
+      }
+    },
+    {
+      "id": "m3-q07",
+      "domain": 1,
+      "topic": "Immutable ECR image tags",
+      "question": "A CI pipeline builds a container image, pushes it to Amazon ECR with the tag latest, deploys it to staging, runs tests, and then deploys latest to production on Amazon ECS. Several times, production has run an image that was never tested, because another build pushed latest while the tests were running.\n\nWhich solution guarantees that production runs exactly the image that passed testing?",
+      "options": {
+        "A": "Turn on Amazon Inspector enhanced scanning with continuous scanning for the repository, and add a pipeline step that blocks deployment of any image with critical or high findings.",
+        "B": "Turn on tag immutability for the repository, tag each image with the Git commit SHA, and pass that image URI (or the image digest) from the build stage to the staging and production deploy actions.",
+        "C": "Use ECR replication to copy latest to a separate production repository after the tests pass.",
+        "D": "Add an ECR lifecycle policy that expires untagged images after one day."
+      },
+      "correct": [
+        "B"
+      ],
+      "choose": 1,
+      "explanation": "With tag immutability on, a tag can't be overwritten, so a tag tied to a commit always points at the same image. Passing that tag or the digest through the pipeline (for example in imagedefinitions.json) means production deploys the exact artifact that staging tested.",
+      "whyWrong": {
+        "A": "Scanning finds vulnerabilities. It doesn't stop a mutable tag from moving to a different image.",
+        "C": "Replication copies whatever latest points to when it runs, which can still be a different image from the one tested.",
+        "D": "Lifecycle policies clean up old images. They don't stop latest from being overwritten."
+      }
+    },
+    {
+      "id": "m3-q08",
+      "domain": 2,
+      "topic": "DeletionPolicy and UpdateReplacePolicy",
+      "question": "An AWS CloudFormation stack manages an Amazon RDS for MySQL DB instance. A recent template change modified a property that requires replacement. CloudFormation created a new DB instance and deleted the old one, and data was lost. The company now requires that:\n\n- if an update replaces the DB instance, a snapshot of the old instance is kept;\n- if the stack is deleted, a final snapshot of the DB instance is kept.\n\nWhich TWO changes meet these requirements? (Choose TWO.)",
+      "options": {
+        "A": "Set DeletionPolicy: Snapshot on the DB instance resource.",
+        "B": "Turn on termination protection for the stack.",
+        "C": "Set UpdateReplacePolicy: Snapshot on the DB instance resource.",
+        "D": "Set BackupRetentionPeriod to 35 on the DB instance so automated backups cover any replacement or deletion.",
+        "E": "Add a stack policy that allows Update:Modify but denies Update:Delete on all resources."
+      },
+      "correct": [
+        "A",
+        "C"
+      ],
+      "choose": 2,
+      "explanation": "DeletionPolicy applies when the resource is removed from the stack or the stack is deleted. UpdateReplacePolicy applies to the old physical resource when an update replaces it. Snapshot is supported for RDS, so setting both covers both cases.",
+      "whyWrong": {
+        "B": "Termination protection blocks stack deletion. It doesn't take a snapshot and does nothing for replacement during an update.",
+        "D": "By default, automated backups are deleted with the DB instance, so they don't reliably protect against replacement or deletion.",
+        "E": "A stack policy only applies to updates and can't keep a snapshot. Blocking replacement would also make the needed change fail rather than keep a copy of the data."
+      }
+    },
+    {
+      "id": "m3-q09",
+      "domain": 2,
+      "topic": "CloudFormation dynamic references",
+      "question": "A CloudFormation template creates an Amazon RDS DB instance. The master password is a NoEcho parameter that an operator types in for each deployment. The company is moving to fully automated pipeline deployments. The password already exists in AWS Secrets Manager, where other applications share it. It must not appear in the template, in parameter values, or in stack events.\n\nWhich solution meets these requirements with the LEAST effort?",
+      "options": {
+        "A": "Set MasterUserPassword to a dynamic reference such as {{resolve:secretsmanager:prod/db:SecretString:password}}.",
+        "B": "Copy the password into an AWS Systems Manager Parameter Store String parameter and declare the template parameter with the type AWS::SSM::Parameter::Value<String>.",
+        "C": "Write a Lambda-backed custom resource that reads the secret and returns the password as an attribute that the DB instance references with Fn::GetAtt.",
+        "D": "Store the password in an encrypted CodePipeline variable and pass it to the stack as a parameter override."
+      },
+      "correct": [
+        "A"
+      ],
+      "choose": 1,
+      "explanation": "Dynamic references make CloudFormation read the value from Secrets Manager at deploy time. The value never appears in the template, the parameters or the stack events, and no extra code is needed.",
+      "whyWrong": {
+        "B": "A String parameter stores the password in plaintext. SSM parameter types in CloudFormation don't support SecureString values.",
+        "C": "It's custom code to maintain, and returning secrets through custom resource attributes is easy to get wrong.",
+        "D": "The password is still passed as a parameter, which the requirement forbids."
+      }
+    },
+    {
+      "id": "m3-q10",
+      "domain": 2,
+      "topic": "Customizations for AWS Control Tower",
+      "question": "A company uses AWS Control Tower and vends about 10 new accounts each month through Account Factory. Every new account must automatically get a standard VPC, a set of IAM roles for the security team, and the SCPs for its organizational unit. Today a platform engineer runs scripts by hand after each account is vended.\n\nWhich solution automates this with the LEAST operational overhead?",
+      "options": {
+        "A": "Create an Amazon EventBridge rule for the CreateManagedAccount lifecycle event that invokes a Lambda function, which runs the existing scripts in the new account.",
+        "B": "Have the platform engineer create a CloudFormation StackSet instance for each new account after it's vended.",
+        "C": "Publish the VPC and IAM roles as AWS Service Catalog products and ask each account owner to launch them.",
+        "D": "Deploy Customizations for AWS Control Tower (CfCT). Put the VPC and IAM role CloudFormation templates and the SCPs in its manifest so that its pipeline applies them when Control Tower lifecycle events fire."
+      },
+      "correct": [
+        "D"
+      ],
+      "choose": 1,
+      "explanation": "CfCT is an AWS solution built for this job. It reacts to Control Tower lifecycle events and applies CloudFormation templates (through StackSets) and SCPs from a manifest kept in source control. Account Factory Customization with blueprints is the other native option.",
+      "whyWrong": {
+        "A": "It works, but you own the Lambda code, error handling and retries.",
+        "B": "It's still a manual step for each account.",
+        "C": "It depends on account owners remembering to launch the products, so the baseline isn't guaranteed."
+      }
+    },
+    {
+      "id": "m3-q11",
+      "domain": 2,
+      "topic": "Systems Manager Quick Setup patch policies",
+      "question": "A company runs Amazon Linux and Windows Server EC2 instances in 25 accounts across 4 Regions in AWS Organizations. Instances must be scanned for missing patches every day and patched weekly during a maintenance window. The security team wants one place to see patch compliance, and new accounts must be covered automatically.\n\nWhich solution meets these requirements with the LEAST operational overhead?",
+      "options": {
+        "A": "Use CloudFormation StackSets to create a maintenance window and a Run Command task with AWS-RunPatchBaseline in each account and Region, and collect compliance with a scheduled Lambda function.",
+        "B": "Create an AWS Systems Manager Quick Setup patch policy for the organization with daily scan and weekly install schedules, the required patch baselines, and patch logs sent to a central S3 bucket.",
+        "C": "Add a cron job to each instance's user data that runs the OS package manager every week.",
+        "D": "Turn on Amazon Inspector for the organization and allow it to install missing patches automatically."
+      },
+      "correct": [
+        "B"
+      ],
+      "choose": 1,
+      "explanation": "Quick Setup patch policies set up scanning and patching across the whole organization and the chosen Regions from one configuration, including accounts added later. Compliance appears in Patch Manager, and logs can go to one S3 bucket.",
+      "whyWrong": {
+        "A": "It works, but you build and maintain the deployment and the reporting yourself.",
+        "C": "There's no maintenance window control, no approved baseline and no compliance reporting.",
+        "D": "Inspector finds vulnerabilities and missing patches, but it doesn't install them."
+      }
+    },
+    {
+      "id": "m3-q12",
+      "domain": 2,
+      "topic": "CreationPolicy and cfn-signal",
+      "question": "A CloudFormation template creates an Auto Scaling group whose instances install the application with cfn-init in user data. The stack reaches CREATE_COMPLETE even when the install fails, and later pipeline stages then deploy to broken servers.\n\nHow should the template be changed so that the stack waits for a successful install and fails otherwise?",
+      "options": {
+        "A": "Add DependsOn to the load balancer listener so that it waits for the Auto Scaling group.",
+        "B": "Raise the Auto Scaling group's HealthCheckGracePeriod to 600 seconds.",
+        "C": "Add a CreationPolicy with ResourceSignal (Count equal to the desired capacity and a Timeout) to the Auto Scaling group. In user data, run cfn-signal with the exit code of cfn-init.",
+        "D": "Add a Lambda-backed custom resource that the Auto Scaling group depends on, which waits 10 minutes and then sends SUCCESS to the pre-signed response URL so that later resources are created only after the install has had time to finish."
+      },
+      "correct": [
+        "C"
+      ],
+      "choose": 1,
+      "explanation": "With a CreationPolicy, CloudFormation waits for the given number of success signals before marking the resource complete. cfn-signal -e $? sends a failure if cfn-init failed. A failure signal, or a timeout with too few signals, makes the stack fail and roll back.",
+      "whyWrong": {
+        "A": "DependsOn only orders resource creation. It never checks whether the software installed.",
+        "B": "The grace period delays Auto Scaling health checks. It has nothing to do with CloudFormation's stack status.",
+        "D": "Waiting a fixed time doesn't check anything, and a broken install would still succeed."
+      }
+    },
+    {
+      "id": "m3-q13",
+      "domain": 3,
+      "topic": "Route 53 failover routing",
+      "question": "A web application runs behind an Application Load Balancer in us-east-1, with a warm standby copy behind another ALB in us-west-2. The application exposes /health, which returns 200 only when the application and its database are both reachable. Users must be sent to us-west-2 automatically whenever the primary application is unhealthy.\n\nWhich Amazon Route 53 configuration meets this requirement?",
+      "options": {
+        "A": "A simple routing record that contains both ALB DNS names.",
+        "B": "Latency-based alias records for both ALBs.",
+        "C": "Weighted alias records for both ALBs set to 100 and 0, with a CloudWatch alarm on the primary ALB's HealthyHostCount that invokes a Lambda function to swap the weights through the Route 53 API.",
+        "D": "Failover routing: a primary alias record for the us-east-1 ALB with Evaluate Target Health set to Yes (the ALB target group health check uses /health), and a secondary alias record for the us-west-2 ALB."
+      },
+      "correct": [
+        "D"
+      ],
+      "choose": 1,
+      "explanation": "Failover routing answers with the primary record while it's healthy and switches to the secondary when it isn't. With Evaluate Target Health on an alias record, Route 53 uses the ALB's target health, which comes from the /health check. A Route 53 health check on the /health URL is another valid way to do this.",
+      "whyWrong": {
+        "A": "Simple routing has no health checks for alias targets and returns both ALBs regardless of health.",
+        "B": "Latency routing sends users near us-west-2 to the standby even when the primary is healthy. That isn't active-passive.",
+        "C": "It's custom automation to do what failover routing does natively."
+      }
+    },
+    {
+      "id": "m3-q14",
+      "domain": 3,
+      "topic": "Aurora Global Database",
+      "question": "A company runs Amazon Aurora PostgreSQL in us-east-1. The disaster recovery plan for a full Regional outage requires an RPO measured in seconds and an RTO of a few minutes. It must also support planned Region switches for DR drills without losing data.\n\nWhich solution meets these requirements?",
+      "options": {
+        "A": "Convert the cluster to an Aurora Global Database with a secondary cluster in us-west-2. Use a managed switchover for planned drills, and a global database failover to promote us-west-2 during an outage.",
+        "B": "Create a cross-Region Aurora read replica in us-west-2 and promote it during an outage.",
+        "C": "Use AWS Backup to copy cluster snapshots to us-west-2 every hour and restore the latest one during an outage.",
+        "D": "Create a second Aurora PostgreSQL cluster in us-west-2 and use AWS DMS with full load and ongoing change data capture (CDC) replication from the primary cluster, then repoint the application during an outage."
+      },
+      "correct": [
+        "A"
+      ],
+      "choose": 1,
+      "explanation": "An Aurora Global Database replicates at the storage layer, usually with less than a second of lag. A switchover promotes the secondary Region with no data loss, which suits drills. A failover promotes it during an outage, typically in about a minute.",
+      "whyWrong": {
+        "B": "Cross-Region read replicas are an Aurora MySQL (binlog) feature, not Aurora PostgreSQL. Promotion is also slower and breaks the replication topology.",
+        "C": "Hourly snapshots give an RPO of up to an hour, and restoring takes far longer than a few minutes.",
+        "D": "DMS is more to run, its lag is higher, and it has no managed switchover."
+      }
+    },
+    {
+      "id": "m3-q15",
+      "domain": 3,
+      "topic": "Auto Scaling ELB health checks",
+      "question": "EC2 instances in an Auto Scaling group sit behind an Application Load Balancer. Sometimes the application hangs. The instance keeps running and the ALB marks it unhealthy, but the Auto Scaling group never replaces it, so healthy capacity slowly drops.\n\nWhat should the DevOps engineer do?",
+      "options": {
+        "A": "Turn on detailed monitoring for the instances.",
+        "B": "Turn on Elastic Load Balancing health checks for the Auto Scaling group, with a suitable health check grace period.",
+        "C": "Create a CloudWatch alarm on each instance's StatusCheckFailed metric with an EC2 reboot action, and deploy the alarms to new instances with an EventBridge rule on Auto Scaling launch events.",
+        "D": "Increase the unhealthy threshold on the ALB target group."
+      },
+      "correct": [
+        "B"
+      ],
+      "choose": 1,
+      "explanation": "By default an Auto Scaling group uses only EC2 status checks, which pass while the OS is running. With ELB health checks turned on, the group also treats instances that the load balancer marks unhealthy as unhealthy, and replaces them.",
+      "whyWrong": {
+        "A": "Detailed monitoring gives one-minute metrics but doesn't change health decisions.",
+        "C": "A hung application doesn't fail EC2 status checks, so the alarm never fires.",
+        "D": "This makes the ALB slower to notice the problem and does nothing to replace the instance."
+      }
+    },
+    {
+      "id": "m3-q16",
+      "domain": 3,
+      "topic": "S3 replication with RTC and Batch Replication",
+      "question": "Under a new compliance rule, objects in an S3 bucket in eu-west-1 must be copied to a bucket in eu-central-1 that belongs to a separate backup account:\n\n- 99.99% of new objects must be copied within 15 minutes, with metrics and alerts when they aren't;\n- the 2 billion objects already in the bucket must also be copied;\n- the copies must be owned by the backup account.\n\nBoth buckets already have versioning turned on. Which TWO actions meet these requirements? (Choose TWO.)",
+      "options": {
+        "A": "Create a replication rule to the backup bucket with S3 Replication Time Control turned on, and set the replica owner to the destination account (owner override). Allow the replication role in the destination bucket policy.",
+        "B": "Turn on S3 Transfer Acceleration on both buckets.",
+        "C": "Run aws s3 sync between the buckets every night from an EC2 instance.",
+        "D": "Run S3 Batch Replication to copy the existing objects.",
+        "E": "Turn on S3 Intelligent-Tiering on the destination bucket."
+      },
+      "correct": [
+        "A",
+        "D"
+      ],
+      "choose": 2,
+      "explanation": "Replication Time Control is backed by an SLA to replicate 99.99% of new objects within 15 minutes. It turns on replication metrics and event notifications, so missed objects can trigger alerts. Owner override makes the destination account own the copies. Live replication only covers new objects, so S3 Batch Replication is the managed way to copy existing ones.",
+      "whyWrong": {
+        "B": "Transfer Acceleration speeds up client uploads over long distances. It has no part in replication.",
+        "C": "A nightly sync of 2 billion objects is slow, costly and unmanaged, and it doesn't meet the 15-minute target for new objects.",
+        "E": "Storage classes change cost. They don't affect replication."
+      }
+    },
+    {
+      "id": "m3-q17",
+      "domain": 3,
+      "topic": "ECS capacity providers with managed scaling",
+      "question": "An Amazon ECS service runs on an EC2-backed cluster. During traffic peaks, service auto scaling raises the desired task count, but the new tasks can't be placed because no container instance has enough free memory. The Auto Scaling group scales on average instance CPU, which reacts too late.\n\nWhich solution fixes this with the LEAST operational overhead?",
+      "options": {
+        "A": "Switch the Auto Scaling group to scheduled scaling that adds instances before the usual peak hours.",
+        "B": "Reduce the task definition's memory reservation so that more tasks fit on each instance.",
+        "C": "Create an Auto Scaling group capacity provider with managed scaling turned on, and use it in the service's capacity provider strategy.",
+        "D": "Write a Lambda function that checks for tasks that couldn't be placed every minute and raises the Auto Scaling group's desired capacity."
+      },
+      "correct": [
+        "C"
+      ],
+      "choose": 1,
+      "explanation": "With managed scaling, ECS scales the Auto Scaling group using the CapacityProviderReservation metric, which counts tasks waiting for capacity. Instances are added as soon as tasks need room, and tasks wait in PROVISIONING instead of failing.",
+      "whyWrong": {
+        "A": "Schedules don't handle unexpected peaks, and you have to keep them up to date.",
+        "B": "Under-reserving memory risks tasks being killed for running out of memory, and doesn't solve scaling.",
+        "D": "This is custom code to do what capacity providers do natively."
+      }
+    },
+    {
+      "id": "m3-q18",
+      "domain": 4,
+      "topic": "Cross-account central log streaming",
+      "question": "A company has 50 accounts in AWS Organizations. Application and Lambda logs are in CloudWatch Logs in each account. The security team wants all application logs streamed in near real time to a log archive account, where they're delivered to Amazon S3 and Amazon OpenSearch Service. New log groups must be included automatically.\n\nWhich solution meets these requirements?",
+      "options": {
+        "A": "Schedule a daily CreateExportTask in each account to export log groups to an S3 bucket in the log archive account.",
+        "B": "In the log archive account, create a CloudWatch Logs destination backed by a Kinesis data stream that feeds Amazon Data Firehose, with a destination policy that allows the organization. In each source account, use StackSets to create an account-level subscription filter policy that sends logs to that destination.",
+        "C": "Configure the CloudWatch agent on every instance to write logs directly to log groups in the log archive account.",
+        "D": "Create an organization trail in AWS CloudTrail that delivers to the log archive account."
+      },
+      "correct": [
+        "B"
+      ],
+      "choose": 1,
+      "explanation": "Subscription filters stream log events in near real time, and a CloudWatch Logs destination accepts them from other accounts. An account-level subscription filter policy covers every log group in the account, including new ones. Firehose then delivers the logs to S3 and OpenSearch Service.",
+      "whyWrong": {
+        "A": "Export tasks are batch jobs, not near real time, and you can only run one at a time per account.",
+        "C": "This only covers EC2 instances, not Lambda or other services, and needs cross-account credentials on every host.",
+        "D": "CloudTrail records API activity, not application logs."
+      }
+    },
+    {
+      "id": "m3-q19",
+      "domain": 4,
+      "topic": "CloudWatch composite alarms",
+      "question": "During incidents, the on-call engineer gets a dozen pages at once from separate latency, 5xx and CPU alarms. The team wants one page only when high latency AND a high error rate happen together. The individual alarms must stay for dashboards, and paging must be muted while a deployment is in progress (signalled by a DeploymentInProgress alarm).\n\nWhich solution meets these requirements?",
+      "options": {
+        "A": "Create a CloudWatch composite alarm with the rule ALARM(latency) AND ALARM(errors), and attach the SNS paging action only to it. Remove actions from the child alarms, and set DeploymentInProgress as the composite alarm's actions suppressor.",
+        "B": "Create one metric math alarm that averages latency and error rate, and disable the alarm by hand before each deployment.",
+        "C": "Increase the evaluation periods on every alarm to 10 so that short spikes don't page.",
+        "D": "Add an SNS subscription filter policy so that only one message per incident reaches the on-call endpoint."
+      },
+      "correct": [
+        "A"
+      ],
+      "choose": 1,
+      "explanation": "A composite alarm combines the states of other alarms with AND, OR and NOT, so one meaningful page replaces many. The child alarms stay for visibility. The actions suppressor stops the composite's actions while a chosen alarm (here, deployment in progress) is in ALARM.",
+      "whyWrong": {
+        "B": "Averaging two unrelated metrics isn't an AND condition, and manual muting is error-prone.",
+        "C": "This delays every page and still sends one per alarm.",
+        "D": "Filter policies match message attributes. They can't group messages by incident."
+      }
+    },
+    {
+      "id": "m3-q20",
+      "domain": 4,
+      "topic": "CloudWatch Synthetics canaries",
+      "question": "An online store wants to know about a broken checkout before customers report it. Every 5 minutes, from two Regions, a test must sign in, add an item to the cart and pay with a test card. When it fails, the team wants screenshots of the step that failed.\n\nWhich solution meets these requirements with the LEAST effort?",
+      "options": {
+        "A": "Create Amazon Route 53 health checks with string matching on the checkout page URL.",
+        "B": "Add CloudWatch RUM to the website to collect real user sessions.",
+        "C": "Write a Lambda function that drives a headless Chromium browser through the checkout steps, schedule it every 5 minutes in both Regions with Amazon EventBridge, save screenshots to S3 on failure, and alarm on the function's Errors metric.",
+        "D": "Create CloudWatch Synthetics canaries from the GUI workflow blueprint in both Regions, run every 5 minutes, and alarm on the SuccessPercent metric."
+      },
+      "correct": [
+        "D"
+      ],
+      "choose": 1,
+      "explanation": "Synthetics canaries are managed, scripted browser tests that run on a schedule. The GUI workflow blueprint scripts multi-step flows, and canaries save screenshots, HAR files and logs for each step, with metrics you can alarm on.",
+      "whyWrong": {
+        "A": "A health check requests one URL. It can't sign in or go through a multi-step flow.",
+        "B": "RUM reports what real users see, so failures surface only after customers hit them.",
+        "C": "It works, but you build and maintain what Synthetics already provides."
+      }
+    },
+    {
+      "id": "m3-q21",
+      "domain": 4,
+      "topic": "CloudWatch embedded metric format",
+      "question": "Lambda functions publish business metrics (orders processed, per-tenant latency) by calling PutMetricData on every invocation. The calls add latency, and at peak they are throttled. The team wants to keep the metrics and their dimensions without making extra API calls from the function.\n\nWhat should the DevOps engineer do?",
+      "options": {
+        "A": "Increase the functions' timeout and retry throttled PutMetricData calls with exponential backoff.",
+        "B": "Send each metric data point to an Amazon SQS queue, and have a second Lambda function read the queue in batches of 1,000 and call PutMetricData with up to 1,000 values per request.",
+        "C": "Write the metrics as structured log entries in CloudWatch embedded metric format (EMF), for example with the Powertools for AWS Lambda metrics utility.",
+        "D": "Turn on CloudWatch Lambda Insights for the functions."
+      },
+      "correct": [
+        "C"
+      ],
+      "choose": 1,
+      "explanation": "With EMF, metrics are written to the function's log output, and CloudWatch extracts them asynchronously, dimensions included. The function makes no metric API calls, so there's no added latency or throttling.",
+      "whyWrong": {
+        "A": "This makes invocations slower and costlier and still hits the API limits.",
+        "B": "It works, but it adds a queue and a function to build and run.",
+        "D": "Lambda Insights collects system metrics such as memory and CPU, not your business metrics."
+      }
+    },
+    {
+      "id": "m3-q22",
+      "domain": 5,
+      "topic": "AWS Config auto-remediation",
+      "question": "Company policy says that any security group allowing inbound SSH (port 22) from 0.0.0.0/0 must be fixed automatically within minutes, in every account in the organization. Auditors also want a history of when each security group was non-compliant.\n\nWhich solution meets these requirements?",
+      "options": {
+        "A": "Send Amazon GuardDuty findings to a Lambda function that removes the rule.",
+        "B": "Deploy the AWS Config managed rule restricted-ssh across the organization (for example in a conformance pack), with automatic remediation using the AWS-DisablePublicAccessForSecurityGroup Systems Manager Automation runbook.",
+        "C": "Turn on the AWS Trusted Advisor security group check and email the weekly report to account owners.",
+        "D": "Attach an SCP that denies ec2:AuthorizeSecurityGroupIngress in all member accounts."
+      },
+      "correct": [
+        "B"
+      ],
+      "choose": 1,
+      "explanation": "AWS Config evaluates security groups when they change and keeps a compliance timeline. Automatic remediation runs an SSM Automation runbook on non-compliant resources. AWS-DisablePublicAccessForSecurityGroup removes rules that open SSH and RDP to the world.",
+      "whyWrong": {
+        "A": "GuardDuty detects threats from activity. It doesn't check security group configuration.",
+        "C": "A weekly report is neither automatic nor fast.",
+        "D": "This blocks every ingress rule change, not just the bad ones, and does nothing about rules that already exist."
+      }
+    },
+    {
+      "id": "m3-q23",
+      "domain": 5,
+      "topic": "Lambda asynchronous on-failure destinations",
+      "question": "S3 event notifications invoke a Lambda function asynchronously for each uploaded file. When processing fails after the built-in retries, the event is silently lost. The team needs failed events captured, with the error details and the original request, so that they can investigate and reprocess them.\n\nWhich solution meets this requirement with the LEAST effort?",
+      "options": {
+        "A": "Configure an on-failure destination (an Amazon SQS queue) in the function's asynchronous invocation settings, and set the maximum retry attempts and maximum event age.",
+        "B": "Increase the function's reserved concurrency.",
+        "C": "Wrap the handler in a try/catch block that writes the failed event, the error message and the stack trace to an Amazon DynamoDB table, and run a scheduled function that retries items from the table.",
+        "D": "Configure a dead-letter queue on the S3 bucket's event notification."
+      },
+      "correct": [
+        "A"
+      ],
+      "choose": 1,
+      "explanation": "For asynchronous invocations, an on-failure destination receives a record with the original event, the error and context such as how many attempts were made. That record is what you need to reprocess the event.",
+      "whyWrong": {
+        "B": "More concurrency can reduce throttling but doesn't capture failures.",
+        "C": "Timeouts, out-of-memory crashes and throttles never reach the catch block, so some failures would still be lost.",
+        "D": "S3 event notifications don't support dead-letter queues. Failure handling belongs on the Lambda side."
+      }
+    },
+    {
+      "id": "m3-q24",
+      "domain": 5,
+      "topic": "EC2 automatic recovery",
+      "question": "A legacy licence server runs on a single EC2 instance. The licence is tied to the instance ID and its Elastic IP address, so the server can't run in an Auto Scaling group. If the underlying host has a hardware problem, the instance must recover automatically with the same instance ID, private IP address, Elastic IP address and EBS volumes.\n\nWhat should the DevOps engineer do?",
+      "options": {
+        "A": "Put the instance in an Auto Scaling group with minimum and maximum size set to 1.",
+        "B": "Create a CloudWatch alarm on StatusCheckFailed_Instance with a reboot action.",
+        "C": "Create daily AMIs with Amazon Data Lifecycle Manager, and keep a runbook to launch a replacement from the latest AMI and move the Elastic IP address to it after a hardware failure.",
+        "D": "Create a CloudWatch alarm on StatusCheckFailed_System with the EC2 recover action."
+      },
+      "correct": [
+        "D"
+      ],
+      "choose": 1,
+      "explanation": "The recover action moves the instance to healthy hardware and keeps its instance ID, private IP addresses, Elastic IP addresses, metadata and EBS volumes. System status check failures are the ones caused by the underlying host. Many current instance types also recover automatically by default.",
+      "whyWrong": {
+        "A": "An Auto Scaling group launches a new instance with a new ID, which breaks the licence.",
+        "B": "Instance status checks cover problems inside the OS. A reboot doesn't move the instance off failed hardware.",
+        "C": "It's manual and slow, and it creates a new instance."
+      }
+    },
+    {
+      "id": "m3-q25",
+      "domain": 5,
+      "topic": "CloudFormation UPDATE_ROLLBACK_FAILED",
+      "question": "A CloudFormation stack update failed. During rollback, CloudFormation couldn't restore one resource because someone had deleted it by hand, outside CloudFormation. The stack is now UPDATE_ROLLBACK_FAILED. It also manages the production database, so it must not be deleted.\n\nHow should the DevOps engineer get the stack back to a usable state?",
+      "options": {
+        "A": "Delete the stack with a retain setting on the database so that it isn't deleted, create a new stack from the same template, and bring the database into it with a resource import operation.",
+        "B": "Run a new stack update with the previous template.",
+        "C": "Fix the cause if possible, then run ContinueUpdateRollback and list the resource that can't be restored in resources to skip.",
+        "D": "Open an AWS Support case to reset the stack status."
+      },
+      "correct": [
+        "C"
+      ],
+      "choose": 1,
+      "explanation": "ContinueUpdateRollback retries the rollback. Resources listed in resources to skip are marked as rolled back without CloudFormation acting on them. The stack reaches UPDATE_ROLLBACK_COMPLETE, and you can then reconcile the skipped resource in a later update.",
+      "whyWrong": {
+        "A": "It's risky and slow for a production stack when a native recovery exists.",
+        "B": "A stack in UPDATE_ROLLBACK_FAILED can't be updated until the rollback finishes.",
+        "D": "You don't need AWS Support. ContinueUpdateRollback is the self-service fix."
+      }
+    },
+    {
+      "id": "m3-q26",
+      "domain": 6,
+      "topic": "Preventing public S3 buckets across an organization",
+      "question": "A company must make sure that no S3 bucket in any member account of its organization can ever be made public, even by account administrators. Accounts created in the future must be covered too.\n\nWhich TWO actions meet these requirements? (Choose TWO.)",
+      "options": {
+        "A": "Set S3 Object Ownership to Bucket owner enforced on every bucket.",
+        "B": "Turn on all four S3 Block Public Access settings at the account level in every member account, including as part of new-account setup.",
+        "C": "Turn on Amazon Macie to find buckets that are publicly accessible.",
+        "D": "Deploy the AWS Config rule s3-bucket-public-read-prohibited with email notifications.",
+        "E": "Attach an SCP to the organization root that denies s3:PutAccountPublicAccessBlock, so member accounts can't change their account-level settings."
+      },
+      "correct": [
+        "B",
+        "E"
+      ],
+      "choose": 2,
+      "explanation": "Account-level Block Public Access overrides public ACLs and public bucket policies on every bucket in the account. An SCP denying s3:PutAccountPublicAccessBlock stops anyone in the member account, including administrators, from turning it off. Together they prevent public buckets rather than just detecting them.",
+      "whyWrong": {
+        "A": "This disables ACLs, but a bucket policy can still make the bucket public.",
+        "C": "Macie reports exposure after it happens. It doesn't prevent it.",
+        "D": "This only detects and notifies. Buckets could still be public until someone acts."
+      }
+    },
+    {
+      "id": "m3-q27",
+      "domain": 6,
+      "topic": "Secrets Manager rotation in a private VPC",
+      "question": "A DevOps engineer turned on automatic rotation for an AWS Secrets Manager secret that holds the credentials of an Amazon RDS for MySQL database. The rotation Lambda function runs in the database's private subnets, which have no NAT gateway. Rotation fails, and the function's logs show timeouts when it calls the Secrets Manager API.\n\nWhich solution fixes rotation while keeping the network private?",
+      "options": {
+        "A": "Create an interface VPC endpoint for Secrets Manager in those subnets with private DNS turned on, and allow HTTPS from the function's security group in the endpoint's security group.",
+        "B": "Move the rotation function out of the VPC.",
+        "C": "Turn on the Publicly accessible setting on the database, move the rotation function to public subnets with an internet gateway, and allow the function's security group on port 3306.",
+        "D": "Increase the rotation function's timeout to 15 minutes."
+      },
+      "correct": [
+        "A"
+      ],
+      "choose": 1,
+      "explanation": "The rotation function has to reach both the database and the Secrets Manager API. In subnets with no internet path, an interface VPC endpoint provides a private route to Secrets Manager.",
+      "whyWrong": {
+        "B": "Outside the VPC the function can no longer reach the private database.",
+        "C": "A public database is an unnecessary risk, and Lambda functions in public subnets don't get public IP addresses anyway.",
+        "D": "There is no network route to the API, so more time won't help."
+      }
+    },
+    {
+      "id": "m3-q28",
+      "domain": 6,
+      "topic": "Centralised AWS Security Hub",
+      "question": "A security team wants one view of findings from Amazon GuardDuty, Amazon Inspector, Amazon Macie and AWS Config across 60 accounts and 5 Regions. The AWS Foundational Security Best Practices standard must be turned on automatically in every account, including new ones.\n\nWhich solution meets these requirements with the LEAST operational overhead?",
+      "options": {
+        "A": "Turn on AWS Security Hub in each account and Region by hand, and have each account email its findings to the security team.",
+        "B": "Set a delegated administrator for AWS Security Hub in Organizations. Use central configuration with a configuration policy that turns on the standard for all accounts, and set a home Region that aggregates findings from the other Regions.",
+        "C": "Use CloudTrail Lake to query findings from each service in each account.",
+        "D": "Turn on Amazon Detective in the management account."
+      },
+      "correct": [
+        "B"
+      ],
+      "choose": 1,
+      "explanation": "With a delegated administrator and central configuration, Security Hub is turned on and configured (standards and controls) for the whole organization from one place, including accounts added later. Cross-Region aggregation brings findings from linked Regions into the home Region.",
+      "whyWrong": {
+        "A": "This is manual, misses new accounts and gives no single view.",
+        "C": "CloudTrail Lake holds API activity events, not findings from security services.",
+        "D": "Detective helps investigate findings. It doesn't aggregate findings or manage compliance standards."
+      }
+    },
+    {
+      "id": "m3-q29",
+      "domain": 6,
+      "topic": "IAM permissions boundaries",
+      "question": "Developers in a sandbox account must be able to create IAM roles for their own Lambda functions. They must not be able to create a role with more permissions than an approved set, or use role creation to escalate their own privileges.\n\nWhich solution meets these requirements?",
+      "options": {
+        "A": "Give developers the IAMFullAccess policy and review new roles weekly with IAM Access Analyzer.",
+        "B": "Attach an SCP that denies iam:CreateRole in the sandbox account.",
+        "C": "Have developers use only service-linked roles for their Lambda functions.",
+        "D": "Create a managed policy to act as a permissions boundary. Allow iam:CreateRole, iam:AttachRolePolicy and iam:PutRolePolicy only when iam:PermissionsBoundary equals that policy's ARN. Deny changing or deleting the boundary policy and deny removing boundaries from roles."
+      },
+      "correct": [
+        "D"
+      ],
+      "choose": 1,
+      "explanation": "A permissions boundary caps the effective permissions of any role it's attached to. Requiring the boundary on every role developers create, and stopping them from changing or removing it, lets them work on their own without escalating privileges.",
+      "whyWrong": {
+        "A": "This gives full IAM power, and a weekly review only finds escalation after it has happened.",
+        "B": "Developers would no longer be able to create the roles they need.",
+        "C": "Service-linked roles are defined by AWS services. Lambda execution roles aren't service-linked roles."
+      }
+    },
+    {
+      "id": "m3-q30",
+      "domain": 6,
+      "topic": "S3 gateway endpoint and bucket policies",
+      "question": "Application instances run in private subnets of a VPC whose only path to Amazon S3 is a gateway VPC endpoint. A bucket of sensitive data must be readable only through that endpoint. The instances must not be able to write data to S3 buckets outside the company's organization.\n\nWhich TWO actions meet these requirements? (Choose TWO.)",
+      "options": {
+        "A": "Add a bucket policy to the sensitive bucket that denies S3 access unless aws:SourceVpce equals the gateway endpoint's ID, with exceptions for administration roles as needed.",
+        "B": "Change the instances' security groups to allow outbound HTTPS only to the S3 managed prefix list.",
+        "C": "Attach a VPC endpoint policy to the gateway endpoint that allows S3 actions only on resources where aws:ResourceOrgID equals the company's organization ID.",
+        "D": "Create an S3 access point with an Internet network origin for the sensitive bucket.",
+        "E": "Add network ACL rules that deny traffic to S3 IP ranges in other Regions."
+      },
+      "correct": [
+        "A",
+        "C"
+      ],
+      "choose": 2,
+      "explanation": "The bucket policy condition on aws:SourceVpce limits who can reach the bucket to requests that come through the endpoint. The endpoint policy with aws:ResourceOrgID limits where the instances can send data to buckets owned by the organization. Together they control both directions.",
+      "whyWrong": {
+        "B": "The prefix list covers every bucket in the Region, so writes to personal buckets are still allowed.",
+        "D": "An Internet network origin makes the access point reachable from outside the VPC, which is the opposite of the requirement.",
+        "E": "IP-based rules can't tell one bucket from another, and same-Region buckets would still be reachable."
+      }
+    }
+  ]
+}
