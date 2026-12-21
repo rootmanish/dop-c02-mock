@@ -1,0 +1,567 @@
+{
+  "title": "Domain 5 drill A2 – 25 questions",
+  "questions": [
+    {
+      "id": "d5a-026",
+      "domain": 5,
+      "topic": "CodeDeploy EC2 deployments stuck on agent and revision access",
+      "question": "A team launched a new Auto Scaling group from a fresh Amazon Linux AMI and added it to an AWS CodeDeploy in-place deployment group. The first deployment fails. On every new instance the lifecycle events stay Pending until the deployment times out, and no CodeDeploy log file exists on the instances. After the team fixes that, a second deployment fails at DownloadBundle with an AccessDenied error for the revision object in the Amazon S3 artifact bucket. The instances' role has only the AmazonSSMManagedInstanceCore policy.\n\nWhich actions will fix both problems? (Choose TWO.)",
+      "options": {
+        "A": "Install the CodeDeploy agent on the instances, for example with the AWS-ConfigureAWSPackage document or in user data.",
+        "B": "Add codedeploy.amazonaws.com to the trust policy of the instance profile role, so that CodeDeploy can assume it to copy the revision onto each instance in the group.",
+        "C": "Change the deployment configuration to CodeDeployDefault.AllAtOnce, so that a failure on one instance does not stop the lifecycle events on the other instances.",
+        "D": "Give the instance profile role s3:GetObject on the revision objects in the artifact bucket.",
+        "E": "Attach the AWSCodeDeployRole managed policy to the instance profile role, so that the instances have the same permissions as the CodeDeploy service role."
+      },
+      "correct": [
+        "A",
+        "D"
+      ],
+      "choose": 2,
+      "explanation": "Lifecycle events that stay Pending with no agent log mean the CodeDeploy agent is not installed or not running. The agent downloads the revision with the instance profile's credentials, so the instance role needs s3:GetObject on the artifact bucket.",
+      "whyWrong": {
+        "B": "CodeDeploy does not assume the instance role. The agent on the instance uses it.",
+        "C": "The deployment configuration changes how many instances can fail. It does not fix a missing agent or missing permissions.",
+        "E": "AWSCodeDeployRole is for the CodeDeploy service role. It does not include the S3 access the agent needs."
+      }
+    },
+    {
+      "id": "d5a-027",
+      "domain": 5,
+      "topic": "SQS maxReceiveCount too low with Lambda throttling",
+      "question": "A Lambda function consumes an Amazon SQS standard queue. The function has reserved concurrency of 5 to protect a downstream database. The queue's redrive policy sends messages to a dead-letter queue after a maxReceiveCount of 1. During traffic peaks, thousands of valid messages land in the dead-letter queue, but the function's logs show no errors for them, and many were never processed at all.\n\nWhat should a DevOps engineer change?",
+      "options": {
+        "A": "Raise maxReceiveCount on the source queue to at least 5, so that messages throttled by Lambda can be received again before they move to the dead-letter queue.",
+        "B": "Remove the reserved concurrency from the function, so that it can scale to match the queue backlog and stop the database from being overloaded during traffic peaks.",
+        "C": "Lower the queue's visibility timeout to 5 seconds, so that throttled messages become visible again sooner and are retried before they reach the dead-letter queue.",
+        "D": "Turn on ReportBatchItemFailures for the event source mapping, so that Lambda returns throttled messages to the queue instead of moving them to the dead-letter queue."
+      },
+      "correct": [
+        "A"
+      ],
+      "choose": 1,
+      "explanation": "The event source mapping can receive messages and then be throttled when it tries to invoke the function. Each such receive counts toward maxReceiveCount. With a value of 1, one throttled receive sends a valid message to the dead-letter queue. AWS recommends a maxReceiveCount of at least 5 for Lambda consumers.",
+      "whyWrong": {
+        "B": "The reserved concurrency protects the database, so removing it creates a new problem.",
+        "C": "Visibility timing does not change how receives are counted, and a short timeout causes duplicates.",
+        "D": "Partial batch responses report function failures. Throttled batches never reach the function code."
+      }
+    },
+    {
+      "id": "d5a-028",
+      "domain": 5,
+      "topic": "DevOps Guru anomaly insights for serverless stacks",
+      "question": "A company runs a serverless order platform built from 14 AWS CloudFormation stacks with API Gateway, Lambda, Amazon DynamoDB and Amazon SQS. Incidents are usually found by customers, because the team has never had time to tune static alarm thresholds for hundreds of metrics. The team wants ML-based detection of unusual behavior with likely causes and recommendations, sent to the on-call channel, with minimal setup.\n\nWhich solution meets these requirements?",
+      "options": {
+        "A": "Turn on CloudWatch anomaly detection for every metric in every stack, create an alarm on each anomaly detection band, and send the alarms to an Amazon SNS topic for on-call.",
+        "B": "Enable Amazon DevOps Guru with resource coverage set to the 14 CloudFormation stacks, and add an Amazon SNS topic for insight notifications.",
+        "C": "Enable Amazon GuardDuty Lambda Protection and runtime monitoring for the account, and send high-severity findings to the on-call channel through an EventBridge rule.",
+        "D": "Run AWS Trusted Advisor operational excellence checks every hour from a scheduled Lambda function, and send any checks that change to warning to the on-call channel."
+      },
+      "correct": [
+        "B"
+      ],
+      "choose": 1,
+      "explanation": "DevOps Guru uses machine learning to find anomalous behavior across the resources it covers, which can be selected by CloudFormation stack or tag. It groups related anomalies into insights with likely causes and recommendations, and it can notify an SNS topic.",
+      "whyWrong": {
+        "A": "Anomaly detection helps, but you still build and maintain hundreds of alarms, and you get no grouped insights or recommendations.",
+        "C": "GuardDuty finds security threats, not operational problems such as latency or errors.",
+        "D": "Trusted Advisor checks configuration best practices. It does not detect runtime incidents."
+      }
+    },
+    {
+      "id": "d5a-029",
+      "domain": 5,
+      "topic": "Step Functions redrive from the point of failure",
+      "question": "A Standard workflow in AWS Step Functions runs a 12-step customer onboarding process that takes about 2 hours. Yesterday a downstream identity API was down for 30 minutes, and 300 executions failed at step 9 after their retries ran out. Steps 1 to 8 create accounts and send emails, so running them again would create duplicates. The API is healthy again, and no definition changes are needed.\n\nWhat is the FASTEST way to complete the failed onboardings?",
+      "options": {
+        "A": "Start 300 new executions with the original inputs, and add a Choice state at the start of the workflow that skips steps 1 to 8 when the account already exists.",
+        "B": "Export the execution history of each failed run, build a new input that holds the outputs of step 8, and start a second state machine that begins at step 9.",
+        "C": "Call RedriveExecution for each failed execution, so that it resumes from the failed step and keeps the results of the steps that already succeeded.",
+        "D": "Increase MaxAttempts on the step 9 Retrier to 20 and update the state machine, so that the failed executions pick up the new retry setting and continue."
+      },
+      "correct": [
+        "C"
+      ],
+      "choose": 1,
+      "explanation": "Step Functions can redrive failed, aborted or timed-out Standard executions within 14 days. A redrive restarts the same execution from the state that did not succeed and reuses the results of earlier steps, so steps 1 to 8 do not run again.",
+      "whyWrong": {
+        "A": "It needs a definition change and a reliable skip check for every earlier step, which is slower and riskier.",
+        "B": "It works, but it is a lot of manual work and a second state machine to build and test.",
+        "D": "Failed executions are finished. A definition change only affects new executions."
+      }
+    },
+    {
+      "id": "d5a-030",
+      "domain": 5,
+      "topic": "ECS awsvpc tasks blocked by ENI limits",
+      "question": "An Amazon ECS cluster runs on c5.xlarge EC2 container instances, and every task definition uses the awsvpc network mode. CPU and memory use on the instances is below 30 percent, yet new tasks often stay in PROVISIONING or fail to place, and the service events show that no container instance met all requirements. Each instance never runs more than three tasks. The team does not want to change instance types or network mode.\n\nWhat should a DevOps engineer do?",
+      "options": {
+        "A": "Switch the task definitions to the bridge network mode with dynamic host port mapping, so that more tasks can share the network interface of each container instance.",
+        "B": "Raise the ECS service's maximumPercent to 400 so that the scheduler is allowed to place more tasks on each container instance during deployments and scaling events.",
+        "C": "Add a secondary CIDR block to the VPC, because the subnets have run out of IP addresses and tasks cannot get network interfaces in the existing subnets.",
+        "D": "Turn on the awsvpcTrunking account setting for ECS and replace the container instances so that they start with a trunk network interface."
+      },
+      "correct": [
+        "D"
+      ],
+      "choose": 1,
+      "explanation": "In awsvpc mode each task gets its own elastic network interface, so the instance's ENI limit caps the number of tasks. ENI trunking gives supported instance types a trunk interface that allows many more tasks per instance. It only applies to instances launched after the setting is turned on.",
+      "whyWrong": {
+        "A": "It would work, but it changes the network mode, which the team ruled out.",
+        "B": "maximumPercent controls deployments, not how many ENIs an instance can attach.",
+        "C": "A fixed cap of three tasks per instance with low resource use points to the ENI limit, not IP exhaustion."
+      }
+    },
+    {
+      "id": "d5a-031",
+      "domain": 5,
+      "topic": "Lambda in a VPC cannot reach the internet",
+      "question": "A Lambda function was attached to a VPC so that it can read from an Amazon RDS database. Since then, its calls to a public payment API time out. A developer moved the function's subnets to public subnets that have a route to an internet gateway, but the calls still time out. Security groups allow all outbound traffic.\n\nWhat should a DevOps engineer do to fix the problem?",
+      "options": {
+        "A": "Attach the function to private subnets whose route tables send 0.0.0.0/0 to a NAT gateway in a public subnet.",
+        "B": "Turn on the option to assign a public IPv4 address to the function's elastic network interfaces in the public subnets, so that traffic can leave through the internet gateway.",
+        "C": "Increase the function timeout to 15 minutes, because functions in a VPC need extra time to create an elastic network interface before every outbound connection.",
+        "D": "Add an interface VPC endpoint for the payment API's domain name in the function's subnets, so that the calls stay on the AWS network instead of crossing the internet."
+      },
+      "correct": [
+        "A"
+      ],
+      "choose": 1,
+      "explanation": "Lambda network interfaces in a VPC never get public IP addresses, so an internet gateway alone cannot carry their traffic. Internet access needs private subnets that route through a NAT gateway.",
+      "whyWrong": {
+        "B": "Lambda does not support assigning public IP addresses to its network interfaces.",
+        "C": "Network interfaces are created when the function is configured, not for every connection. The calls fail because there is no route out.",
+        "D": "Interface endpoints are for AWS services and PrivateLink services, not for any public API on the internet."
+      }
+    },
+    {
+      "id": "d5a-032",
+      "domain": 5,
+      "topic": "ECS container exit code 137 memory kills",
+      "question": "An Amazon ECS service on AWS Fargate runs a Java reporting container. Several times a day tasks stop. The stopped task shows exit code 137 and a stopped reason of OutOfMemoryError: Container killed due to memory usage. The tasks stop most often when large reports run. Load balancer health checks pass until the moment the task stops.\n\nWhat should a DevOps engineer do to resolve the issue?",
+      "options": {
+        "A": "Increase the health check grace period on the service, so that tasks that are busy running a large report are not stopped by the load balancer health checks.",
+        "B": "Increase the task and container memory, and make sure the JVM maximum heap fits inside the container memory limit.",
+        "C": "Raise the nofile ulimit in the container definition, because exit code 137 means the process ran out of file descriptors while writing large reports.",
+        "D": "Increase the task's ephemeral storage to 100 GiB, because large reports are written to local disk and a full disk causes the container to be killed."
+      },
+      "correct": [
+        "B"
+      ],
+      "choose": 1,
+      "explanation": "Exit code 137 means the process was killed with SIGKILL. The stopped reason confirms that the container went over its memory limit. Give the task more memory and size the JVM heap so it stays within that limit.",
+      "whyWrong": {
+        "A": "Health checks pass, and the stopped reason is memory, not health checks.",
+        "C": "Running out of file descriptors causes errors inside the app, not a SIGKILL with an out-of-memory reason.",
+        "D": "A full disk causes write errors, not a memory kill."
+      }
+    },
+    {
+      "id": "d5a-033",
+      "domain": 5,
+      "topic": "ECS health check grace period for slow startup",
+      "question": "An Amazon ECS service runs a Spring Boot application behind an Application Load Balancer. After a recent change, the application takes about 3 minutes to warm its caches before it answers the health check path. Since then, new tasks are marked unhealthy and replaced before they finish starting, and the deployment never stabilizes. The target group checks every 30 seconds with an unhealthy threshold of 2.\n\nWhich change will fix the deployment with the LEAST impact on failure detection for running tasks?",
+      "options": {
+        "A": "Raise the target group health check interval to 300 seconds and the unhealthy threshold to 10 checks, so that new tasks have time to warm up before being marked unhealthy.",
+        "B": "Change the target group health check path to a static file served by the web server, so that it returns success before the application has finished warming its caches.",
+        "C": "Set healthCheckGracePeriodSeconds on the ECS service to about 240 seconds.",
+        "D": "Turn off the ECS deployment circuit breaker so that the service keeps waiting for the new tasks instead of rolling back the deployment while the caches warm up."
+      },
+      "correct": [
+        "C"
+      ],
+      "choose": 1,
+      "explanation": "The service health check grace period tells ECS to ignore load balancer health check results for new tasks for a set time. Slow-starting tasks can warm up, while running tasks keep the normal fast health checks.",
+      "whyWrong": {
+        "A": "It also slows down failure detection for every running task, by many minutes.",
+        "B": "Traffic would reach tasks that are not ready, and real application failures would go unnoticed.",
+        "D": "The circuit breaker is not what replaces the tasks. ECS still replaces tasks that fail health checks."
+      }
+    },
+    {
+      "id": "d5a-034",
+      "domain": 5,
+      "topic": "EKS pods Pending at node group maximum",
+      "question": "An Amazon EKS cluster uses a managed node group with a minimum of 2, a desired size of 6 and a maximum of 6 nodes. The Cluster Autoscaler is installed. After a traffic spike, the Horizontal Pod Autoscaler raised the replica count, but many new pods stay Pending with the event 0/6 nodes are available: 6 Insufficient cpu. The Cluster Autoscaler logs show it wants to scale up but cannot.\n\nWhat should a DevOps engineer do to let the pods be scheduled?",
+      "options": {
+        "A": "Raise the CPU requests in the deployment so that the scheduler reserves more CPU for each pod, which spreads the pods more evenly across the existing nodes.",
+        "B": "Restart the kubelet on every node so that the nodes report their real free CPU capacity to the scheduler, which clears the Insufficient cpu event.",
+        "C": "Lower the Horizontal Pod Autoscaler's maximum replicas to the number of pods that are already running, so that it stops creating pods that cannot be scheduled.",
+        "D": "Raise the managed node group's maximum size so that the Cluster Autoscaler can add nodes."
+      },
+      "correct": [
+        "D"
+      ],
+      "choose": 1,
+      "explanation": "The Cluster Autoscaler adds nodes only up to the node group's maximum size. The group is already at its maximum, so pending pods cannot get new nodes. Raising the maximum lets it scale out.",
+      "whyWrong": {
+        "A": "Larger requests make each pod harder to place, so more pods stay Pending.",
+        "B": "The nodes already report capacity correctly. They are simply full.",
+        "C": "This hides the symptom and leaves the application short of capacity during the spike."
+      }
+    },
+    {
+      "id": "d5a-035",
+      "domain": 5,
+      "topic": "Kinesis hot shard throttling",
+      "question": "IoT gateways write telemetry to an Amazon Kinesis data stream with 20 shards in provisioned mode. Producers get frequent ProvisionedThroughputExceededException errors and drop data. CloudWatch shows that one shard receives about 60 percent of all writes while the others are nearly idle. The partition key is the customer ID, and one large customer sends most of the traffic. Per-device ordering is required, but ordering across devices is not.\n\nWhich actions will fix the problem? (Choose TWO.)",
+      "options": {
+        "A": "Switch the stream to on-demand capacity mode, because on-demand streams have no per-shard write limits and accept any traffic pattern from the producers.",
+        "B": "Change the partition key to the device ID, so that writes spread across all shards while each device's records stay in order.",
+        "C": "Make producers retry throttled writes with exponential backoff and jitter instead of dropping the records.",
+        "D": "Double the shard count to 40 with UpdateShardCount, so that the stream has twice the total write capacity for the large customer's traffic.",
+        "E": "Turn on enhanced fan-out for the stream's consumers, so that each consumer gets its own read throughput and the producers are no longer throttled."
+      },
+      "correct": [
+        "B",
+        "C"
+      ],
+      "choose": 2,
+      "explanation": "Each shard accepts a fixed write rate. A low-cardinality key sends one customer's traffic to a single shard. Using the device ID spreads writes while keeping per-device order. Retries with backoff and jitter stop short bursts from losing data.",
+      "whyWrong": {
+        "A": "On-demand mode still has per-shard limits, and the same key would still go to one shard.",
+        "D": "One partition key always maps to one shard, so more shards do not help the hot key.",
+        "E": "Enhanced fan-out adds read throughput. Producers are throttled on writes."
+      }
+    },
+    {
+      "id": "d5a-036",
+      "domain": 5,
+      "topic": "Kubernetes startup probe to stop CrashLoopBackOff",
+      "question": "A legacy service was moved to Amazon EKS. It takes 60 to 120 seconds to start, depending on cache size. The pod has a liveness probe with an initial delay of 15 seconds, a period of 10 seconds and a failure threshold of 3. Pods restart over and over and end up in CrashLoopBackOff. kubectl describe shows Liveness probe failed followed by Killing container. Once running, the service must still be restarted within about 30 seconds if it hangs.\n\nWhat should a DevOps engineer do?",
+      "options": {
+        "A": "Add a startup probe on the same endpoint with a failure threshold and period that allow up to about 150 seconds, and keep the existing liveness probe unchanged.",
+        "B": "Raise the liveness probe's initial delay to 150 seconds, so that the container has time to start before the first liveness check is run against it.",
+        "C": "Replace the liveness probe with a readiness probe that has the same settings, so that a slow-starting pod is removed from the service but never restarted.",
+        "D": "Set the pod's restartPolicy to Never, so that Kubernetes stops restarting the container when the liveness probe fails while the service is still starting up."
+      },
+      "correct": [
+        "A"
+      ],
+      "choose": 1,
+      "explanation": "A startup probe disables liveness and readiness checks until it succeeds. It can allow a long, variable start time, while the liveness probe keeps its fast settings for detecting hangs after startup.",
+      "whyWrong": {
+        "B": "It fixes startup, but it wastes up to 90 seconds on fast starts and does not help if a start takes longer than 150 seconds.",
+        "C": "Readiness probes never restart a container, so a hung service would not be recovered.",
+        "D": "Deployments only allow a restartPolicy of Always, and the goal is to keep restarts for hangs."
+      }
+    },
+    {
+      "id": "d5a-037",
+      "domain": 5,
+      "topic": "Auto Scaling launch failures with customer managed KMS key",
+      "question": "A security team required that all EBS volumes be encrypted with a customer managed AWS KMS key. A DevOps engineer updated the Auto Scaling group's launch template to use that key for the root volume. Since then every scale-out fails. The Auto Scaling activity history shows Client.InternalError: Client error on launch. Launching the same launch template by hand from the console as an administrator works.\n\nWhat is the MOST likely fix?",
+      "options": {
+        "A": "Add the kms:CreateGrant and kms:Decrypt permissions to the IAM role in the instance profile that the launch template attaches to the instances, so that they can read the volume.",
+        "B": "Update the key policy so that the Auto Scaling service-linked role can use the key, including creating grants.",
+        "C": "Change the launch template to use the AWS managed aws/ebs key, because Auto Scaling cannot launch instances with volumes encrypted by a customer managed KMS key.",
+        "D": "Raise the account's EBS volume quota for the Region, because Client.InternalError means the group tried to create more volumes than the account allows."
+      },
+      "correct": [
+        "B"
+      ],
+      "choose": 1,
+      "explanation": "Amazon EC2 Auto Scaling launches instances with its service-linked role. That role needs permission in the key policy to use the customer managed key, including creating grants. Without it, launches fail with Client.InternalError: Client error on launch.",
+      "whyWrong": {
+        "A": "The instance role is used by software on the instance, not to attach encrypted volumes at launch.",
+        "C": "Auto Scaling works with customer managed keys once the service-linked role has access, and the security requirement rules out the AWS managed key.",
+        "D": "This error message points to a KMS permission problem, not a volume quota."
+      }
+    },
+    {
+      "id": "d5a-038",
+      "domain": 5,
+      "topic": "Auto Scaling failures from a deregistered AMI",
+      "question": "A nightly cleanup Lambda function deregisters AMIs older than 30 days. One morning an Auto Scaling group could not replace an unhealthy instance. The activity history shows Launching a new EC2 instance. Status Reason: The image id does not exist. The launch template's default version still points to an AMI that the cleanup job removed. The team wants to restore capacity and prevent the same failure.\n\nWhat should a DevOps engineer do?",
+      "options": {
+        "A": "Restore the deregistered AMI from the EC2 Recycle Bin, and change the cleanup Lambda function so that it deletes only AMIs that are older than 90 days instead.",
+        "B": "Suspend the Launch process on the Auto Scaling group until the next golden AMI is built, then resume it and let the group replace unhealthy instances again.",
+        "C": "Create a launch template version with a current AMI and make it the default, then turn on AMI deregistration protection for AMIs that launch templates use.",
+        "D": "Change the Auto Scaling group to use instance refresh with skip matching turned on, so that it ignores launch template versions that reference an AMI that no longer exists."
+      },
+      "correct": [
+        "C"
+      ],
+      "choose": 1,
+      "explanation": "The group needs a launch template version with an AMI that exists. Deregistration protection stops an AMI from being deregistered until the protection is removed, so a cleanup job cannot break a group again.",
+      "whyWrong": {
+        "A": "Recycle Bin only helps if a retention rule was set up beforehand, and a longer cutoff only delays the same failure.",
+        "B": "Suspending launches keeps the group under capacity and fixes nothing.",
+        "D": "Instance refresh still launches from the launch template, so the missing AMI still blocks launches."
+      }
+    },
+    {
+      "id": "d5a-039",
+      "domain": 5,
+      "topic": "Auto Scaling InsufficientInstanceCapacity launch failures",
+      "question": "An Auto Scaling group runs a batch fleet on On-Demand m5.4xlarge instances in a single subnet in one Availability Zone. During a regional demand spike, scale-out fails for an hour. The activity history shows InsufficientInstanceCapacity errors. The account's vCPU quota is not the problem. The workload can run on any instance with at least 16 vCPUs and 64 GiB of memory, and the instances do not depend on their Availability Zone.\n\nWhich actions will make scale-out more resilient to this failure? (Choose TWO.)",
+      "options": {
+        "A": "Request a service quota increase for Running On-Demand Standard instances, so that EC2 reserves more m5.4xlarge capacity for the account in that Availability Zone.",
+        "B": "Create an On-Demand Capacity Reservation for the current number of instances, so that the scale-out instances launch into reserved capacity in that Availability Zone.",
+        "C": "Use a mixed instances policy or attribute-based instance type selection so that the group can launch several instance types that meet the size needs.",
+        "D": "Add a lifecycle hook to the launch transition that retries the launch every 5 minutes, so that instances start as soon as capacity becomes available again.",
+        "E": "Add subnets in two or more other Availability Zones to the group."
+      },
+      "correct": [
+        "C",
+        "E"
+      ],
+      "choose": 2,
+      "explanation": "InsufficientInstanceCapacity means AWS has no spare capacity for that instance type in that Availability Zone at the moment. Letting the group choose among several suitable instance types and several Availability Zones gives it many more capacity pools to launch into.",
+      "whyWrong": {
+        "A": "Quotas cap what you may run. They do not reserve physical capacity, and the quota is not the issue.",
+        "B": "A reservation covers the instances it is created for. The scale-out instances above it still hit the same shortage, and it adds cost for one type in one zone.",
+        "D": "A launch lifecycle hook runs after an instance has launched. It cannot retry a launch that failed."
+      }
+    },
+    {
+      "id": "d5a-040",
+      "domain": 5,
+      "topic": "API Gateway 502 from malformed Lambda proxy response",
+      "question": "An Amazon API Gateway REST API uses Lambda proxy integration. After a refactor, every call returns HTTP 502 within 200 ms. The Lambda function's logs show that each invocation completes successfully and returns a dictionary with statusCode 200, a headers map and a body that is a nested JSON object. API Gateway execution logs show Execution failed due to configuration error: Malformed Lambda proxy response.\n\nWhat should a DevOps engineer do?",
+      "options": {
+        "A": "Raise the integration timeout on the method to 29 seconds, because a 502 response means that API Gateway gave up waiting for the Lambda function's response to arrive.",
+        "B": "Add a resource-based policy to the Lambda function that allows apigateway.amazonaws.com to invoke it, because API Gateway can't read the response without that permission.",
+        "C": "Switch the method from Lambda proxy integration to a non-proxy Lambda integration, and add a mapping template that passes the function's response through unchanged.",
+        "D": "Change the function to serialize the body to a JSON string before it returns the response object."
+      },
+      "correct": [
+        "D"
+      ],
+      "choose": 1,
+      "explanation": "With proxy integration, the function must return statusCode, headers and a body that is a string. A body that is an object is a malformed proxy response, and API Gateway returns 502. Serializing the body fixes it.",
+      "whyWrong": {
+        "A": "A timeout returns 504, and these calls fail in 200 ms.",
+        "B": "The invocations succeed, so permission is not the problem. A missing permission returns a different error.",
+        "C": "It is a bigger change that alters the API contract, when one line in the function fixes the bug."
+      }
+    },
+    {
+      "id": "d5a-041",
+      "domain": 5,
+      "topic": "ALB 503 caused by an empty target group",
+      "question": "A team rebuilt an Auto Scaling group with a new launch template and attached it to an existing Application Load Balancer listener's target group in AWS CloudFormation. The new instances are running and pass EC2 status checks. Every request to the ALB now returns HTTP 503, and the target group's console page shows no targets at all, neither healthy nor unhealthy.\n\nWhat is the MOST likely cause?",
+      "options": {
+        "A": "The Auto Scaling group is not attached to the target group, so no instances are registered.",
+        "B": "All registered targets are failing health checks because the security group on the instances does not allow traffic from the load balancer on the health check port.",
+        "C": "The ALB has reached its connection limit, because ALBs need to be pre-warmed by AWS Support before they can serve traffic from a new set of instances.",
+        "D": "The listener's default action points to a fixed-response action that returns 503, which CloudFormation set by default when the template updated the listener."
+      },
+      "correct": [
+        "A"
+      ],
+      "choose": 1,
+      "explanation": "An ALB returns 503 when the target group has no registered targets. An empty target list points to a missing target group ARN on the Auto Scaling group, so its instances were never registered.",
+      "whyWrong": {
+        "B": "Unhealthy targets would still show in the console. Also, when all targets are unhealthy, the ALB fails open and sends traffic to them anyway.",
+        "C": "ALBs scale automatically, and this would not leave the target list empty.",
+        "D": "CloudFormation does not add a fixed-response default action on its own, and that would not empty the target group."
+      }
+    },
+    {
+      "id": "d5a-042",
+      "domain": 5,
+      "topic": "Diagnosing CloudFormation CREATE_FAILED stacks",
+      "question": "A new AWS CloudFormation stack with 60 resources fails and rolls back. The Events tab lists about 20 CREATE_FAILED events. Most of them have the status reason Resource creation cancelled. The team keeps fixing the wrong resource, and each attempt takes 25 minutes because rollback deletes everything that was created.\n\nWhich actions will help the team find and fix the real cause faster? (Choose TWO.)",
+      "options": {
+        "A": "Find the earliest CREATE_FAILED event whose status reason is not Resource creation cancelled.",
+        "B": "Read the most recent CREATE_FAILED event at the top of the Events tab, because CloudFormation always lists the root cause last, after it cancels the other resources.",
+        "C": "Turn on termination protection for the stack so that CloudFormation keeps the resources that it already created when one of the resources in the template fails.",
+        "D": "Create the stack with rollback on failure disabled, so successful resources are kept and only the failed resource is retried after the fix.",
+        "E": "Run drift detection on the failed stack to compare each resource's actual configuration with the template and find the resource that caused the failure."
+      },
+      "correct": [
+        "A",
+        "D"
+      ],
+      "choose": 2,
+      "explanation": "When one resource fails, CloudFormation cancels the others that are in progress, and they show Resource creation cancelled. The first real failure in time is the root cause. Disabling rollback, the preserve successfully provisioned resources option, keeps the created resources, so the team can inspect the failure and retry without starting over.",
+      "whyWrong": {
+        "B": "The newest events are usually the cancellations and rollback steps, not the root cause.",
+        "C": "Termination protection only blocks stack deletion. It does not stop a rollback.",
+        "E": "Drift detection compares live resources with the template for stacks that exist. It does not explain why creation failed."
+      }
+    },
+    {
+      "id": "d5a-043",
+      "domain": 5,
+      "topic": "API Gateway 504 on long-running requests",
+      "question": "A Regional REST API in Amazon API Gateway uses Lambda proxy integration for a report endpoint. Some reports take 40 to 60 seconds to build, and those calls fail with HTTP 504 after about 29 seconds, even though the Lambda function finishes successfully and has a 2-minute timeout. Clients can be changed if needed.\n\nWhich approaches would each resolve the 504 errors? (Choose TWO.)",
+      "options": {
+        "A": "Raise the Lambda function timeout to 15 minutes and its memory to the maximum, so that API Gateway keeps the connection open until the function has finished building the report.",
+        "B": "Change the endpoint to start the report asynchronously and return 202 with a job ID, and add a status endpoint that clients poll for the result.",
+        "C": "Move the endpoint to an HTTP API, because HTTP APIs allow an integration timeout of up to 15 minutes for Lambda integrations that build large reports.",
+        "D": "Turn on API caching for the stage with a 1-hour TTL, so that the second request for a report is served from the cache before the integration timeout.",
+        "E": "Request a quota increase for the integration timeout of the Regional REST API, and then set the integration timeout above 60 seconds."
+      },
+      "correct": [
+        "B",
+        "E"
+      ],
+      "choose": 2,
+      "explanation": "The 29-second default integration timeout causes the 504. An asynchronous pattern avoids holding the request open. For Regional and private REST APIs you can also raise the integration timeout above 29 seconds through a quota increase, which may lower the account's throttle quota.",
+      "whyWrong": {
+        "A": "API Gateway still ends the request at its own integration timeout, however long the function may run.",
+        "C": "HTTP APIs have a maximum integration timeout of 30 seconds.",
+        "D": "The first request for each report still times out, and many reports may be unique."
+      }
+    },
+    {
+      "id": "d5a-044",
+      "domain": 5,
+      "topic": "Automated GuardDuty finding isolation runbook",
+      "question": "A company wants to respond automatically when Amazon GuardDuty reports a high-severity CryptoCurrency finding for an EC2 instance. The response must isolate the instance from the network, take EBS snapshots for forensics, and tag the instance, while keeping the instance running for investigation. The steps must be auditable and reusable by the security team.\n\nWhich solution meets these requirements?",
+      "options": {
+        "A": "Create a GuardDuty suppression rule for CryptoCurrency findings that triggers an SSM Automation runbook when it archives a finding, so the response runs as soon as the finding is created.",
+        "B": "Create an EventBridge rule for GuardDuty findings that matches a type prefix of CryptoCurrency:EC2/ and a severity of 7 or higher, and target an SSM Automation runbook that applies an isolation security group, snapshots the volumes and tags the instance.",
+        "C": "Create an AWS Security Hub automation rule that matches CryptoCurrency findings and sets the workflow status to NOTIFIED, so that the instance is isolated and snapshotted by Security Hub.",
+        "D": "Create an EventBridge rule for GuardDuty findings that matches CryptoCurrency types and targets a Lambda function that terminates the instance, so the threat is removed as soon as possible."
+      },
+      "correct": [
+        "B"
+      ],
+      "choose": 1,
+      "explanation": "GuardDuty sends findings to EventBridge, where a rule can filter on type and severity. Targeting an SSM Automation runbook gives a reusable, logged set of steps to isolate the instance with a restrictive security group, snapshot its volumes, and tag it while it keeps running.",
+      "whyWrong": {
+        "A": "Suppression rules archive findings so they are hidden. They do not trigger actions.",
+        "C": "Security Hub automation rules only update finding fields. They do not act on resources.",
+        "D": "Terminating the instance destroys evidence, and the instance must keep running for investigation."
+      }
+    },
+    {
+      "id": "d5a-045",
+      "domain": 5,
+      "topic": "SNS to SQS delivery failing on an encrypted queue",
+      "question": "To meet a compliance rule, a team enabled server-side encryption on an Amazon SQS queue that subscribes to an Amazon SNS topic. They chose the AWS managed aws/sqs key. Since then no messages arrive in the queue. Publishing to the topic still succeeds, and the queue policy still allows the topic to send messages.\n\nWhat should a DevOps engineer do to restore delivery while keeping the queue encrypted?",
+      "options": {
+        "A": "Enable server-side encryption on the SNS topic with the same aws/sqs key, so that SNS and SQS use a matching key and can exchange encrypted messages with each other.",
+        "B": "Turn on raw message delivery for the subscription, so that SNS sends the message without the JSON envelope, which the encrypted queue can then decrypt and store.",
+        "C": "Encrypt the queue with a customer managed KMS key whose key policy allows the SNS service principal to use it.",
+        "D": "Add kms:Decrypt and kms:GenerateDataKey for the aws/sqs key to the IAM role that the publishing application uses when it calls the SNS Publish API on the topic."
+      },
+      "correct": [
+        "C"
+      ],
+      "choose": 1,
+      "explanation": "SNS needs kms:GenerateDataKey and kms:Decrypt on the queue's key to send to an encrypted queue. The key policy of an AWS managed key cannot be changed to allow that, so you must use a customer managed key that allows sns.amazonaws.com.",
+      "whyWrong": {
+        "A": "Topic encryption does not give SNS access to the queue's key, and the aws/sqs key policy still cannot be changed.",
+        "B": "Raw delivery changes the payload format, not KMS access.",
+        "D": "SNS delivers to the queue as the service principal, not as the publisher's role."
+      }
+    },
+    {
+      "id": "d5a-046",
+      "domain": 5,
+      "topic": "SQS FIFO explicit deduplication IDs",
+      "question": "An order service sends messages to an Amazon SQS FIFO queue with content-based deduplication turned on. When a send call times out, the client retries, and the warehouse sometimes ships the same order twice. Investigation shows that each message body includes a sentAt timestamp that is set on every send attempt. Every message includes a unique order ID.\n\nWhich change will stop the duplicate messages with the LEAST effort?",
+      "options": {
+        "A": "Turn off content-based deduplication and set a 10-minute delay on the queue, so that retried messages have time to be detected and removed before the consumer receives them.",
+        "B": "Have the consumer store each processed order ID in an Amazon DynamoDB table with a conditional write and skip any order ID that it has already processed before.",
+        "C": "Set the message group ID to the order ID, so that each order has its own message group and the second copy of a message is automatically dropped by the queue.",
+        "D": "Set the MessageDeduplicationId on each send to the order ID."
+      },
+      "correct": [
+        "D"
+      ],
+      "choose": 1,
+      "explanation": "Content-based deduplication hashes the body. Because the timestamp changes on every attempt, each retry looks new. An explicit deduplication ID based on the order ID makes SQS drop retries sent within the 5-minute deduplication interval.",
+      "whyWrong": {
+        "A": "Delays do not remove duplicates. SQS deduplicates by ID, not by time.",
+        "B": "Idempotent consumers are good practice, but it is more work than setting one field, and the question asks for least effort.",
+        "C": "Message groups control ordering, not deduplication."
+      }
+    },
+    {
+      "id": "d5a-047",
+      "domain": 5,
+      "topic": "Lambda parallelization factor for stream lag",
+      "question": "A Lambda function processes an Amazon DynamoDB stream for a busy table. The IteratorAge metric keeps growing during business hours, and downstream data arrives hours late. The function has no errors or throttles, each record takes about 50 ms, and batches are well under the payload limit. The number of stream shards is set by DynamoDB and cannot be changed directly.\n\nWhat should a DevOps engineer do to reduce the lag?",
+      "options": {
+        "A": "Raise ParallelizationFactor on the event source mapping, up to 10, so that each shard is processed by several concurrent batches.",
+        "B": "Turn on BisectBatchOnFunctionError on the event source mapping so that each batch is split into smaller batches that are processed more quickly in parallel.",
+        "C": "Raise the MaximumRecordAgeInSeconds value on the event source mapping so that older records are kept for longer while the function catches up with the stream.",
+        "D": "Configure provisioned concurrency on the function, because cold starts at the start of each batch are the main cause of the growing iterator age."
+      },
+      "correct": [
+        "A"
+      ],
+      "choose": 1,
+      "explanation": "By default Lambda processes one batch per shard at a time. ParallelizationFactor lets up to 10 batches per shard run at the same time, while records with the same partition key stay in order.",
+      "whyWrong": {
+        "B": "Bisect only splits batches after a function error. There are no errors here.",
+        "C": "Keeping records longer does not speed up processing.",
+        "D": "Each shard still runs only one batch at a time, so provisioned concurrency adds little."
+      }
+    },
+    {
+      "id": "d5a-048",
+      "domain": 5,
+      "topic": "EKS load balancer subnet discovery tags",
+      "question": "A team installed the AWS Load Balancer Controller on an Amazon EKS cluster and created an Ingress for a public web application. No Application Load Balancer appears. The controller logs show unable to resolve at least one subnet. The cluster's VPC was created by another team with public and private subnets in three Availability Zones. The controller's IAM permissions are correct.\n\nWhat should a DevOps engineer do?",
+      "options": {
+        "A": "Add an inbound rule to the cluster security group that allows traffic from 0.0.0.0/0 on ports 80 and 443, so that the controller can create the internet-facing load balancer.",
+        "B": "Tag the public subnets with kubernetes.io/role/elb set to 1.",
+        "C": "Change the Ingress to a Kubernetes Service of type LoadBalancer, because the controller can only create Network Load Balancers for internet-facing applications.",
+        "D": "Add a NAT gateway to each public subnet, so that the controller can reach the Elastic Load Balancing API endpoints to create the load balancer for the Ingress."
+      },
+      "correct": [
+        "B"
+      ],
+      "choose": 1,
+      "explanation": "The AWS Load Balancer Controller discovers subnets by tag. Internet-facing load balancers need public subnets tagged kubernetes.io/role/elb=1, and internal ones use kubernetes.io/role/internal-elb=1. You can also list subnets in an Ingress annotation.",
+      "whyWrong": {
+        "A": "Security group rules do not affect subnet discovery, and the error happens before any load balancer exists.",
+        "C": "The controller creates ALBs for Ingress resources. Switching to an NLB still needs subnet discovery.",
+        "D": "The controller runs in the cluster and already reaches AWS APIs. The error is about finding subnets, not connectivity."
+      }
+    },
+    {
+      "id": "d5a-049",
+      "domain": 5,
+      "topic": "ECS ResourceInitializationError when fetching secrets",
+      "question": "An Amazon ECS task definition for a Fargate service was updated to inject a database password from AWS Secrets Manager with the secrets parameter. The secret is encrypted with a customer managed KMS key. New tasks now stop before the container starts with ResourceInitializationError: unable to pull secrets or registry auth. A DevOps engineer already added secretsmanager:GetSecretValue to the task role.\n\nWhat should the engineer do?",
+      "options": {
+        "A": "Add a VPC endpoint policy for Secrets Manager that allows the task role, because Fargate tasks can only reach Secrets Manager through an endpoint policy that names the role.",
+        "B": "Move the password into an environment variable in the task definition, because Fargate can only inject secrets from Systems Manager Parameter Store and not from Secrets Manager.",
+        "C": "Give the task execution role secretsmanager:GetSecretValue on the secret and kms:Decrypt on the key.",
+        "D": "Add kms:Decrypt for the customer managed key to the task role, because the task role already has GetSecretValue and only needs to decrypt the secret value at startup."
+      },
+      "correct": [
+        "C"
+      ],
+      "choose": 1,
+      "explanation": "Secrets in the secrets parameter are fetched by the ECS agent before the container starts, using the task execution role. That role needs GetSecretValue on the secret and kms:Decrypt on a customer managed key. The task role is only used by the application code.",
+      "whyWrong": {
+        "A": "Endpoint policies are optional, and the error comes from missing permissions on the execution role.",
+        "B": "Fargate can inject secrets from both Secrets Manager and Parameter Store, and plaintext environment variables are less secure.",
+        "D": "The task role is not used to fetch injected secrets."
+      }
+    },
+    {
+      "id": "d5a-050",
+      "domain": 5,
+      "topic": "EKS nodes failing to join a private cluster",
+      "question": "A team created an Amazon EKS cluster with only the private API server endpoint enabled. A new managed node group in private subnets fails with NodeCreationFailure: Instances failed to join the kubernetes cluster. The subnets have no NAT gateway, and company policy does not allow internet access. The only VPC endpoint is a gateway endpoint for Amazon S3. The node IAM role has AmazonEC2ContainerRegistryReadOnly only.\n\nWhich actions are required for the nodes to join? (Choose TWO.)",
+      "options": {
+        "A": "Create interface VPC endpoints for Amazon EC2, ECR API, ECR Docker and AWS STS in the node subnets.",
+        "B": "Turn on the public API server endpoint for the cluster with an allowed CIDR range of 0.0.0.0/0, so that nodes can reach the control plane while the private endpoint stays enabled.",
+        "C": "Attach AmazonEKSWorkerNodePolicy and AmazonEKS_CNI_Policy to the node IAM role, or give the VPC CNI its own role.",
+        "D": "Add the node IAM role to the cluster's aws-auth ConfigMap by hand, because managed node groups need a manual mapping before their nodes can register with the cluster.",
+        "E": "Create an interface VPC endpoint for Amazon EKS in each node subnet, because nodes in private subnets reach the API server only through that endpoint."
+      },
+      "correct": [
+        "A",
+        "C"
+      ],
+      "choose": 2,
+      "explanation": "Without internet access, nodes need interface endpoints for the services they call while joining, such as EC2, ECR and STS, plus the S3 gateway endpoint for image layers. The node role also needs the worker node policy and CNI permissions so the kubelet and VPC CNI can work.",
+      "whyWrong": {
+        "B": "Nodes in the VPC reach the private API endpoint directly. Opening the public endpoint to everyone weakens security and does not fix the missing endpoints or permissions.",
+        "D": "EKS adds the access mapping for managed node group roles automatically.",
+        "E": "With the private cluster endpoint, nodes in the VPC already reach the API server. An EKS interface endpoint is for the EKS management API, not for node registration."
+      }
+    }
+  ]
+}

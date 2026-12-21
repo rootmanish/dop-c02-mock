@@ -1,0 +1,567 @@
+{
+  "title": "Domain 3 drill A2 – 25 questions",
+  "questions": [
+    {
+      "id": "d3a-026",
+      "domain": 3,
+      "topic": "Moving from EFS One Zone to Regional storage",
+      "question": "A team set up an Amazon EFS file system using the One Zone storage class to save money during development. The application has since gone into production, and the shared files it stores are now business critical. A review finds that if the file system's Availability Zone fails, the application loses access to its data.\n\nThe company wants the files to stay available if an AZ fails. A short planned maintenance window is acceptable.\n\nWhat should a DevOps engineer do?",
+      "options": {
+        "A": "Edit the existing file system and change its storage class from One Zone to Regional (Standard). Then add mount targets in the other Availability Zones.",
+        "B": "Create a new EFS file system that uses Regional storage with mount targets in every AZ, copy the data across with AWS DataSync, and switch the application's mounts during the maintenance window.",
+        "C": "Add mount targets for the existing One Zone file system in the other two Availability Zones so that instances in every AZ can reach it if the original AZ fails.",
+        "D": "Turn on EFS Infrequent Access lifecycle management and automatic backups for the existing file system so that the data is stored redundantly across multiple AZs."
+      },
+      "correct": [
+        "B"
+      ],
+      "choose": 1,
+      "explanation": "The storage class of an EFS file system is fixed when you create it. To get Multi-AZ durability and availability you need a new Regional file system with a mount target in each AZ. DataSync can copy the data with little effort.",
+      "whyWrong": {
+        "A": "You can't change an existing file system from One Zone to Regional.",
+        "C": "A One Zone file system stores data in one AZ and supports a mount target only in that AZ. Mounting it from other AZs doesn't protect it from that AZ failing.",
+        "D": "Lifecycle management moves files to a cheaper tier in the same One Zone class. Backups help recovery but don't keep the file system available during an AZ outage."
+      }
+    },
+    {
+      "id": "d3a-027",
+      "domain": 3,
+      "topic": "FSx for Windows File Server Multi-AZ",
+      "question": "A company's Windows-based line-of-business application uses an Amazon FSx for Windows File Server file system with the Single-AZ 2 deployment type. During an AZ outage, users lost access to their shared files for several hours. The company now needs the file shares to fail over automatically to another AZ if the AZ fails, while keeping the same SMB features and Active Directory integration.\n\nWhich solution meets these requirements with the LEAST ongoing operational overhead?",
+      "options": {
+        "A": "Change the deployment type of the existing file system from Single-AZ 2 to Multi-AZ in the FSx console during a maintenance window.",
+        "B": "Create a second Single-AZ file system in another AZ, set up DFS Replication between the two file systems, and put both behind a DFS Namespace so that clients are sent to the healthy one.",
+        "C": "Turn on daily automatic backups and write a runbook that restores the latest backup into a new file system in a healthy AZ during an outage.",
+        "D": "Create a new FSx for Windows File Server file system with the Multi-AZ deployment type, migrate the data with AWS DataSync, and update the DNS alias the clients use."
+      },
+      "correct": [
+        "D"
+      ],
+      "choose": 1,
+      "explanation": "A Multi-AZ FSx for Windows file system keeps a standby file server in another AZ with synchronous replication and fails over automatically. The deployment type can't be changed later, so you create a new file system and migrate the data.",
+      "whyWrong": {
+        "A": "The deployment type is set at creation and can't be changed on an existing file system.",
+        "B": "This was the pattern before Multi-AZ existed. It works but you manage two file systems, replication and namespaces yourself.",
+        "C": "A restore takes time and loses changes since the last backup. It isn't automatic failover."
+      }
+    },
+    {
+      "id": "d3a-028",
+      "domain": 3,
+      "topic": "S3 versioning for accidental overwrite recovery",
+      "question": "An application stores customer documents in an Amazon S3 bucket. Twice this year, a bug overwrote or deleted documents, and they couldn't be recovered. The company wants to be able to restore any document to an earlier state for up to 30 days after a change or deletion. Older copies should be removed automatically after that to control cost.\n\nWhich TWO actions meet these requirements in the MOST cost-effective way? (Choose TWO.)",
+      "options": {
+        "A": "Turn on S3 Versioning for the bucket.",
+        "B": "Set up S3 Cross-Region Replication to a bucket in another Region, and restore documents from the destination bucket when the application damages them.",
+        "C": "Add an S3 Lifecycle rule that permanently deletes noncurrent object versions 30 days after they become noncurrent, and removes expired delete markers.",
+        "D": "Create an AWS Backup plan with continuous backups for S3 and a 30-day retention, and restore documents to a point in time when needed.",
+        "E": "Schedule an AWS Lambda function that copies the whole bucket to a dated prefix in a second bucket every night and deletes prefixes older than 30 days."
+      },
+      "correct": [
+        "A",
+        "C"
+      ],
+      "choose": 2,
+      "explanation": "Versioning keeps every earlier version of an object and turns deletes into delete markers, so you can get back any overwrite or delete. A lifecycle rule on noncurrent versions removes old copies after 30 days so you don't pay to store them forever.",
+      "whyWrong": {
+        "B": "Replication copies overwrites to the destination too, and in any case needs versioning. It adds a second bucket and transfer costs without solving the problem by itself.",
+        "D": "This works, but it needs versioning anyway and adds AWS Backup storage charges on top, so it costs more than versioning with a lifecycle rule.",
+        "E": "Nightly full copies miss changes made during the day and store many full copies, which is expensive and custom."
+      }
+    },
+    {
+      "id": "d3a-029",
+      "domain": 3,
+      "topic": "Kinesis Data Streams on-demand capacity mode",
+      "question": "A clickstream pipeline writes to an Amazon Kinesis Data Streams stream in provisioned mode. Traffic changes a lot from day to day with marketing campaigns, and nobody can predict it. The team runs a script that calls UpdateShardCount when it sees throttling, but producers still get ProvisionedThroughputExceededException during sudden spikes, and the team often forgets to scale the stream back down.\n\nPartition keys are well distributed. The team wants to stop managing shards.\n\nWhat should a DevOps engineer do?",
+      "options": {
+        "A": "Switch the stream to on-demand capacity mode.",
+        "B": "Register the consumers with enhanced fan-out so that each consumer gets its own 2 MB per second of read throughput per shard.",
+        "C": "Have producers use the Kinesis Producer Library with record aggregation so that more records fit into each PutRecords call.",
+        "D": "Raise the stream's data retention period to 7 days so that records that are throttled can be written later without being lost."
+      },
+      "correct": [
+        "A"
+      ],
+      "choose": 1,
+      "explanation": "In on-demand mode, Kinesis manages shards for you and scales write and read capacity automatically with traffic. It suits unpredictable workloads and removes the scaling script.",
+      "whyWrong": {
+        "B": "Enhanced fan-out raises read throughput for consumers. The throttling here is on writes.",
+        "C": "Aggregation helps when producers send many small records. It doesn't raise the per-shard byte limit, and shards still have to be managed.",
+        "D": "Retention controls how long data stays in the stream. It doesn't stop writes from being throttled."
+      }
+    },
+    {
+      "id": "d3a-030",
+      "domain": 3,
+      "topic": "EBS fast snapshot restore for recovery time",
+      "question": "A company's recovery runbook restores a 4 TB database server from Amazon EBS snapshots onto new volumes in the same Region. In the last DR test, the new instance started within minutes, but database queries were extremely slow for more than an hour while data blocks were read for the first time from the restored volumes. This broke the 30-minute RTO.\n\nThe company wants restored volumes to deliver their full provisioned performance as soon as they are created, without adding steps to the runbook.\n\nWhat should a DevOps engineer do?",
+      "options": {
+        "A": "Restore the snapshots onto io2 Block Express volumes with the highest provisioned IOPS so that the first reads of each block complete faster during recovery.",
+        "B": "Add a step to the runbook that runs dd or fio across the whole volume after it is restored, so that every block is read once before the database starts.",
+        "C": "Turn on EBS fast snapshot restore for the database snapshots in the Availability Zones where the recovery volumes will be created.",
+        "D": "Copy the snapshots to the EBS Snapshots Archive tier so that they are stored on faster media and can be restored at full performance on demand."
+      },
+      "correct": [
+        "C"
+      ],
+      "choose": 1,
+      "explanation": "Volumes created from a normal snapshot load their blocks from Amazon S3 the first time each block is read, which makes first access slow. Fast snapshot restore pre-initializes snapshots in chosen AZs, so volumes created from them give full performance right away.",
+      "whyWrong": {
+        "A": "More provisioned IOPS doesn't remove the first-read penalty, because each block still has to be fetched from S3 on first access.",
+        "B": "Reading every block works, but on 4 TB it takes a long time and adds a step to the runbook, which the company wants to avoid.",
+        "D": "The archive tier is cheaper, slower storage. Restoring from it takes up to 72 hours, which makes recovery much worse."
+      }
+    },
+    {
+      "id": "d3a-031",
+      "domain": 3,
+      "topic": "Lambda reserved concurrency isolation",
+      "question": "An account has a Regional Lambda concurrency limit of 1,000. A payments function behind Amazon API Gateway needs up to 150 concurrent executions and must never be throttled. Every night, a data import function is triggered by thousands of S3 events and quickly scales to about 950 concurrent executions. During the import, the payments function is throttled, and the import also overloads the downstream database, which can handle about 100 concurrent connections.\n\nWhich TWO actions will solve both problems? (Choose TWO.)",
+      "options": {
+        "A": "Turn on provisioned concurrency of 950 for the import function so that its executions are already initialized and finish faster, leaving room for payments.",
+        "B": "Set reserved concurrency of 150 on the payments function.",
+        "C": "Raise the API Gateway stage throttling limits so that the payments API can accept more requests per second during the nightly import.",
+        "D": "Ask AWS Support to raise the account's Regional concurrency limit to 3,000 so that both functions have enough room to scale.",
+        "E": "Set reserved concurrency of 100 on the import function."
+      },
+      "correct": [
+        "B",
+        "E"
+      ],
+      "choose": 2,
+      "explanation": "Reserved concurrency does two things. It keeps a share of the account's concurrency that no other function can use, which guarantees the payments function its 150. It is also a ceiling, so 100 on the import function protects the database and leaves the rest of the pool free. Throttled asynchronous S3 invocations are retried, so the import still completes.",
+      "whyWrong": {
+        "A": "Provisioned concurrency counts against the account limit and doesn't cap scaling. The import can still use up the pool.",
+        "C": "The payments throttling comes from Lambda concurrency, not API Gateway. Raising API Gateway limits doesn't help.",
+        "D": "A higher limit may stop payments being throttled, but the import would scale even higher and hit the database harder."
+      }
+    },
+    {
+      "id": "d3a-032",
+      "domain": 3,
+      "topic": "Scheduled provisioned concurrency for Lambda",
+      "question": "A banking app's login API uses a Java Lambda function. Every weekday at 08:00, thousands of employees sign in within a few minutes, and many requests see cold starts of several seconds, which breaks the latency target. Outside that window, traffic is low and steady. The team doesn't want to pay for pre-warmed capacity all day.\n\nWhich solution meets these requirements with the LEAST operational overhead?",
+      "options": {
+        "A": "Set reserved concurrency on the function to the expected morning peak so that enough execution environments are kept warm for the sign-in rush.",
+        "B": "Publish a version, create an alias, and use Application Auto Scaling scheduled actions to raise provisioned concurrency on the alias shortly before 08:00 and lower it after the morning peak.",
+        "C": "Create an EventBridge schedule that invokes the function every minute from 07:30 to 09:00 with a dummy payload to keep execution environments warm.",
+        "D": "Raise the function's memory to the maximum so that it gets more CPU and the Java runtime starts faster, and keep the default on-demand concurrency."
+      },
+      "correct": [
+        "B"
+      ],
+      "choose": 1,
+      "explanation": "Provisioned concurrency keeps initialized execution environments ready on a version or alias. Application Auto Scaling scheduled actions can raise and lower it on a timetable, so you pay only for the morning window.",
+      "whyWrong": {
+        "A": "Reserved concurrency sets aside and caps capacity. It doesn't pre-initialize any execution environments.",
+        "C": "A warmer keeps only a handful of environments alive, not thousands, and is a fragile workaround.",
+        "D": "More memory shortens initialization somewhat, but cold starts still happen at the peak."
+      }
+    },
+    {
+      "id": "d3a-033",
+      "domain": 3,
+      "topic": "Queue-based load leveling",
+      "question": "A partner sends order files to an API that runs on Amazon ECS behind an ALB. The API writes each order straight into a legacy database that can handle about 200 writes per second. When partners upload large batches, requests spike to 3,000 per second for a few minutes. The database slows down, the API times out, and partners have to resend orders, which sometimes creates duplicates.\n\nOrders don't need to be written to the database right away, but none may be lost. Which design change is MOST appropriate?",
+      "options": {
+        "A": "Scale the ECS service out aggressively with target tracking on ALBRequestCountPerTarget so that more tasks are available to write orders during spikes.",
+        "B": "Put an Amazon ElastiCache cluster in front of the database and have the API write orders to the cache, with a nightly job that copies the cached orders into the database in bulk.",
+        "C": "Raise the ALB idle timeout and the API's database connection timeout so that requests wait longer for the database instead of failing during spikes.",
+        "D": "Have the API put each order on an Amazon SQS queue and return success, and run a separate consumer that writes from the queue to the database at a rate it can handle."
+      },
+      "correct": [
+        "D"
+      ],
+      "choose": 1,
+      "explanation": "A queue between the API and the database soaks up bursts. The API answers quickly once the order is safely stored in SQS, and the consumer drains the queue at the database's pace. This is the queue-based load leveling pattern.",
+      "whyWrong": {
+        "A": "More tasks send even more writes to the database, which is the real bottleneck.",
+        "B": "A cache isn't a durable store for orders, and nightly copies delay orders and risk losing them.",
+        "C": "Longer timeouts just make requests wait longer and tie up more connections. The database is still overloaded."
+      }
+    },
+    {
+      "id": "d3a-034",
+      "domain": 3,
+      "topic": "Karpenter for just-in-time EKS nodes",
+      "question": "An Amazon EKS cluster runs many workloads with very different CPU, memory and GPU needs. The team runs Cluster Autoscaler with 14 managed node groups, one for each instance type it uses. Pods often stay Pending for several minutes when no node group fits, nodes are poorly packed, and maintaining the node groups takes a lot of time.\n\nThe team wants nodes that match pending pods' needs to be launched quickly, under-used nodes to be consolidated, and a mix of Spot and On-Demand capacity, with fewer things to manage.\n\nWhat should a DevOps engineer do?",
+      "options": {
+        "A": "Keep Cluster Autoscaler and add more managed node groups so that there's one for every instance type the workloads could use, with expander set to least-waste.",
+        "B": "Move all workloads to AWS Fargate profiles so that each pod gets its own right-sized capacity, including the GPU workloads and Spot capacity.",
+        "C": "Install Karpenter, define NodePools with broad instance requirements for both Spot and On-Demand capacity types, turn on consolidation, and remove most of the managed node groups.",
+        "D": "Replace Cluster Autoscaler with the Kubernetes Horizontal Pod Autoscaler on every deployment so that pods scale out before nodes are needed."
+      },
+      "correct": [
+        "C"
+      ],
+      "choose": 1,
+      "explanation": "Karpenter watches for unschedulable pods and launches right-sized EC2 instances directly, choosing from many instance types without node groups. It can mix Spot and On-Demand and consolidate under-used nodes.",
+      "whyWrong": {
+        "A": "This adds even more node groups to maintain and doesn't fix slow, poorly packed scaling.",
+        "B": "Fargate on EKS doesn't support GPUs or Spot capacity.",
+        "D": "HPA scales pods, not nodes. More pods with no new nodes just means more Pending pods."
+      }
+    },
+    {
+      "id": "d3a-035",
+      "domain": 3,
+      "topic": "PodDisruptionBudgets during node upgrades",
+      "question": "An EKS cluster runs a checkout service as a Deployment with 2 replicas. During a managed node group upgrade, both replicas were evicted from their nodes at about the same time, and checkout was down for several minutes. The team wants node upgrades and Karpenter consolidation to proceed, but never to take more than one checkout pod down at a time, while still leaving at least one pod running.\n\nWhich TWO actions should a DevOps engineer take? (Choose TWO.)",
+      "options": {
+        "A": "Give the checkout pods a high PriorityClass so that the scheduler places them before other pods when nodes are replaced.",
+        "B": "Raise the checkout pods' terminationGracePeriodSeconds to 600 so that evicted pods have more time to finish requests before the new ones start.",
+        "C": "Create a PodDisruptionBudget for the checkout pods with maxUnavailable set to 1.",
+        "D": "Raise the Deployment to at least 3 replicas, so that the budget still lets one pod be evicted at a time and node drains aren't blocked.",
+        "E": "Annotate the checkout pods so that Cluster Autoscaler and Karpenter never evict them, and drain those nodes by hand during upgrades."
+      },
+      "correct": [
+        "C",
+        "D"
+      ],
+      "choose": 2,
+      "explanation": "A PodDisruptionBudget limits voluntary evictions, such as node drains during upgrades and consolidation. With maxUnavailable 1, only one pod goes at a time. With enough replicas, an eviction still leaves the service serving while the evicted pod is rescheduled.",
+      "whyWrong": {
+        "A": "Priority affects scheduling and preemption order. It doesn't stop both pods being evicted together.",
+        "B": "A longer grace period helps in-flight requests finish, but both pods can still go down at once.",
+        "E": "This blocks automation and makes upgrades a manual job, which is the opposite of the goal."
+      }
+    },
+    {
+      "id": "d3a-036",
+      "domain": 3,
+      "topic": "Pod topology spread across AZs",
+      "question": "An EKS cluster has nodes in three Availability Zones. A team runs a 6-replica API Deployment. After a node scale-in event, the team noticed that 5 of the 6 pods were running in the same AZ. If that AZ failed, the API would lose most of its capacity.\n\nThe team wants the scheduler to keep the pods evenly spread across AZs, with a difference of no more than one pod between any two AZs.\n\nWhat should a DevOps engineer add to the Deployment's pod spec?",
+      "options": {
+        "A": "A topologySpreadConstraints entry with topologyKey topology.kubernetes.io/zone, maxSkew 1 and whenUnsatisfiable DoNotSchedule.",
+        "B": "A required podAntiAffinity rule with topologyKey kubernetes.io/hostname that stops two API pods from running on the same node.",
+        "C": "A nodeSelector for a single zone label in each of three separate Deployments, each running two replicas, one Deployment for each AZ.",
+        "D": "A PodDisruptionBudget with minAvailable 4 so that pods can't be moved into a single AZ during scale-in."
+      },
+      "correct": [
+        "A"
+      ],
+      "choose": 1,
+      "explanation": "Topology spread constraints tell the scheduler to balance pods across a topology domain. Using the zone label with maxSkew 1 keeps the count in any AZ within one of the others.",
+      "whyWrong": {
+        "B": "Hostname anti-affinity spreads pods across nodes, but those nodes can all be in one AZ.",
+        "C": "This works but triples the Deployments to manage and breaks rolling updates into three.",
+        "D": "A PDB limits evictions. It doesn't control which AZ pods are scheduled into."
+      }
+    },
+    {
+      "id": "d3a-037",
+      "domain": 3,
+      "topic": "Cluster Autoscaler node groups for EBS-backed pods",
+      "question": "An EKS cluster runs stateful pods that use Amazon EBS persistent volumes. Cluster Autoscaler manages one managed node group that spans three Availability Zones. When a stateful pod's node is replaced, the new pod often stays Pending. Cluster Autoscaler adds a node, but frequently in a different AZ from the pod's EBS volume, so the pod still can't be scheduled.\n\nWhat should a DevOps engineer do to fix this?",
+      "options": {
+        "A": "Change the StorageClass to use io2 volumes with Multi-Attach turned on so that a volume can be attached to nodes in any Availability Zone.",
+        "B": "Create one managed node group for each Availability Zone, and turn on the balance-similar-node-groups option in Cluster Autoscaler.",
+        "C": "Set the Cluster Autoscaler expander to random so that it tries different node groups until a node lands in the right Availability Zone.",
+        "D": "Turn on cross-zone load balancing in the cluster's load balancers so that traffic reaches pods in any AZ while the volume is being moved."
+      },
+      "correct": [
+        "B"
+      ],
+      "choose": 1,
+      "explanation": "Cluster Autoscaler can't choose an AZ inside a multi-AZ node group, because the Auto Scaling group picks it. With one node group per AZ, Cluster Autoscaler can scale the group in the volume's AZ. AWS recommends this setup for EBS-backed workloads.",
+      "whyWrong": {
+        "A": "EBS Multi-Attach works only within a single AZ, and only for specific use cases.",
+        "C": "The expander picks among node groups. With only one multi-AZ group there's nothing to choose between.",
+        "D": "Load balancer settings don't change where nodes or volumes are."
+      }
+    },
+    {
+      "id": "d3a-038",
+      "domain": 3,
+      "topic": "ECS task placement strategies on EC2",
+      "question": "An ECS service runs on the EC2 launch type across three Availability Zones. The cluster runs many services. The team wants the tasks of each service spread across AZs for resilience. Within each AZ, it wants tasks packed onto as few instances as possible by memory so that idle instances can be removed by the capacity provider.\n\nWhich task placement configuration meets these requirements?",
+      "options": {
+        "A": "A binpack strategy on memory followed by a spread strategy on attribute:ecs.availability-zone.",
+        "B": "A random strategy combined with a distinctInstance placement constraint so that each task lands on its own instance.",
+        "C": "A spread strategy on instanceId followed by a binpack strategy on CPU.",
+        "D": "A spread strategy on attribute:ecs.availability-zone followed by a binpack strategy on memory."
+      },
+      "correct": [
+        "D"
+      ],
+      "choose": 1,
+      "explanation": "Placement strategies are applied in order. Spreading by AZ first balances tasks across zones, then binpack on memory fills instances within each zone before using new ones.",
+      "whyWrong": {
+        "A": "Binpacking first fills instances wherever they are, so the AZ spread becomes a tie-breaker and tasks can end up in one AZ.",
+        "B": "distinctInstance puts each task on a different instance, the opposite of packing, and random doesn't balance AZs.",
+        "C": "Spreading by instance spreads tasks over as many instances as possible, which stops instances being freed."
+      }
+    },
+    {
+      "id": "d3a-039",
+      "domain": 3,
+      "topic": "Fargate Spot with an on-demand base",
+      "question": "A stateless image-resizing service runs on Amazon ECS with AWS Fargate. It can tolerate tasks being stopped, as requests are retried. The team wants to cut cost by using Fargate Spot for most tasks. But at least 4 tasks must always run on regular Fargate so that the service keeps serving if Spot capacity is unavailable or reclaimed.\n\nWhich configuration meets these requirements?",
+      "options": {
+        "A": "Use a capacity provider strategy with only FARGATE_SPOT, and rely on ECS to launch the tasks on FARGATE automatically when Spot capacity isn't available.",
+        "B": "Run two separate ECS services, one on FARGATE with 4 tasks and one on FARGATE_SPOT, each behind its own target group and ALB listener rule.",
+        "C": "Use a capacity provider strategy with FARGATE at base 4 and weight 1, and FARGATE_SPOT at base 0 and weight 3.",
+        "D": "Use a capacity provider strategy with FARGATE_SPOT at base 4 and weight 1, and FARGATE at base 0 and weight 3."
+      },
+      "correct": [
+        "C"
+      ],
+      "choose": 1,
+      "explanation": "The base sets how many tasks run on a provider before weights apply. FARGATE base 4 keeps 4 tasks on regular Fargate. After that, weights 1 to 3 put about three-quarters of the extra tasks on Fargate Spot.",
+      "whyWrong": {
+        "A": "ECS doesn't fall back from FARGATE_SPOT to FARGATE by itself. Tasks wait until Spot capacity returns.",
+        "B": "It works but doubles the services and routing to manage, when one capacity provider strategy does the job.",
+        "D": "This puts the guaranteed base on Spot and most of the rest on regular Fargate, the opposite of what's needed."
+      }
+    },
+    {
+      "id": "d3a-040",
+      "domain": 3,
+      "topic": "ECS service Availability Zone rebalancing",
+      "question": "An ECS service on Fargate runs 9 tasks across three Availability Zones. During a recent AZ impairment, ECS replaced the failed tasks in the two healthy AZs. When the AZ recovered, the service stayed at 5 tasks in one AZ, 4 in another and none in the third, until an engineer forced a new deployment the next day.\n\nThe team wants ECS to move tasks back into balance across AZs automatically, without deployments or custom code.\n\nWhat should a DevOps engineer do?",
+      "options": {
+        "A": "Turn on Availability Zone rebalancing for the ECS service.",
+        "B": "Add a placement strategy that spreads tasks by attribute:ecs.availability-zone so that ECS evens out tasks that are already running.",
+        "C": "Create an EventBridge rule for ECS task state changes that invokes a Lambda function to stop tasks in the busiest AZ until the counts are even.",
+        "D": "Schedule a Lambda function to call UpdateService with forceNewDeployment every hour so that tasks are redistributed regularly."
+      },
+      "correct": [
+        "A"
+      ],
+      "choose": 1,
+      "explanation": "With AZ rebalancing turned on, ECS watches the spread of a service's tasks and, when it's uneven, starts tasks in the under-used AZ and stops tasks in the over-used one. It does this without a deployment.",
+      "whyWrong": {
+        "B": "Placement strategies only apply when tasks are placed. They don't move tasks that are already running. Fargate also spreads across AZs by default.",
+        "C": "This is custom code that copies a built-in feature, and stopping tasks before replacements start can drop capacity.",
+        "D": "Hourly redeployments churn every task for no reason and are a workaround, not a fix."
+      }
+    },
+    {
+      "id": "d3a-041",
+      "domain": 3,
+      "topic": "Externalizing web session state",
+      "question": "A shopping web application runs on an Auto Scaling group behind an Application Load Balancer with duration-based sticky sessions. Shopping carts and login sessions are kept in each instance's memory. Whenever the group scales in or replaces an unhealthy instance, the users on that instance lose their carts and are logged out. Load is also uneven, because some instances hold far more sticky users than others.\n\nWhich TWO changes will make the web tier stateless and fix both problems? (Choose TWO.)",
+      "options": {
+        "A": "Change the application to store session and cart data in an external store such as Amazon DynamoDB with a TTL attribute or Amazon ElastiCache.",
+        "B": "Raise the sticky session duration to 7 days so that users stay on the same instance for the whole time they're shopping.",
+        "C": "Switch from duration-based cookies to application-based cookies so that the application controls which instance a user returns to.",
+        "D": "Mount an EBS volume on each instance to hold sessions so that they survive application restarts on that instance.",
+        "E": "Turn off sticky sessions on the target group once sessions are stored externally, so that requests spread evenly across instances."
+      },
+      "correct": [
+        "A",
+        "E"
+      ],
+      "choose": 2,
+      "explanation": "Keeping session state outside the instances means any instance can serve any request, and losing an instance loses no user data. With that in place, stickiness is no longer needed and can be turned off so load spreads evenly.",
+      "whyWrong": {
+        "B": "Longer stickiness makes the imbalance worse, and sessions are still lost when the instance goes.",
+        "C": "Changing the cookie type still ties users to one instance and keeps state in memory.",
+        "D": "An EBS volume is tied to one instance and is lost or detached when that instance is terminated."
+      }
+    },
+    {
+      "id": "d3a-042",
+      "domain": 3,
+      "topic": "AWS Backup restore testing",
+      "question": "An auditor asks a company to prove each month that its Amazon RDS and Amazon EBS backups taken by AWS Backup can actually be restored, and that the restored data is valid. Today an engineer restores a few backups by hand each quarter, which takes a day and is often skipped. The company wants this to happen automatically, and wants the restored resources cleaned up afterwards to control cost.\n\nWhich TWO actions should a DevOps engineer take? (Choose TWO.)",
+      "options": {
+        "A": "Turn on AWS Backup Audit Manager with a framework that checks backup plans have a minimum frequency and retention, and send the monthly report to the auditor.",
+        "B": "Create an AWS Backup restore testing plan with a monthly schedule and protected resource selections for the RDS databases and EBS volumes, so that AWS Backup restores recovery points and deletes the test resources after the retention period.",
+        "C": "Write a Systems Manager Automation runbook that restores the latest snapshots each month and deletes them afterwards, and schedule it with State Manager.",
+        "D": "Create an EventBridge rule for restore job state changes from restore testing that invokes a Lambda function to check the restored data and report the outcome with the PutRestoreValidationResult API.",
+        "E": "Copy each recovery point to a second backup vault every month so that there are always two restorable copies of every backup."
+      },
+      "correct": [
+        "B",
+        "D"
+      ],
+      "choose": 2,
+      "explanation": "Restore testing plans run restores on a schedule, pick recovery points from the resources you choose, and delete the test resources after a set time. You can add your own data validation with an EventBridge rule and a Lambda function that calls PutRestoreValidationResult, and the result is shown with the restore job.",
+      "whyWrong": {
+        "A": "Audit Manager checks that backups are configured and taken. It doesn't restore anything, so it doesn't prove backups can be restored.",
+        "C": "This is custom automation that copies a built-in AWS Backup feature.",
+        "E": "More copies don't prove that any copy can be restored."
+      }
+    },
+    {
+      "id": "d3a-043",
+      "domain": 3,
+      "topic": "Tag-based resource assignment in AWS Backup plans",
+      "question": "Many teams in one account create RDS databases, DynamoDB tables and EBS volumes through their own pipelines. A central platform team manages one AWS Backup plan, and today they add each resource's ARN to it by hand when a team asks. New resources are often missed and have no backups.\n\nThe company wants every resource tagged backup-tier=gold to be backed up by the gold plan from the moment it is created, without the platform team doing anything.\n\nWhat should a DevOps engineer do?",
+      "options": {
+        "A": "Create an EventBridge rule for CloudTrail create events from RDS, DynamoDB and EC2, and invoke a Lambda function that adds each new resource ARN to the gold plan's resource assignment.",
+        "B": "Turn on RDS automated backups with 35-day retention and DynamoDB point-in-time recovery by default, and create Data Lifecycle Manager policies for the EBS volumes.",
+        "C": "Add a resource assignment to the gold backup plan that selects resources by the tag backup-tier=gold.",
+        "D": "Create an AWS Config rule that finds resources without backups and sends a daily report to the platform team so they can add the ARNs to the plan."
+      },
+      "correct": [
+        "C"
+      ],
+      "choose": 1,
+      "explanation": "Backup plan resource assignments can select resources by tag. Any supported resource with a matching tag is included automatically, including ones created later.",
+      "whyWrong": {
+        "A": "It works but is custom code that copies what tag-based selection already does.",
+        "B": "This spreads backups across three services with their own settings and doesn't use the central plan.",
+        "D": "It only reports gaps. Someone still has to fix them by hand."
+      }
+    },
+    {
+      "id": "d3a-044",
+      "domain": 3,
+      "topic": "Gateway Load Balancer for inline appliances",
+      "question": "A security team must send all traffic entering a VPC through a fleet of third-party firewall appliances that run on EC2. Today a single pair of appliances is managed with custom route-table failover scripts. Failover takes minutes and the pair can't scale with traffic.\n\nThe company wants the appliances to scale horizontally, unhealthy appliances to be removed automatically, and each traffic flow to stay on the same appliance so that stateful inspection works.\n\nWhich solution meets these requirements?",
+      "options": {
+        "A": "Put the appliances behind a Network Load Balancer with cross-zone load balancing turned on, and point the VPC's ingress route table at the NLB's private IP address.",
+        "B": "Put the appliances in an Auto Scaling group behind a Gateway Load Balancer, and route ingress traffic through Gateway Load Balancer endpoints in the VPC.",
+        "C": "Put the appliances behind an Application Load Balancer with sticky sessions turned on, and use AWS WAF on the ALB to forward traffic to the appliances.",
+        "D": "Keep the appliance pair, and replace the failover scripts with a Route 53 failover record that points clients at whichever appliance is healthy."
+      },
+      "correct": [
+        "B"
+      ],
+      "choose": 1,
+      "explanation": "Gateway Load Balancer is built for inline network appliances. It sends traffic to appliances over GENEVE, health checks them, keeps each flow on the same appliance, and scales with the target group. Gateway Load Balancer endpoints let route tables send traffic to it.",
+      "whyWrong": {
+        "A": "An NLB doesn't work as a transparent next hop in a route table for inline inspection, and it changes the traffic path the appliances see.",
+        "C": "An ALB only handles HTTP and HTTPS and ends the connection, so it can't pass all traffic through transparent appliances.",
+        "D": "DNS failover doesn't scale the appliances and doesn't fit traffic that is routed, not addressed to the appliance."
+      }
+    },
+    {
+      "id": "d3a-045",
+      "domain": 3,
+      "topic": "Route 53 calculated health checks",
+      "question": "A web application in the primary Region depends on three components: the web tier, an order API and a search API. Each has its own Route 53 health check. The company uses Route 53 failover routing to a secondary Region. If only one component is unhealthy, the application still works in degraded mode and the company doesn't want to fail over. If two or more components are unhealthy, traffic must fail over automatically.\n\nWhat should a DevOps engineer do?",
+      "options": {
+        "A": "Associate all three health checks with the primary failover record so that Route 53 fails over only when every one of them is unhealthy.",
+        "B": "Create a CloudWatch composite alarm that is in ALARM when two of the three health check alarms are in ALARM, and set up an SNS notification so operators fail over.",
+        "C": "Create a Lambda function that runs every minute, counts unhealthy components and updates the primary failover record's weight to 0 when two or more are unhealthy.",
+        "D": "Create a calculated health check that monitors the three health checks and is healthy only when at least two of them are healthy, and associate it with the primary failover record."
+      },
+      "correct": [
+        "D"
+      ],
+      "choose": 1,
+      "explanation": "A calculated health check combines the status of other health checks and lets you set how many must be healthy. Requiring at least two of three gives exactly the needed logic, and Route 53 fails over automatically when it's unhealthy.",
+      "whyWrong": {
+        "A": "A record can have only one health check associated with it.",
+        "B": "Composite alarms can combine the alarms, but this relies on people to fail over, which isn't automatic.",
+        "C": "This is custom code that calls the Route 53 control plane, and failover records don't use weights."
+      }
+    },
+    {
+      "id": "d3a-046",
+      "domain": 3,
+      "topic": "Backup-and-restore DR for low-priority workloads",
+      "question": "A company runs an internal expense-reporting tool on a single EC2 instance with an Amazon RDS for PostgreSQL database. The business has agreed on a DR target of RPO 24 hours and RTO 12 hours if the Region fails. The infrastructure is defined in AWS CloudFormation. Management wants the cheapest approach that meets the targets.\n\nWhich DR strategy should a DevOps engineer implement?",
+      "options": {
+        "A": "Use an AWS Backup plan that takes daily backups of the instance and database and copies them to a vault in a second Region. During a disaster, deploy the CloudFormation stack in the second Region and restore from the copies.",
+        "B": "Create a cross-Region read replica of the database in a second Region and copy the AMI there. During a disaster, promote the replica and launch an instance from the AMI with CloudFormation.",
+        "C": "Run a stopped copy of the EC2 instance in a second Region with a cross-Region read replica of the database, and start the instance and promote the replica during a disaster.",
+        "D": "Run the tool in two Regions at the same time behind Route 53 weighted routing, with the database replicated between Regions by AWS DMS ongoing replication."
+      },
+      "correct": [
+        "A"
+      ],
+      "choose": 1,
+      "explanation": "With an RPO of a day and an RTO of 12 hours, backup and restore is enough and costs the least. Daily cross-Region copies meet the RPO, and redeploying with CloudFormation and restoring fits easily within 12 hours.",
+      "whyWrong": {
+        "B": "A pilot light with a running replica pays for a database around the clock that the targets don't need.",
+        "C": "A running replica and a stopped instance with its EBS volumes cost more than backups, with no need given these targets.",
+        "D": "Active/active is the most expensive option and is far beyond what this tool needs."
+      }
+    },
+    {
+      "id": "d3a-047",
+      "domain": 3,
+      "topic": "S3 Multi-Region Access Point failover controls",
+      "question": "An application in two Regions reads and writes objects through an Amazon S3 Multi-Region Access Point that fronts a bucket in us-east-1 and a bucket in us-west-2. The buckets use two-way replication. Compliance requires all writes to normally go to us-east-1. During a Regional problem in us-east-1, operators must be able to send all S3 traffic to us-west-2 within minutes without changing application configuration.\n\nWhich solution meets these requirements?",
+      "options": {
+        "A": "Create Route 53 failover records for two S3 Regional bucket endpoints with health checks, and change the application to use the custom DNS name instead of the Multi-Region Access Point alias.",
+        "B": "Delete the Multi-Region Access Point during an outage and create a new one that includes only the us-west-2 bucket, then update the application with the new alias.",
+        "C": "Configure the Multi-Region Access Point routing with us-east-1 as active and us-west-2 as passive, and use failover controls to switch us-west-2 to active during an outage.",
+        "D": "Keep both buckets active in the Multi-Region Access Point and rely on its default routing to move traffic to us-west-2 when us-east-1 requests start failing."
+      },
+      "correct": [
+        "C"
+      ],
+      "choose": 1,
+      "explanation": "Multi-Region Access Point failover controls let you set each bucket's routing status to active or passive. Normally only us-east-1 gets traffic. During an outage, you mark us-west-2 active and traffic moves within minutes, while the application keeps using the same access point.",
+      "whyWrong": {
+        "A": "This needs application changes and gives up the access point's routing and single global endpoint.",
+        "B": "Creating a Multi-Region Access Point takes a long time and gives it a new alias, so the app has to change.",
+        "D": "With both buckets active, writes go to the closest Region, which breaks the rule that writes normally go to us-east-1."
+      }
+    },
+    {
+      "id": "d3a-048",
+      "domain": 3,
+      "topic": "DynamoDB write sharding for hot partition keys",
+      "question": "An IoT platform writes sensor readings to a DynamoDB table in on-demand mode. The partition key is the date (for example 2026-12-21) and the sort key is a timestamp. Even though the table is in on-demand mode, writes are throttled during the day, and CloudWatch Contributor Insights shows that nearly all traffic goes to one partition key value.\n\nWhat should a DevOps engineer recommend to stop the throttling?",
+      "options": {
+        "A": "Switch the table to provisioned mode with auto scaling and set a high minimum write capacity, so that the busy partition always has enough capacity.",
+        "B": "Change the key design so that each write uses a partition key made of the date plus a random or calculated suffix (for example 2026-12-21#0 to #19), and query all suffixes when reading a day.",
+        "C": "Add a global secondary index with the device ID as its partition key so that writes are spread across the index partitions instead of the base table.",
+        "D": "Put DynamoDB Accelerator (DAX) in front of the table so that writes are cached and written to DynamoDB in batches at a lower rate."
+      },
+      "correct": [
+        "B"
+      ],
+      "choose": 1,
+      "explanation": "Each partition key value has a throughput limit no matter what the table's capacity is. Using the date as the key puts a whole day's writes on one key. Adding a suffix spreads writes over many keys and partitions. Using the device ID as the key is another way to do it.",
+      "whyWrong": {
+        "A": "Table capacity doesn't lift the limit on a single partition key value, so the hot key is still throttled.",
+        "C": "Writes still go to the base table first, and the hot key there is unchanged. The index also adds write cost.",
+        "D": "DAX is write-through. It doesn't batch or delay writes, so the base table still gets every write."
+      }
+    },
+    {
+      "id": "d3a-049",
+      "domain": 3,
+      "topic": "Highly available NAT gateway egress",
+      "question": "A VPC has private subnets in three Availability Zones. All private subnets share one route table whose default route points to a single NAT gateway in AZ-a. During an AZ-a outage, instances in AZ-b and AZ-c lost internet access and couldn't reach external payment APIs, even though they were healthy.\n\nThe company wants internet egress from each AZ to keep working if any single AZ fails.\n\nWhich TWO actions should a DevOps engineer take? (Choose TWO.)",
+      "options": {
+        "A": "Add a second NAT gateway in AZ-a and set up the shared route table to use both NAT gateways for the default route.",
+        "B": "Replace the NAT gateway with an Auto Scaling group of one NAT instance spread across all three AZs, with a script that updates the route table when the instance is replaced.",
+        "C": "Create a NAT gateway in a public subnet in each of the three Availability Zones.",
+        "D": "Add an egress-only internet gateway and point the private subnets' default route at it so that they don't depend on any NAT gateway.",
+        "E": "Create a separate route table for each AZ's private subnets, with a default route to the NAT gateway in the same AZ."
+      },
+      "correct": [
+        "C",
+        "E"
+      ],
+      "choose": 2,
+      "explanation": "A NAT gateway is redundant only within its own AZ. To survive an AZ failure, put a NAT gateway in each AZ and give each AZ's private subnets their own route table pointing to the local one. This also avoids cross-AZ data transfer charges.",
+      "whyWrong": {
+        "A": "Both gateways are still in AZ-a, and a route table can't send one default route to two NAT gateways.",
+        "B": "A single NAT instance is a single point of failure with slow, script-driven recovery.",
+        "D": "An egress-only internet gateway works only for IPv6 traffic. IPv4 traffic still needs NAT."
+      }
+    },
+    {
+      "id": "d3a-050",
+      "domain": 3,
+      "topic": "Spread placement groups for quorum nodes",
+      "question": "A company runs a 5-node consensus cluster on EC2 instances in one Region. The cluster stays available as long as a majority of nodes are up. During a recent hardware failure, two nodes in the same Availability Zone failed together because they shared underlying hardware, and the cluster nearly lost quorum.\n\nThe company wants to reduce the chance that one hardware failure affects more than one node, with nodes still spread across AZs.\n\nWhat should a DevOps engineer do?",
+      "options": {
+        "A": "Launch the nodes in a cluster placement group in a single Availability Zone so that they share a high-bandwidth, low-latency network segment.",
+        "B": "Launch the nodes in a partition placement group with one partition in a single Availability Zone so that the nodes share the same rack and power.",
+        "C": "Launch each node on a Dedicated Host so that no other customers' instances share the hardware, and place all five hosts in the same Availability Zone.",
+        "D": "Launch the nodes in a spread placement group that spans multiple Availability Zones, so that each node runs on distinct hardware."
+      },
+      "correct": [
+        "D"
+      ],
+      "choose": 1,
+      "explanation": "A spread placement group places each instance on distinct racks with their own network and power. It can span AZs and holds up to seven running instances per AZ, which is ideal for a small set of critical nodes.",
+      "whyWrong": {
+        "A": "A cluster placement group packs instances close together, which raises the chance of a shared failure.",
+        "B": "Putting all nodes in one partition means they share hardware, which is what the company wants to avoid.",
+        "C": "Dedicated Hosts isolate you from other customers, but your own instances can still share a host, and one AZ isn't resilient."
+      }
+    }
+  ]
+}

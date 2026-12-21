@@ -1,0 +1,567 @@
+{
+  "title": "Domain 1 drill B2 – 25 questions",
+  "questions": [
+    {
+      "id": "d1b-026",
+      "domain": 1,
+      "topic": "Expand and contract schema changes",
+      "question": "An order service runs on Amazon ECS and is released with AWS CodeDeploy blue/green using a linear traffic shift over 30 minutes. During the shift, the old and new versions serve traffic at the same time against one Amazon Aurora PostgreSQL database. The next release renames the column cust_name to customer_name in the orders table. The release must cause no errors for either version, and a rollback to the old version must stay possible during the shift.\n\nWhich TWO steps should the team take? (Choose TWO.)",
+      "options": {
+        "A": "In the first release, add the customer_name column, have the new code write both columns and read the new one, and backfill existing rows before traffic shifts.",
+        "B": "Rename the column with ALTER TABLE in a pipeline step just before CodeDeploy starts shifting traffic, so the new version finds the column it expects.",
+        "C": "Run the rename in the AfterAllowTraffic hook so it only happens after all traffic has moved to the new version, and deploy code that reads both names.",
+        "D": "In a later release, after the old version is gone and the rollback window has passed, remove the old cust_name column and the dual-write code.",
+        "E": "Take an Aurora snapshot before the rename, and if the alarm triggers a rollback, restore the snapshot to a new cluster and point both versions at it."
+      },
+      "correct": [
+        "A",
+        "D"
+      ],
+      "choose": 2,
+      "explanation": "This is the expand and contract (parallel change) pattern. First expand: add the new column and keep the old one, so both versions work and rollback is safe. Then contract: once nothing uses the old column, drop it in a later release. Each step is backward compatible with the code that is running.",
+      "whyWrong": {
+        "B": "Renaming before the shift breaks the old version, which still serves most traffic and still expects cust_name. Rollback would also break.",
+        "C": "During the shift the old version would still run against the original column; renaming afterwards still breaks any rollback to the old version.",
+        "E": "Restoring a snapshot loses every order written since it was taken and takes far too long for a deployment rollback."
+      }
+    },
+    {
+      "id": "d1b-027",
+      "domain": 1,
+      "topic": "Running database migrations once per release",
+      "question": "A pipeline deploys a Rails application to 20 Amazon EC2 instances with AWS CodeDeploy. The AfterInstall hook on every instance runs the database migration tool against an Amazon RDS for MySQL database in private subnets. Recent releases have failed because several instances tried to apply the same migration at once and hit lock timeouts. The new code needs the schema change before it starts.\n\nWhat is the MOST reliable way to fix this?",
+      "options": {
+        "A": "Add a pipeline stage before the deploy stage that runs the migration once in an AWS CodeBuild project inside the VPC, reading the database credentials from AWS Secrets Manager.",
+        "B": "Change the AfterInstall script to run the migration only on the instance whose hostname sorts first, and have other instances sleep for five minutes before continuing so the schema is ready first.",
+        "C": "Switch the deployment configuration to CodeDeployDefault.OneAtATime so the migration runs on one instance at a time and the locks no longer collide.",
+        "D": "Subscribe an AWS Lambda function to the deployment group's success notification and run the migration from the function after the deployment completes."
+      },
+      "correct": [
+        "A"
+      ],
+      "choose": 1,
+      "explanation": "Schema changes should run once per release as their own pipeline step, before the code that needs them is deployed. A CodeBuild project with VPC access can reach the private database, get credentials from Secrets Manager, and fail the pipeline if the migration fails, before any instance is touched.",
+      "whyWrong": {
+        "B": "Picking a leader by hostname is fragile: instance lists change, and a sleep is a guess that can still race or let code start before the schema is ready.",
+        "C": "The migration would still run 20 times, and the first instance would run new code while the deployment is slowed down for everyone.",
+        "D": "The code would already be live before the schema it needs exists, so the release breaks until the migration finishes."
+      }
+    },
+    {
+      "id": "d1b-028",
+      "domain": 1,
+      "topic": "Load test as a pipeline gate",
+      "question": "A retail company deploys an API through AWS CodePipeline with staging and production stages. Last holiday season a release passed all functional tests but its p95 latency doubled under load. The company now requires that every release be tested in staging at twice the expected peak request rate, and that the pipeline stop automatically if p95 latency is over 300 ms or the error rate is over 1%.\n\nWhich solution meets these requirements with the LEAST manual work?",
+      "options": {
+        "A": "Create an Amazon CloudWatch Synthetics canary that calls the staging API once per minute, and add an alarm on its Duration metric to the production deployment group and adds a second canary for the checkout path.",
+        "B": "Add a manual approval action after staging, and have the QA team run JMeter from their workstations and approve the release when the results look acceptable.",
+        "C": "Add an AWS CodeBuild action to the staging stage that runs a load test tool against staging at the required rate and exits with an error when a threshold is breached.",
+        "D": "Turn on predictive scaling for the staging Auto Scaling group, and fail the release if scaling activity during the next day exceeds the production baseline."
+      },
+      "correct": [
+        "C"
+      ],
+      "choose": 1,
+      "explanation": "A CodeBuild action can run a load testing tool (such as k6, JMeter or Locust) against staging at a set rate and check latency and error thresholds. A non-zero exit code fails the action, so the pipeline stops before production without anyone watching.",
+      "whyWrong": {
+        "A": "One request per minute is a functional check, not a load test, and it doesn't stop the pipeline before production.",
+        "B": "Manual tests from workstations are slow, hard to repeat and can't reliably reach twice the peak rate.",
+        "D": "Scaling activity is not a latency or error measure, and waiting a day doesn't give a pass or fail gate."
+      }
+    },
+    {
+      "id": "d1b-029",
+      "domain": 1,
+      "topic": "AWS FIS experiment as a release gate",
+      "question": "A company wants every release of a critical service to prove that it survives the loss of all instances in one Availability Zone before it reaches production. The test must run in the staging environment as part of the pipeline. It must stop on its own if the service's error-rate alarm fires, and the pipeline must not promote the release if the test was stopped or failed.\n\nWhich solution meets these requirements?",
+      "options": {
+        "A": "After each production deployment, run an AWS FIS experiment against production instances in one Availability Zone, and roll back the release by hand if customers report errors through the support queue.",
+        "B": "Run an AWS Resilience Hub assessment of the application in the pipeline, and fail the pipeline if the assessed RTO for an Availability Zone outage is above the target.",
+        "C": "Add an AWS CodeBuild step that picks random staging instances and terminates them with the AWS CLI, then waits 10 minutes and checks the load balancer's healthy host count.",
+        "D": "Create an AWS FIS experiment template for staging with the alarm as a stop condition. Add a pipeline step that starts the experiment, waits for it to end, and fails unless it completed."
+      },
+      "correct": [
+        "D"
+      ],
+      "choose": 1,
+      "explanation": "AWS FIS runs controlled fault injection, such as stopping instances in one AZ, and stop conditions end the experiment automatically when a CloudWatch alarm fires. A pipeline step (CodeBuild or Step Functions) can start the experiment and check its final state. A stopped or failed experiment fails the step, so the release is not promoted.",
+      "whyWrong": {
+        "A": "Testing in production after release exposes customers, and relying on customer reports isn't an automated gate.",
+        "B": "Resilience Hub assesses the architecture on paper. It doesn't inject a real failure into the running release.",
+        "C": "Random terminations without a stop condition have no guardrail, and they don't target one AZ as required."
+      }
+    },
+    {
+      "id": "d1b-030",
+      "domain": 1,
+      "topic": "Ephemeral environments for integration tests",
+      "question": "Several teams share one staging environment for integration tests of a serverless application built with AWS CloudFormation. Pull requests often fail because another team's test data or half-deployed changes are in the way. The company wants each pull request tested against real AWS services in isolation, and it does not want to pay for idle test environments.\n\nWhich TWO actions meet these requirements? (Choose TWO.)",
+      "options": {
+        "A": "Keep the shared staging environment and add a manual approval step so only one pull request can run integration tests at a time.",
+        "B": "Have the pull request pipeline deploy the templates as a new stack with a name based on the pull request number, and run the tests against that stack's outputs.",
+        "C": "Run the integration tests against production behind a feature flag so that each pull request uses real data without a separate environment.",
+        "D": "Replace the integration tests with unit tests that mock every AWS SDK call, so no environment is needed during pull requests.",
+        "E": "Add a final pipeline step that always deletes the pull request's stack after the tests finish, whether they passed or failed."
+      },
+      "correct": [
+        "B",
+        "E"
+      ],
+      "choose": 2,
+      "explanation": "A short-lived stack per pull request gives each change its own isolated copy of the real services. Naming it after the pull request keeps stacks apart, and test code reads endpoints from the stack outputs. Deleting the stack at the end of every run, pass or fail, means you don't pay for idle environments.",
+      "whyWrong": {
+        "A": "Serializing tests makes everyone wait and still leaves leftover data from earlier runs in the shared environment.",
+        "C": "Testing unmerged code against production risks customer data and outages.",
+        "D": "Mocks don't test real permissions, service limits or integration behavior, which is the point of integration tests."
+      }
+    },
+    {
+      "id": "d1b-031",
+      "domain": 1,
+      "topic": "AfterBlockTraffic on original blue/green instances",
+      "question": "A company uses AWS CodeDeploy EC2 blue/green deployments behind an Application Load Balancer. Auditors require that the final application logs from each original instance are uploaded to Amazon S3 before the instance is terminated. The upload must start only after the instance has stopped receiving user traffic, so that no requests are missing from the logs.\n\nTo which lifecycle event should the team attach the log upload script?",
+      "options": {
+        "A": "AfterBlockTraffic, which runs on the original instances after they are deregistered from the load balancer.",
+        "B": "BeforeBlockTraffic, which runs on the original instances before they are deregistered from the load balancer.",
+        "C": "AfterAllowTraffic, which runs on the replacement instances after they are registered with the load balancer.",
+        "D": "ApplicationStop in the new revision's AppSpec file, which runs before the new application files are installed."
+      },
+      "correct": [
+        "A"
+      ],
+      "choose": 1,
+      "explanation": "In an EC2 blue/green deployment, BeforeBlockTraffic, BlockTraffic and AfterBlockTraffic run on the original instances. AfterBlockTraffic runs once the instance has been deregistered and is no longer serving requests, so the logs are complete when the upload runs.",
+      "whyWrong": {
+        "B": "The instance is still serving traffic at that point, so later requests would be missing from the upload.",
+        "C": "This event runs on the replacement instances, not on the original ones whose logs are needed.",
+        "D": "ApplicationStop runs on the instances receiving the new revision (the replacement fleet), and it runs before traffic changes."
+      }
+    },
+    {
+      "id": "d1b-032",
+      "domain": 1,
+      "topic": "Load balancer settings for in-place CodeDeploy",
+      "question": "An application runs on eight Amazon EC2 instances behind an Application Load Balancer. AWS CodeDeploy deploys it in place with CodeDeployDefault.OneAtATime. During every deployment, users see a burst of HTTP 502 errors. Investigation shows that the load balancer keeps sending requests to each instance while its application is being stopped and restarted.\n\nWhat should the DevOps engineer do?",
+      "options": {
+        "A": "Lower the target group's health check interval to 5 seconds and the unhealthy threshold to 2 so that restarting instances are marked unhealthy quickly.",
+        "B": "Set the target group's deregistration delay to 0 seconds so that the load balancer stops sending requests to restarting instances straight away.",
+        "C": "Turn on load balancing in the deployment group and select the target group, so CodeDeploy deregisters each instance before updating it and registers it again afterwards.",
+        "D": "Add a ValidateService hook that runs a health check script on each instance and retries until the application returns HTTP 200."
+      },
+      "correct": [
+        "C"
+      ],
+      "choose": 1,
+      "explanation": "When the deployment group has load balancer information, CodeDeploy blocks traffic to each instance (deregisters it from the target group) before it is updated and allows traffic again after the update. Users are never sent to an instance whose application is restarting.",
+      "whyWrong": {
+        "A": "Faster health checks shorten the window but still send requests to an instance before it is marked unhealthy.",
+        "B": "Deregistration delay only applies when an instance is deregistered. Nothing deregisters it here, and a zero delay would also cut off in-flight requests.",
+        "D": "Validation runs after the restart. It doesn't stop the load balancer from sending traffic during the restart."
+      }
+    },
+    {
+      "id": "d1b-033",
+      "domain": 1,
+      "topic": "Immutable Lambda version configuration",
+      "question": "A Lambda function is called through an alias named prod, which points to version 12. A downstream partner changed its endpoint, and the function's PARTNER_URL environment variable must be updated in production today. The change must be traceable and reversible, and the team uses a pipeline that deploys from templates.\n\nWhat is the correct way to make this change?",
+      "options": {
+        "A": "Call UpdateFunctionConfiguration on version 12 to change PARTNER_URL, so the prod alias picks up the new value on the next invocation.",
+        "B": "Add PARTNER_URL as an environment variable on the prod alias so it overrides the value stored in version 12 for requests through the alias.",
+        "C": "Call UpdateFunctionConfiguration with the qualifier prod so Lambda updates the configuration of whichever version the alias currently points to and leaves the version number unchanged.",
+        "D": "Change PARTNER_URL in the template and deploy it, so the pipeline updates the function, publishes version 13, and moves the prod alias to version 13."
+      },
+      "correct": [
+        "D"
+      ],
+      "choose": 1,
+      "explanation": "A published Lambda version is immutable: its code and configuration, including environment variables, can't change. To change a setting you update the unpublished function, publish a new version and move the alias. Doing it through the template keeps it traceable, and moving the alias back to version 12 reverses it.",
+      "whyWrong": {
+        "A": "You can't change the configuration of a published version.",
+        "B": "Aliases don't have environment variables. They only point to one or two versions.",
+        "C": "Configuration updates apply to the unpublished function ($LATEST), not to a version through an alias."
+      }
+    },
+    {
+      "id": "d1b-034",
+      "domain": 1,
+      "topic": "Beanstalk leader_only container commands",
+      "question": "A Django application runs in a load-balanced AWS Elastic Beanstalk environment with six instances and an Amazon RDS database created outside the environment. The deployment policy is rolling. The team wants Django's database migrations to run automatically once per deployment, from the new source bundle, before the new version starts serving on that instance.\n\nWhat should the team do?",
+      "options": {
+        "A": "Add a .platform/hooks/postdeploy script that runs the migrations on every instance, and rely on Django to skip migrations that were already applied.",
+        "B": "Add a container_commands entry in an .ebextensions config file that runs the migrations with leader_only set to true.",
+        "C": "Add a commands entry in an .ebextensions config file that runs the migrations before the application source is extracted on each instance.",
+        "D": "Add a cron.yaml file that calls a migration endpoint once after each deployment, and make the endpoint run the migrations."
+      },
+      "correct": [
+        "B"
+      ],
+      "choose": 1,
+      "explanation": "container_commands run after the new source bundle is extracted but before it is deployed, so they can use the new migration files. leader_only: true runs the command on just one instance chosen as leader for that deployment, so migrations run once.",
+      "whyWrong": {
+        "A": "postdeploy runs after the new version is already serving, and running it on all six instances at once can cause lock conflicts.",
+        "C": "commands run before the application source is extracted, so the new migration files aren't there yet.",
+        "D": "cron.yaml is only for worker environments and runs on a schedule, not once per deployment."
+      }
+    },
+    {
+      "id": "d1b-035",
+      "domain": 1,
+      "topic": "Beanstalk application version lifecycle policy",
+      "question": "A pipeline deploys to AWS Elastic Beanstalk about 30 times a day across several applications. Deployments suddenly start failing because the account has reached the quota for application versions. The team only ever rolls back to one of the last 20 versions. The source bundles in Amazon S3 can be deleted along with old versions.\n\nWhich solution prevents this problem with the LEAST operational overhead?",
+      "options": {
+        "A": "Request a service quota increase for application versions each time the account gets close to the limit, and track usage with a CloudWatch alarm.",
+        "B": "Create a scheduled AWS Lambda function that lists application versions, sorts them by date, and deletes everything except the newest 20 for each application.",
+        "C": "Configure an application version lifecycle policy on each application that keeps the 20 most recent versions and deletes their source bundles from Amazon S3.",
+        "D": "Create a new Elastic Beanstalk application for each month's releases, and delete the previous month's application when the new one is in use."
+      },
+      "correct": [
+        "C"
+      ],
+      "choose": 1,
+      "explanation": "An application version lifecycle policy tells Elastic Beanstalk to delete old versions automatically, by total count or by age, whenever a new version is created. It can also delete the source bundle from S3. Versions that environments are using are never deleted.",
+      "whyWrong": {
+        "A": "Raising the quota only delays the problem and needs repeated manual requests.",
+        "B": "This works but is custom code to maintain for something the service does natively.",
+        "D": "Environments belong to an application, so this means moving environments every month, which is disruptive and needless."
+      }
+    },
+    {
+      "id": "d1b-036",
+      "domain": 1,
+      "topic": "Helm atomic upgrades in a pipeline",
+      "question": "An AWS CodeBuild project deploys an application to Amazon EKS by running helm upgrade --install. Last week a release with a bad configuration left new pods failing their readiness probes. The build still succeeded because helm returned as soon as the manifests were accepted, and the cluster was left with a half-finished rollout.\n\nThe team wants the build to fail in this case and the release to return to the previous working revision automatically. What should the team change?",
+      "options": {
+        "A": "Run helm upgrade --install with --atomic and a --timeout value, so Helm waits for the resources to become ready and rolls back the release if they don't.",
+        "B": "Add a step after helm that runs kubectl get pods and prints the result to the build log so the team can check pod status after each build.",
+        "C": "Set revisionHistoryLimit to 0 on the Deployment so Kubernetes deletes old ReplicaSets and can't keep a half-finished rollout.",
+        "D": "Run helm upgrade with --force so Helm deletes and recreates every resource, which makes any failure visible straight away."
+      },
+      "correct": [
+        "A"
+      ],
+      "choose": 1,
+      "explanation": "--atomic makes Helm wait until the release's resources are ready (it implies --wait). If they aren't ready before the timeout, Helm rolls back to the previous release and exits with an error, which fails the CodeBuild build.",
+      "whyWrong": {
+        "B": "Printing pod status doesn't fail the build or roll back anything.",
+        "C": "With no history, Kubernetes can't roll back at all, which makes things worse.",
+        "D": "--force recreates resources, which can cause downtime, and it still doesn't wait for readiness or roll back."
+      }
+    },
+    {
+      "id": "d1b-037",
+      "domain": 1,
+      "topic": "CodePipeline EKS deploy action",
+      "question": "A company deploys Helm charts to a private Amazon EKS cluster (no public API endpoint) from AWS CodePipeline. Today a CodeBuild project inside the VPC runs a custom build image that the team maintains just to keep kubectl, Helm and the AWS CLI at matching versions. The company wants to stop maintaining the image and reduce custom scripting.\n\nWhich solution meets these requirements with the LEAST operational overhead?",
+      "options": {
+        "A": "Turn on the cluster's public endpoint, restrict it to the AWS CodeBuild IP ranges for the Region, and use a standard CodeBuild image that installs Helm at build time.",
+        "B": "Replace the CodeBuild action with the CodePipeline Amazon EKS deploy action set to use the Helm chart, with VPC subnets and security groups so it can reach the private endpoint.",
+        "C": "Create an AWS CodeDeploy application with the Amazon EKS compute platform and a deployment group that points at the cluster, and use the CodeDeploy action in the pipeline with the chart passed in the revision.",
+        "D": "Create an AWS Lambda function with a kubectl and Helm layer, give it VPC access, and invoke it from the pipeline with the chart location as user parameters."
+      },
+      "correct": [
+        "B"
+      ],
+      "choose": 1,
+      "explanation": "CodePipeline has a managed Amazon EKS action that deploys Helm charts or Kubernetes manifests. It can reach private clusters when you give it subnets and security groups in the cluster's VPC. AWS maintains the tooling, so there is no build image to keep up to date. The pipeline role still needs cluster access, for example through an EKS access entry.",
+      "whyWrong": {
+        "A": "Opening a public endpoint weakens security, CodeBuild IP ranges are shared by many customers, and installing Helm on every build is still custom scripting.",
+        "C": "CodeDeploy supports EC2/on-premises, Lambda and ECS. It has no EKS compute platform.",
+        "D": "You'd be maintaining a Lambda function and layer instead of a build image, which doesn't reduce the work."
+      }
+    },
+    {
+      "id": "d1b-038",
+      "domain": 1,
+      "topic": "Amplify branch access control",
+      "question": "A company hosts its marketing site on AWS Amplify Hosting. Each feature branch and the staging branch are deployed to their own Amplify URLs so that reviewers can see changes. Legal has asked that unreleased content not be reachable by the public. The reviewers are contractors who work from home with changing IP addresses. The production branch must stay public.\n\nWhich solution meets these requirements with the LEAST effort?",
+      "options": {
+        "A": "Attach an AWS WAF web ACL to the Amplify app with an IP set rule that allows only the reviewers' addresses on the non-production branches.",
+        "B": "Disconnect the feature and staging branches from Amplify and have reviewers run the site locally from the repository instead.",
+        "C": "Turn on Amplify access control for the staging and feature branches so viewers must enter a username and password, and leave production public.",
+        "D": "Put an Amazon CloudFront distribution with signed cookies in front of the Amplify branch URLs and build a login page that issues the cookies that checks reviewers against an Amazon Cognito user pool."
+      },
+      "correct": [
+        "C"
+      ],
+      "choose": 1,
+      "explanation": "Amplify Hosting has built-in access control that adds basic authentication with a username and password, either for the whole app or for specific branches. It takes a few clicks and works from any network.",
+      "whyWrong": {
+        "A": "IP allow lists don't work when the reviewers' addresses keep changing.",
+        "B": "Reviewers lose the hosted preview, which is the reason for branch deployments.",
+        "D": "A custom CloudFront and login setup is much more work, and the Amplify branch URLs would still be reachable directly."
+      }
+    },
+    {
+      "id": "d1b-039",
+      "domain": 1,
+      "topic": "CDK Pipelines approval and post-deployment tests",
+      "question": "A team uses the AWS CDK Pipelines construct to deploy an API to a staging stage and then a production stage. They want to:\n\n- run smoke tests against the staging API right after staging deploys, using the API URL that the staging stack outputs,\n- require a person to approve before production deploys.\n\nThe pipeline must stay fully defined in CDK code. Which TWO changes should the team make? (Choose TWO.)",
+      "options": {
+        "A": "After each deployment, add a manual approval action to the production stage in the CodePipeline console so the release waits for a reviewer.",
+        "B": "Add a ManualApprovalStep as a pre step when adding the production stage to the pipeline.",
+        "C": "Hardcode the staging API URL in the smoke test script, and run the script in the synth step before any stage is deployed.",
+        "D": "Add a ShellStep as a post step of the staging stage that uses envFromCfnOutputs to pass the API URL output to the test commands.",
+        "E": "Add a CodeBuildStep to the synth step that runs the smoke tests with the CDK assertions library against the synthesized templates."
+      },
+      "correct": [
+        "B",
+        "D"
+      ],
+      "choose": 2,
+      "explanation": "CDK Pipelines lets you add steps before (pre) or after (post) a stage. A ManualApprovalStep as a pre step pauses before production. A ShellStep with envFromCfnOutputs maps stack outputs, like the staging API URL, to environment variables for the test commands after staging deploys.",
+      "whyWrong": {
+        "A": "Console edits are not in code and are overwritten the next time the pipeline self-mutates.",
+        "C": "Synth runs before staging is deployed, so there is nothing to test yet, and a hardcoded URL breaks when it changes.",
+        "E": "Assertions check the synthesized templates. They don't call the deployed API, so they aren't smoke tests."
+      }
+    },
+    {
+      "id": "d1b-040",
+      "domain": 1,
+      "topic": "CDK Pipelines IAM broadening check",
+      "question": "A security team reviews every production release of a CDK application by hand, which delays most releases even though only a few change IAM policies or security groups. The team wants a CDK Pipelines pipeline to pause for review only when a release would add or widen IAM permissions or security group rules, and to deploy other releases without stopping.\n\nWhat should the DevOps engineer do?",
+      "options": {
+        "A": "Add a ConfirmPermissionsBroadening step as a pre step of the production stage.",
+        "B": "Add a ManualApprovalStep as a pre step of the production stage and ask reviewers to approve releases quickly when there are no IAM changes.",
+        "C": "Add cdk-nag to the CDK app so the synth step fails whenever a template contains IAM policies or security group rules.",
+        "D": "Create CloudFormation change sets for production, and write a Lambda function that parses each change set and calls the pipeline's approval API if it finds IAM changes."
+      },
+      "correct": [
+        "A"
+      ],
+      "choose": 1,
+      "explanation": "ConfirmPermissionsBroadening runs a security diff against the stage. If the release adds or widens IAM permissions or security group rules, it pauses the pipeline for approval. If not, it passes and the release continues.",
+      "whyWrong": {
+        "B": "This stops every release, which is the delay the team wants to remove.",
+        "C": "cdk-nag checks rules against the templates, not what changed. Failing on any IAM policy would block almost every release.",
+        "D": "This is custom code that rebuilds a check CDK Pipelines already provides."
+      }
+    },
+    {
+      "id": "d1b-041",
+      "domain": 1,
+      "topic": "SAM sync for developer stacks",
+      "question": "Developers on a serverless team each have their own AWS SAM stack in a shared development account. To test a one-line change to a Lambda function, they push to a branch and wait 15 minutes for the full pipeline to build and deploy through AWS CloudFormation. The functions call real Amazon DynamoDB tables and Amazon SQS queues, so local emulation is not enough. Production must keep deploying only through the pipeline.\n\nWhat should the team do to shorten the developer feedback loop with the LEAST effort?",
+      "options": {
+        "A": "Use sam local invoke with sample events on developer laptops, and point the function at the dev account's tables through environment variables copied from the stack's outputs.",
+        "B": "Have developers run sam sync --watch against their own development stacks, which pushes code changes directly to the functions as files are saved.",
+        "C": "Let developers edit the function code in the Lambda console in the development account, then copy the changes back into the repository.",
+        "D": "Split the pipeline into one pipeline per function so a change to one function only builds and deploys that function's stack."
+      },
+      "correct": [
+        "B"
+      ],
+      "choose": 1,
+      "explanation": "sam sync with --watch watches local files and updates the cloud stack. For code-only changes it calls the service APIs directly instead of a full CloudFormation deployment, so changes land in seconds against real AWS resources. AWS recommends it for development, not production.",
+      "whyWrong": {
+        "A": "Local invoke can call real tables but doesn't test the deployed IAM roles, triggers and event source mappings the team needs.",
+        "C": "Console edits drift from source control and are easily lost or copied back wrong.",
+        "D": "Rebuilding the pipeline structure is a lot of work and still goes through a full deploy each time."
+      }
+    },
+    {
+      "id": "d1b-042",
+      "domain": 1,
+      "topic": "Per-environment CodeDeploy deployment groups",
+      "question": "A company uses one AWS CodeDeploy application for a web service. Development and production instances are in the same account and are tagged Environment=dev or Environment=prod. Development deployments should update all instances at once with no alarms. Production deployments must keep 75% of instances healthy, watch two CloudWatch alarms, and roll back automatically. One pipeline deploys the same revision to development and then to production.\n\nHow should the deployments be set up?",
+      "options": {
+        "A": "Use one deployment group that targets both tags, and have each pipeline stage pass a different deployment configuration name when it starts the deployment.",
+        "B": "Use one deployment group per environment but share one deployment configuration, and add a manual approval in the pipeline before production instead of alarms.",
+        "C": "Create a second CodeDeploy application for production, rebuild the revision there in a separate CodeBuild project, and deploy it with a separate pipeline.",
+        "D": "Create two deployment groups in the application: dev with Environment=dev and AllAtOnce, and prod with Environment=prod, a custom 75% configuration, the alarms and automatic rollback. Use them in the matching pipeline stages."
+      },
+      "correct": [
+        "D"
+      ],
+      "choose": 1,
+      "explanation": "Targets, deployment configuration, alarms and rollback settings all belong to the deployment group. Separate groups for each environment under one application let the same revision go to each environment with its own rules, and each pipeline stage points at its group.",
+      "whyWrong": {
+        "A": "A single group targets both environments, so every deployment would hit production instances too, and alarms and rollback would be shared.",
+        "B": "A manual approval doesn't give automatic rollback on alarms, and one configuration can't be both all-at-once and 75% healthy.",
+        "C": "Rebuilding for production means production runs a different artifact than the one tested, and two pipelines double the work."
+      }
+    },
+    {
+      "id": "d1b-043",
+      "domain": 1,
+      "topic": "Instance profile access to the revision bucket",
+      "question": "A team moved its AWS CodeDeploy revisions to a new Amazon S3 bucket that uses SSE-KMS with a customer managed key. Since then, every EC2 deployment fails in the DownloadBundle event with an access denied error. The CodeDeploy service role has full access to the bucket and the key, and the pipeline uploads revisions without errors.\n\nWhat should the DevOps engineer do?",
+      "options": {
+        "A": "Add kms:Decrypt and s3:GetObject for the new bucket to the CodeDeploy service role's policy, and add the service role to the key policy.",
+        "B": "Grant the EC2 instance profile role s3:GetObject on the bucket and kms:Decrypt on the customer managed key, because the agent downloads the revision.",
+        "C": "Change the bucket's default encryption to SSE-S3, because the CodeDeploy agent can only download revisions that use Amazon S3 managed keys.",
+        "D": "Turn on S3 Transfer Acceleration on the new bucket and set the agent's proxy settings to use the accelerated endpoint for downloads."
+      },
+      "correct": [
+        "B"
+      ],
+      "choose": 1,
+      "explanation": "The CodeDeploy agent on each instance downloads the revision itself, using the instance profile's credentials. With SSE-KMS, the instance role needs s3:GetObject on the bucket and kms:Decrypt on the key (and the key policy must allow it).",
+      "whyWrong": {
+        "A": "The service role already has access and isn't used for the download. The agent uses the instance profile.",
+        "C": "The agent can download KMS-encrypted revisions when the instance role is allowed to use the key. Lowering encryption isn't needed.",
+        "D": "Transfer Acceleration is about speed, not permissions."
+      }
+    },
+    {
+      "id": "d1b-044",
+      "domain": 1,
+      "topic": "AppSpec hook runas and timeout",
+      "question": "An AppSpec file for an Amazon EC2 deployment has an AfterInstall hook that runs npm ci to install dependencies. The script must run as the local user appuser, because files created as root break the application at runtime. The script takes about 7 minutes. Deployments now fail with a script timeout after 5 minutes, and the installed node_modules directory is owned by root.\n\nWhich TWO changes fix these problems? (Choose TWO.)",
+      "options": {
+        "A": "Add runas: appuser to the AfterInstall hook entry so the CodeDeploy agent runs the script as appuser.",
+        "B": "Edit the CodeDeploy agent's systemd unit so that the agent process itself always runs as appuser instead of root.",
+        "C": "Set the hook's timeout to 600 seconds in the AppSpec file so the script has time to finish.",
+        "D": "Raise the deployment group's overall deployment timeout in the deployment configuration to 30 minutes.",
+        "E": "Change the deployment configuration to CodeDeployDefault.OneAtATime so each instance has more time for its hooks."
+      },
+      "correct": [
+        "A",
+        "C"
+      ],
+      "choose": 2,
+      "explanation": "Each hook entry in the AppSpec file can set runas, the user the script runs as, and timeout, the number of seconds it may run (up to 3600). The current timeout of 300 seconds is too short for a 7-minute script.",
+      "whyWrong": {
+        "B": "The agent needs root to copy files and set permissions. Running it as a normal user breaks other deployment steps.",
+        "D": "Deployment configurations set how many instances are updated at once. They have no setting that overrides a hook's timeout.",
+        "E": "Deploying fewer instances at once doesn't change how long one script is allowed to run."
+      }
+    },
+    {
+      "id": "d1b-045",
+      "domain": 1,
+      "topic": "Lambda SnapStart needs published versions",
+      "question": "A Java 21 AWS Lambda function behind Amazon API Gateway has cold starts of about 6 seconds. An engineer turned on SnapStart for published versions and deployed the change. Cold start times did not change. The API Gateway integration uses the function's unqualified ARN, and the pipeline does not publish versions.\n\nWhat should the engineer do?",
+      "options": {
+        "A": "Have the pipeline publish a new version for each release, point an alias at it, and change the API Gateway integration to invoke the alias.",
+        "B": "Double the function's memory so that SnapStart has enough space to store and restore the snapshot of the initialized environment.",
+        "C": "Turn on provisioned concurrency for $LATEST as well as SnapStart so that initialized environments are always ready for unqualified invocations.",
+        "D": "Change the SnapStart setting to apply to $LATEST, so that every invocation through the unqualified ARN restores from a snapshot."
+      },
+      "correct": [
+        "A"
+      ],
+      "choose": 1,
+      "explanation": "SnapStart takes a snapshot when a version is published, and only invocations of published versions (directly or through an alias) restore from it. Invoking the unqualified ARN runs $LATEST, which never uses SnapStart. Publishing versions and invoking an alias fixes this.",
+      "whyWrong": {
+        "B": "Memory isn't the problem. $LATEST simply doesn't use SnapStart.",
+        "C": "Provisioned concurrency can't be set on $LATEST.",
+        "D": "SnapStart only applies to published versions. There is no option to apply it to $LATEST."
+      }
+    },
+    {
+      "id": "d1b-046",
+      "domain": 1,
+      "topic": "Lambda code updates with an unchanged S3 key",
+      "question": "A CloudFormation template defines an AWS::Lambda::Function whose Code property points to s3://builds-bucket/orders/function.zip. The pipeline builds the code, uploads it to that same key, and then updates the stack. CloudFormation reports that there are no changes, and the function keeps running the old code. The bucket does not have versioning turned on.\n\nWhat should the DevOps engineer do so that each build updates the function?",
+      "options": {
+        "A": "Turn on versioning for the bucket. CloudFormation then notices the new object version and updates the function automatically.",
+        "B": "Add a DependsOn attribute on the function that references a WaitCondition so CloudFormation re-reads the S3 object on every stack update.",
+        "C": "Run the stack update with the --force-update option so CloudFormation replaces the function on each deployment even when properties are unchanged.",
+        "D": "Upload each build to a unique key, such as one that includes the commit ID (for example with aws cloudformation package), and pass that key to the template."
+      },
+      "correct": [
+        "D"
+      ],
+      "choose": 1,
+      "explanation": "CloudFormation only updates a resource when its properties change. If S3Bucket and S3Key stay the same, it doesn't look at the object's content. A unique key per build (which aws cloudformation package and sam package produce) or a new S3ObjectVersion value changes the property and triggers the update.",
+      "whyWrong": {
+        "A": "Versioning alone doesn't change the template. You would also have to pass the new S3ObjectVersion to the template.",
+        "B": "DependsOn controls creation order. It doesn't make CloudFormation re-check an object's content.",
+        "C": "update-stack has no force-update option."
+      }
+    },
+    {
+      "id": "d1b-047",
+      "domain": 1,
+      "topic": "Beanstalk Docker pulls from a cross-account ECR repository",
+      "question": "A company stores all container images in Amazon ECR in a shared services account. An application in a separate workload account runs on an AWS Elastic Beanstalk Docker platform environment, and its docker-compose.yml references the full ECR image URI in the shared services account. Deployments fail on every instance because the image can't be pulled.\n\nWhich TWO actions should the DevOps engineer take? (Choose TWO.)",
+      "options": {
+        "A": "Run docker login in an .ebextensions command with a password stored as an environment property, so the instances can authenticate to the registry.",
+        "B": "Make the ECR repository public so that any Elastic Beanstalk environment in any account can pull the image without credentials.",
+        "C": "Attach the AmazonEC2ContainerRegistryReadOnly managed policy to the environment's EC2 instance profile role in the workload account.",
+        "D": "Add ECR pull permissions to the Elastic Beanstalk service role, because Elastic Beanstalk pulls images on the instances' behalf.",
+        "E": "Add a repository policy in the shared services account that allows the workload account's instance profile role to pull images."
+      },
+      "correct": [
+        "C",
+        "E"
+      ],
+      "choose": 2,
+      "explanation": "On the Docker platform, Elastic Beanstalk gets ECR credentials on each instance using the instance profile. That role needs ECR read permissions in its own account, and for a cross-account pull the repository policy in the shared services account must also allow that role.",
+      "whyWrong": {
+        "A": "Elastic Beanstalk already handles ECR authentication with the instance role. A stored password is less secure and ECR tokens expire after 12 hours.",
+        "B": "Making private application images public is a security risk.",
+        "D": "The image is pulled by the Docker daemon on the instances with the instance profile, not by the service role."
+      }
+    },
+    {
+      "id": "d1b-048",
+      "domain": 1,
+      "topic": "Image digests in Kubernetes manifests",
+      "question": "A pipeline builds a container image, pushes it to Amazon ECR as app:latest, and then runs kubectl apply with the same Deployment manifest every time. The manifest's image field is app:latest. After each release, kubectl reports that the Deployment is unchanged and the pods keep running the old image. The team needs every build to roll out, and needs to know exactly which image each pod runs.\n\nWhat should the team do?",
+      "options": {
+        "A": "Set imagePullPolicy: Always in the Deployment so that the cluster checks ECR for a newer latest image every time the manifest is applied.",
+        "B": "Add a step after kubectl apply that deletes all pods of the Deployment so that the replacement pods pull the newest latest image.",
+        "C": "Have the pipeline write the new image digest (or a unique tag such as the commit ID) into the manifest before applying it, so each build changes the pod template.",
+        "D": "Turn on tag immutability on the ECR repository so that the latest tag always refers to a single image and Kubernetes detects the change."
+      },
+      "correct": [
+        "C"
+      ],
+      "choose": 1,
+      "explanation": "Kubernetes starts a rollout only when the pod template changes. With the same tag, the manifest never changes. Writing the digest or a unique tag into the manifest (for example with kustomize edit set image or Helm values) changes the template on every build, and the digest shows exactly which image runs.",
+      "whyWrong": {
+        "A": "Always only applies when a pod starts. Nothing restarts the pods, so there is still no rollout, and you still can't tell which image a pod runs.",
+        "B": "Deleting all pods at once causes downtime and skips the rolling update's safety checks.",
+        "D": "With immutability on, pushing latest again would fail. It doesn't make Kubernetes roll out anything."
+      }
+    },
+    {
+      "id": "d1b-049",
+      "domain": 1,
+      "topic": "Synthetic canary alarm for deployment rollback",
+      "question": "An e-commerce site runs on Amazon EC2 behind an Application Load Balancer and is deployed with AWS CodeDeploy in place, one third of the fleet at a time. A recent release passed all health checks but broke the login journey, which went unnoticed for an hour. The company wants deployments to stop and roll back automatically if the real login journey starts failing during a deployment.\n\nWhich TWO actions meet this requirement? (Choose TWO.)",
+      "options": {
+        "A": "Create an Amazon CloudWatch Synthetics canary that runs the login journey through the public site every minute.",
+        "B": "Turn on AWS X-Ray tracing on the instances with a higher sampling rate so failed login requests are recorded during deployments.",
+        "C": "Add an Amazon Route 53 health check on the site's home page URL and use it as the target group's health check.",
+        "D": "Add a ValidateService hook that calls the login page on localhost and fails if it doesn't return HTTP 200.",
+        "E": "Create a CloudWatch alarm on the canary's SuccessPercent metric and add it to the deployment group, with rollback when an alarm threshold is met turned on."
+      },
+      "correct": [
+        "A",
+        "E"
+      ],
+      "choose": 2,
+      "explanation": "A Synthetics canary tests the full login journey through the public endpoint, the way users see it. An alarm on its SuccessPercent metric, attached to the deployment group, makes CodeDeploy stop the deployment and roll back when the journey starts failing.",
+      "whyWrong": {
+        "B": "Tracing records requests but doesn't stop or roll back a deployment.",
+        "C": "A home page check is shallow, and Route 53 health checks can't be used as target group health checks.",
+        "D": "A localhost check on one instance doesn't test the real journey through the load balancer and other services."
+      }
+    },
+    {
+      "id": "d1b-050",
+      "domain": 1,
+      "topic": "CodeDeploy zonal deployment configuration",
+      "question": "A company runs a stateless API on 90 Amazon EC2 instances spread evenly across three Availability Zones, deployed in place with AWS CodeDeploy. After an incident, the company's resilience rules require that a release must:\n\n- update only one Availability Zone at a time,\n- wait 30 minutes after the first zone and 10 minutes after each later zone before moving on, so alarms have time to fire,\n- keep at least 80% of the instances in the zone being updated healthy.\n\nWhich solution meets these requirements with the LEAST operational overhead?",
+      "options": {
+        "A": "Split the instances into three deployment groups, one per Availability Zone, and run them in three pipeline stages separated by AWS Step Functions wait states of 30 and 10 minutes.",
+        "B": "Create a custom deployment configuration with a zonal configuration: a 30-minute first zone monitor duration, a 10-minute monitor duration, and 80% minimum healthy hosts per zone.",
+        "C": "Use CodeDeployDefault.OneAtATime and add a ValidateService hook that sleeps for 30 minutes on the first instance in each zone and 10 minutes on the others.",
+        "D": "Use CodeDeployDefault.HalfAtATime, and add the alarms to the deployment group so the deployment stops if any alarm fires in either half of the fleet."
+      },
+      "correct": [
+        "B"
+      ],
+      "choose": 1,
+      "explanation": "CodeDeploy deployment configurations for EC2 can include a zonal configuration. It deploys to one Availability Zone at a time, waits a monitor duration after each zone (with a separate, often longer, duration for the first zone), and applies a minimum healthy hosts value per zone. Alarms on the deployment group can stop the release during those waits.",
+      "whyWrong": {
+        "A": "This works but needs three deployment groups and custom wait logic that the zonal configuration already provides.",
+        "C": "Hook sleeps make every instance slow and don't stop CodeDeploy from moving into other zones at the same time.",
+        "D": "HalfAtATime ignores zones, so instances in all three zones can be updated together, and there is no wait between steps."
+      }
+    }
+  ]
+}

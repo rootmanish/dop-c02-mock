@@ -1,0 +1,511 @@
+{
+  "title": "Domain 1 drill A2 – 25 questions",
+  "questions": [
+    {
+      "id": "d1a-026",
+      "domain": 1,
+      "topic": "Passing source variables into a CodeBuild action",
+      "question": "A pipeline's source action uses AWS CodeConnections with the namespace SourceVariables. The next CodeBuild action packages a mobile app, and the build must stamp the app with the full commit ID and the commit message. The CodeBuild project is shared by eight pipelines, so the team doesn't want to hard-code anything in the project. The DevOps engineer wants the simplest solution.\n\nWhich solution meets these requirements?",
+      "options": {
+        "A": "In the buildspec, run git log -1 --format=%H%n%s against CODEBUILD_SRC_DIR to read the commit ID and message from the downloaded source artifact.",
+        "B": "In the CodeBuild action configuration, add EnvironmentVariables entries that set COMMIT_ID to #{SourceVariables.CommitId} and COMMIT_MSG to #{SourceVariables.CommitMessage}.",
+        "C": "Add a Lambda invoke action between the source and build actions that calls the GitHub API for the latest commit and stores the details in an Amazon DynamoDB table.",
+        "D": "Turn on report build status for the CodeBuild project so that CodeBuild receives the commit details from GitHub and exposes them as CODEBUILD_WEBHOOK_HEAD_REF."
+      },
+      "correct": ["B"],
+      "choose": 1,
+      "explanation": "The CodeBuild action's EnvironmentVariables setting can use variables from earlier actions. The CodeConnections source action exposes variables such as CommitId and CommitMessage, so each pipeline passes its own values without changing the shared project.",
+      "whyWrong": {
+        "A": "The default source artifact is a ZIP of the files without the .git folder, so git commands fail unless full clone is turned on.",
+        "C": "This adds a function and a table for data the pipeline already provides, and the latest commit may not be the one being built.",
+        "D": "Report build status sends results to GitHub. CODEBUILD_WEBHOOK variables are only set for builds started by a CodeBuild webhook, not by a pipeline."
+      }
+    },
+    {
+      "id": "d1a-027",
+      "domain": 1,
+      "topic": "Authenticating npm to CodeArtifact in builds",
+      "question": "A company's npm packages are in an AWS CodeArtifact repository named shared in a domain owned by the same account. A new CodeBuild project must install packages from it. The security team bans long-lived credentials, including tokens saved in project settings. Builds take about 10 minutes, and the CodeBuild service role currently has only logging and S3 artifact permissions.\n\nWhich TWO actions should the DevOps engineer take? (Choose TWO.)",
+      "options": {
+        "A": "In the pre_build phase, run aws codeartifact login --tool npm with the domain, domain owner and repository name before running npm ci.",
+        "B": "Generate an authorization token with a 12-hour duration once a day, and save it as a plaintext environment variable named NPM_TOKEN on the project.",
+        "C": "Create an IAM user with CodeArtifact read access, store its access keys in AWS Secrets Manager, and reference them in the buildspec env section.",
+        "D": "Add a CodeArtifact resource policy that allows the codebuild.amazonaws.com service principal to read from the repository, so that no token is needed.",
+        "E": "Give the service role codeartifact:GetAuthorizationToken, codeartifact:GetRepositoryEndpoint, codeartifact:ReadFromRepository and sts:GetServiceBearerToken."
+      },
+      "correct": ["A", "E"],
+      "choose": 2,
+      "explanation": "aws codeartifact login gets a short-lived token with the build's role and configures npm to use the repository endpoint. The role needs permission to get the token (which also requires sts:GetServiceBearerToken), get the endpoint and read from the repository. No credentials are stored anywhere.",
+      "whyWrong": {
+        "B": "A saved token is a stored credential that anyone with project access can read, and it must be refreshed by hand.",
+        "C": "IAM user access keys are long-lived credentials, which the security team bans.",
+        "D": "Package managers still need a token to talk to CodeArtifact. A resource policy alone doesn't remove that step."
+      }
+    },
+    {
+      "id": "d1a-028",
+      "domain": 1,
+      "topic": "Automatic retry of failed builds",
+      "question": "A CodeBuild project runs end-to-end tests against a third-party sandbox that sometimes returns errors for a few minutes. About 1 in 15 builds fails for this reason and passes when a developer starts it again by hand. The team plans to fix the flaky dependency next quarter. Until then, they want failed builds to be retried automatically up to two times, without writing code.\n\nWhich solution meets these requirements?",
+      "options": {
+        "A": "Create an Amazon EventBridge rule for FAILED build state changes that invokes an AWS Lambda function to call RetryBuild, and track the retry count in a tag on the build.",
+        "B": "Add on-failure: CONTINUE to the build phase so that CodeBuild runs the failed commands again before moving to the post_build phase.",
+        "C": "Increase the project's build timeout so that the tests wait long enough for the third-party sandbox to recover before they fail.",
+        "D": "Set the project's auto-retry limit to 2 so that CodeBuild starts a new build automatically when a build fails, up to two times."
+      },
+      "correct": ["D"],
+      "choose": 1,
+      "explanation": "CodeBuild projects have an auto-retry limit. When a build fails, CodeBuild automatically retries it with the same settings until it succeeds or the limit is reached.",
+      "whyWrong": {
+        "A": "It works, but it is custom code, which the team wants to avoid.",
+        "B": "CONTINUE moves on to the next phase after a failure. It doesn't rerun anything, and the build still fails.",
+        "C": "The tests fail on an error response, not a timeout, so more time doesn't help."
+      }
+    },
+    {
+      "id": "d1a-029",
+      "domain": 1,
+      "topic": "Builds timing out in the queue",
+      "question": "On busy afternoons, a company's CodeBuild builds sit in the QUEUED phase and some fail after 8 hours without ever starting. The projects use on-demand BUILD_GENERAL1_LARGE Linux compute, and none of them has a project-level concurrent build limit. CloudWatch shows that the number of running builds for that compute type stays flat at the same value during these periods. The company wants builds to start promptly.\n\nWhat is the MOST likely cause, and how should the DevOps engineer fix it?",
+      "options": {
+        "A": "The build timeout is too short for the queue. Increase each project's build timeout to the maximum so that queued builds have more time to start.",
+        "B": "The projects run inside a VPC whose subnets are out of IP addresses. Add a larger subnet to each project's VPC configuration.",
+        "C": "The account has reached its quota for concurrently running builds of that compute type in the Region. Request a quota increase through Service Quotas.",
+        "D": "The projects have no concurrent build limit. Set a project-level concurrent build limit so that CodeBuild schedules builds in a fairer order."
+      },
+      "correct": ["C"],
+      "choose": 1,
+      "explanation": "CodeBuild limits how many builds can run at the same time for each compute type in a Region. Extra builds wait in the queue, and a build fails if it waits longer than its queued timeout. A flat running-build count during spikes points to the quota. Raising it, or adding a reserved fleet with on-demand overflow, lets builds start.",
+      "whyWrong": {
+        "A": "The build timeout counts only after the build starts. Waiting in the queue is governed by the queued timeout, and longer waits don't help anyway.",
+        "B": "Nothing in the scenario says the projects use a VPC, and IP exhaustion causes provisioning errors, not a flat running count.",
+        "D": "A project limit makes more builds queue, not fewer."
+      }
+    },
+    {
+      "id": "d1a-030",
+      "domain": 1,
+      "topic": "ECR access from a CodeBuild VPC without NAT",
+      "question": "A security policy says build environments must have no internet access. A CodeBuild project runs in private subnets with no NAT gateway. Source download and build logs already work. The build fails when docker pull tries to fetch a base image from a private Amazon ECR repository in the same Region. Docker login also times out.\n\nWhich TWO actions should the DevOps engineer take so that the build can pull from ECR while staying private? (Choose TWO.)",
+      "options": {
+        "A": "Create an interface VPC endpoint for com.amazonaws.<region>.codebuild in the private subnets so that the build container can reach the ECR registry through CodeBuild.",
+        "B": "Create interface VPC endpoints for com.amazonaws.<region>.ecr.api and com.amazonaws.<region>.ecr.dkr in the private subnets, with security groups that allow HTTPS from the build.",
+        "C": "Create a gateway VPC endpoint for Amazon S3 and add it to the private subnets' route tables, because ECR stores image layers in S3.",
+        "D": "Add a NAT gateway to the private subnets and restrict outbound traffic with a network ACL that only allows the ECR public IP ranges.",
+        "E": "Add an ECR repository policy that allows the CodeBuild service principal to pull, so that the pull bypasses the VPC network path."
+      },
+      "correct": ["B", "C"],
+      "choose": 2,
+      "explanation": "Pulling from private ECR in a VPC with no internet needs the ecr.api endpoint (for auth and API calls), the ecr.dkr endpoint (for the Docker registry) and an S3 gateway endpoint, because image layers are downloaded from S3.",
+      "whyWrong": {
+        "A": "The CodeBuild endpoint is for calling the CodeBuild API. It doesn't carry Docker registry traffic.",
+        "D": "A NAT gateway gives internet access, which the policy forbids. It also has to sit in a public subnet.",
+        "E": "A repository policy controls who may pull. It doesn't change the network path, so the traffic still has no route."
+      }
+    },
+    {
+      "id": "d1a-031",
+      "domain": 1,
+      "topic": "Lambda invoke action job results",
+      "question": "A pipeline uses an AWS Lambda invoke action to warm caches after a deploy. The function's logs show that it finishes its work in about 20 seconds and returns a success response. However, the action stays In progress and later fails with a timeout. The function's execution role currently allows only CloudWatch Logs and Amazon ElastiCache access.\n\nWhich TWO changes will make the action report success correctly? (Choose TWO.)",
+      "options": {
+        "A": "Increase the function's timeout to 15 minutes so that CodePipeline has enough time to read the function's return value.",
+        "B": "Configure an asynchronous invocation destination on the function that sends successful results to the pipeline's ARN.",
+        "C": "Add a CodePipeline resource-based policy that lets the Lambda service principal update any action in the pipeline.",
+        "D": "Change the function to read the job ID from the CodePipeline.job event and call PutJobSuccessResult, or PutJobFailureResult on error.",
+        "E": "Allow codepipeline:PutJobSuccessResult and codepipeline:PutJobFailureResult in the function's execution role."
+      },
+      "correct": ["D", "E"],
+      "choose": 2,
+      "explanation": "CodePipeline ignores the function's return value. The function must report the outcome by calling PutJobSuccessResult or PutJobFailureResult with the job ID from the event. Its execution role needs permission for those calls. Without them the action waits until it times out.",
+      "whyWrong": {
+        "A": "The function already finishes. The pipeline is waiting for a job result call, not a return value.",
+        "B": "Lambda destinations can't target a pipeline and don't report job results.",
+        "C": "CodePipeline doesn't support resource-based policies. Permissions belong in the function's role."
+      }
+    },
+    {
+      "id": "d1a-032",
+      "domain": 1,
+      "topic": "Step Functions invoke action",
+      "question": "A pipeline deploys an application whose database migrations are run by an existing AWS Step Functions state machine. The state machine takes about 15 minutes and expects a JSON input with the target environment and the build version. Today an engineer runs it by hand after each deploy and waits for it to finish. The team wants the pipeline to run it, wait for the result, and stop the pipeline if it fails.\n\nWhich solution meets these requirements with the LEAST effort?",
+      "options": {
+        "A": "Add a Step Functions invoke action to the pipeline with the state machine ARN, an execution name prefix and a literal or file-based JSON input.",
+        "B": "Add a Lambda invoke action whose function starts the execution, polls DescribeExecution every 30 seconds and calls PutJobSuccessResult when it finishes.",
+        "C": "Add a CodeBuild action that runs aws stepfunctions start-execution and then loops on describe-execution until the execution reaches a final status.",
+        "D": "Create an Amazon EventBridge rule that starts the state machine when the deploy stage succeeds, and a second rule that stops the pipeline when the execution fails."
+      },
+      "correct": ["A"],
+      "choose": 1,
+      "explanation": "CodePipeline has a built-in Step Functions invoke action. It starts the state machine with the given input, waits for the execution to finish, and succeeds or fails the action to match.",
+      "whyWrong": {
+        "B": "This works but is custom polling code, and long polls risk hitting the Lambda time limit.",
+        "C": "This works but adds build minutes and polling scripts for something the pipeline does natively.",
+        "D": "EventBridge can't make a later stage wait for the state machine, so the pipeline could move on before migrations finish."
+      }
+    },
+    {
+      "id": "d1a-033",
+      "domain": 1,
+      "topic": "StackSets actions in CodePipeline",
+      "question": "A company manages 40 workload accounts with AWS Organizations. A security baseline CloudFormation template must be rolled out to every account in two Regions whenever it changes in Git. The team wants to deploy to a few accounts first and stop the rollout if too many fail, and new accounts added to the OU must receive the template automatically. They want to use their existing pipeline.\n\nWhich solution meets these requirements?",
+      "options": {
+        "A": "Add one CloudFormation deploy action per account and Region to the pipeline, each with a cross-account role, and group them into stages for the first accounts and the rest.",
+        "B": "Use the CloudFormationStackSet action to update a service-managed stack set with automatic deployment for the OU, with failure tolerance and concurrency settings, and the CloudFormationStackInstances action to roll out in phases.",
+        "C": "Add a CodeBuild action that loops over every account in the organization, assumes a role in each one and runs aws cloudformation deploy in both Regions.",
+        "D": "Store the template in an S3 bucket shared with the organization, and let each account's own pipeline deploy it when an S3 event notification fires."
+      },
+      "correct": ["B"],
+      "choose": 1,
+      "explanation": "CodePipeline has StackSet actions. CloudFormationStackSet creates or updates the stack set, and CloudFormationStackInstances adds or updates instances, which allows phased rollouts. Service-managed stack sets with automatic deployment add new OU accounts, and failure tolerance stops a bad rollout.",
+      "whyWrong": {
+        "A": "80 actions are hard to maintain, and new accounts need pipeline edits.",
+        "C": "A custom loop has no built-in failure tolerance and doesn't cover new accounts automatically.",
+        "D": "This needs a pipeline in every account and gives no central control of the rollout."
+      }
+    },
+    {
+      "id": "d1a-034",
+      "domain": 1,
+      "topic": "CloudFormation action capabilities",
+      "question": "A team moves a serverless app to an AWS SAM template that uses the AWS::Serverless-2016-10-31 transform. The template also creates an IAM role with an explicit RoleName. The pipeline's CloudFormation deploy action uses CREATE_UPDATE mode with Capabilities set to CAPABILITY_IAM. The deploy now fails, saying the stack requires additional capabilities.\n\nWhat should the DevOps engineer change in the action configuration?",
+      "options": {
+        "A": "Change the action mode to CHANGE_SET_REPLACE, because transforms can only be processed when CloudFormation creates a change set first.",
+        "B": "Set Capabilities to CAPABILITY_IAM only and remove RoleName from the template, because the SAM transform is processed by CodePipeline before deployment.",
+        "C": "Set Capabilities to CAPABILITY_NAMED_IAM,CAPABILITY_AUTO_EXPAND.",
+        "D": "Give the CloudFormation service role iam:CreateRole and iam:PassRole on all resources, because the error is caused by missing IAM permissions."
+      },
+      "correct": ["C"],
+      "choose": 1,
+      "explanation": "Templates with transforms such as SAM need CAPABILITY_AUTO_EXPAND. IAM resources with custom names need CAPABILITY_NAMED_IAM. The Capabilities property of the deploy action accepts a comma-separated list.",
+      "whyWrong": {
+        "A": "Direct deploys can also process transforms if the capability is granted. Change sets still need the same capabilities.",
+        "B": "CloudFormation processes the SAM transform, not CodePipeline. Without AUTO_EXPAND the deploy still fails.",
+        "D": "A capabilities error is an acknowledgement check, not an IAM permission error."
+      }
+    },
+    {
+      "id": "d1a-035",
+      "domain": 1,
+      "topic": "Commands action in V2 pipelines",
+      "question": "A V2 pipeline needs a small step after the build: run a few AWS CLI commands to upload a release notes file to Amazon S3 and tag the release in a parameter. The step takes under a minute. The team doesn't want to create and maintain another CodeBuild project or buildspec file for it, and doesn't want to write a Lambda function.\n\nWhich solution meets these requirements with the LEAST effort?",
+      "options": {
+        "A": "Add a Lambda invoke action that runs the AWS SDK equivalent of the CLI commands, and give its execution role S3 and SSM permissions.",
+        "B": "Add the commands to the post_build phase of the main build project's buildspec, guarded by an environment variable so that only this pipeline runs them.",
+        "C": "Add a custom action type with a job worker on an Amazon EC2 instance that polls for jobs and runs the commands with the instance's role.",
+        "D": "Add a Commands action to the pipeline that lists the shell commands to run, with the build output as its input artifact."
+      },
+      "correct": ["D"],
+      "choose": 1,
+      "explanation": "The Commands action in V2 pipelines runs shell commands on managed compute (CodeBuild behind the scenes) without a separate project or buildspec. It suits short steps like this.",
+      "whyWrong": {
+        "A": "This means writing and maintaining a function, which the team wants to avoid.",
+        "B": "It mixes release steps into a shared build project and needs guard logic in the buildspec.",
+        "C": "A custom action with a job worker is the most effort and needs a server."
+      }
+    },
+    {
+      "id": "d1a-036",
+      "domain": 1,
+      "topic": "Deployment window rule",
+      "question": "A retail company allows production deployments only between 22:00 and 04:00 in the America/New_York time zone, Monday through Thursday. Builds and staging deployments can run at any time. Today an engineer disables and enables the transition into the Prod stage by hand, and sometimes forgets. The pipeline is a V2 pipeline.\n\nWhich solution enforces the window with the LEAST operational overhead?",
+      "options": {
+        "A": "Add a before-entry condition to the Prod stage with a DeploymentWindow rule whose cron expression and time zone describe the allowed window.",
+        "B": "Create two Amazon EventBridge Scheduler schedules that invoke an AWS Lambda function to enable the Prod stage transition at 22:00 and disable it at 04:00.",
+        "C": "Add a service control policy that denies codepipeline:StartPipelineExecution outside the window by using an aws:CurrentTime condition.",
+        "D": "Add a manual approval action to the Prod stage and instruct approvers to approve only during the allowed window."
+      },
+      "correct": ["A"],
+      "choose": 1,
+      "explanation": "Stage conditions can use rules. A DeploymentWindow rule checks the current time against a cron expression and time zone, so a before-entry condition on Prod only lets deployments into the stage during the allowed window. Earlier stages are not affected.",
+      "whyWrong": {
+        "B": "It works, but it is custom scheduling code to maintain.",
+        "C": "This would block builds and staging runs too, because it stops the whole pipeline from starting.",
+        "D": "A manual approval relies on people following a rule, which is the problem today."
+      }
+    },
+    {
+      "id": "d1a-037",
+      "domain": 1,
+      "topic": "Alarm-based on-success rollback condition",
+      "question": "A V2 pipeline deploys a service in its Prod stage. Sometimes a release passes deployment but raises the error rate a few minutes later. The team has a CloudWatch alarm on the error rate. They want the pipeline to check the alarm after the Prod stage's actions succeed and, if the alarm is in ALARM, roll the stage back to the last successful execution automatically. They don't want custom code.\n\nWhich solution meets these requirements?",
+      "options": {
+        "A": "Add an Amazon EventBridge rule for the alarm's state change that invokes an AWS Lambda function to call RollbackStage on the Prod stage.",
+        "B": "Add an on-success condition to the Prod stage with a CloudWatchAlarm rule for the error-rate alarm, and set the condition's result to ROLLBACK.",
+        "C": "Add a before-entry condition to the Prod stage with a CloudWatchAlarm rule for the error-rate alarm, and set the condition's result to SKIP.",
+        "D": "Set the Prod stage's on-failure result to ROLLBACK and add a CodeBuild action that sleeps for 10 minutes and then checks the alarm state."
+      },
+      "correct": ["B"],
+      "choose": 1,
+      "explanation": "On-success conditions run after a stage's actions succeed. A CloudWatchAlarm rule checks the alarm, and if the rule fails, the ROLLBACK result redeploys the last successful execution's revisions to that stage.",
+      "whyWrong": {
+        "A": "It works, but it is custom code the team wants to avoid.",
+        "C": "A before-entry check runs before the deploy, so it can't catch problems the release causes.",
+        "D": "A sleep-and-check build is a custom workaround and wastes build minutes."
+      }
+    },
+    {
+      "id": "d1a-038",
+      "domain": 1,
+      "topic": "Automatic stage retry on failure",
+      "question": "A V2 pipeline's IntegrationTest stage has five parallel CodeBuild actions. Sometimes one action fails because a shared test environment is briefly overloaded, and an engineer clicks Retry failed actions in the console. Retrying always succeeds. The team wants CodePipeline to do this automatically, without rerunning the actions that already succeeded.\n\nWhich solution meets these requirements?",
+      "options": {
+        "A": "Set the stage's on-failure result to ROLLBACK so that the stage redeploys the previous successful revision and then runs the tests again.",
+        "B": "Add an Amazon EventBridge rule for failed action executions that invokes an AWS Lambda function to call RetryStageExecution with ALL_ACTIONS.",
+        "C": "Set the stage's on-failure result to RETRY with the retry mode set to FAILED_ACTIONS.",
+        "D": "Change the pipeline execution mode to QUEUED so that the failed execution is placed back in the queue and run again after the current one."
+      },
+      "correct": ["C"],
+      "choose": 1,
+      "explanation": "A stage's on-failure setting can be RETRY. With retry mode FAILED_ACTIONS, CodePipeline automatically reruns only the actions that failed. ALL_ACTIONS would rerun the whole stage.",
+      "whyWrong": {
+        "A": "Rollback redeploys older revisions. It doesn't rerun the tests for the new one.",
+        "B": "It is custom code, and ALL_ACTIONS reruns the actions that already succeeded.",
+        "D": "Execution mode controls how executions are ordered. It doesn't retry failed ones."
+      }
+    },
+    {
+      "id": "d1a-039",
+      "domain": 1,
+      "topic": "Securing pull request builds on a public repository",
+      "question": "A company maintains a public GitHub repository. A CodeBuild project builds every pull request and uses a service role that can read a Secrets Manager secret for publishing packages. A security review warns that anyone could open a pull request that changes the buildspec and prints the secret. Pull requests from the company's maintainers must still be built automatically.\n\nWhich TWO actions reduce this risk? (Choose TWO.)",
+      "options": {
+        "A": "Add an ACTOR_ACCOUNT_ID filter to the pull request webhook filter group that matches only the GitHub user IDs of the maintainers.",
+        "B": "Turn on secret masking in the CodeBuild project so that CodeBuild removes any secret value from the logs and from network traffic sent by the build.",
+        "C": "Use a separate CodeBuild project for pull request builds with a service role that has no access to the publishing secret, and publish only from builds of main.",
+        "D": "Move the secret from Secrets Manager into a plaintext project environment variable so that the buildspec no longer needs permission to read it.",
+        "E": "Set the project's buildspec location to a file in the repository's .github folder, which GitHub prevents outside contributors from changing."
+      },
+      "correct": ["A", "C"],
+      "choose": 2,
+      "explanation": "An ACTOR_ACCOUNT_ID filter makes the webhook build only pull requests from trusted users. Separating pull request builds into a project whose role can't read the secret means even a malicious buildspec can't reach it.",
+      "whyWrong": {
+        "B": "CodeBuild hides known secret values in logs, but a build can still encode the secret or send it over the network.",
+        "D": "A plaintext variable is visible to the build and to anyone with project access, which is worse.",
+        "E": "Outside contributors can change any file in their pull request, including files in .github."
+      }
+    },
+    {
+      "id": "d1a-040",
+      "domain": 1,
+      "topic": "PassRole for CloudFormation deploy actions",
+      "question": "To apply least privilege, a DevOps engineer creates a CloudFormation service role named cfn-app-deployer and sets its ARN in the RoleArn property of the pipeline's CloudFormation deploy action. The pipeline service role no longer has broad permissions. The deploy action now fails with an error saying the pipeline role is not authorized to perform iam:PassRole on cfn-app-deployer.\n\nWhat should the engineer do?",
+      "options": {
+        "A": "Add a trust policy statement to cfn-app-deployer that allows the codepipeline.amazonaws.com service principal to assume the role.",
+        "B": "Remove RoleArn from the action so that CloudFormation uses the pipeline service role's permissions to create the stack resources.",
+        "C": "Give cfn-app-deployer the iam:PassRole permission on itself so that CloudFormation can pass the role on to the resources it creates.",
+        "D": "Give the pipeline service role iam:PassRole on the cfn-app-deployer role ARN, with an iam:PassedToService condition for cloudformation.amazonaws.com."
+      },
+      "correct": ["D"],
+      "choose": 1,
+      "explanation": "When the action passes a role to CloudFormation, the pipeline service role must have iam:PassRole on that role. Scoping it to the one ARN and to the CloudFormation service keeps it least privilege.",
+      "whyWrong": {
+        "A": "CloudFormation assumes the role, not CodePipeline, so the trust policy should trust cloudformation.amazonaws.com. The error is about the pipeline role's PassRole permission.",
+        "B": "This gives the pipeline role broad deploy permissions, which goes against least privilege.",
+        "C": "The pipeline role is the one doing the passing, so the permission is needed there."
+      }
+    },
+    {
+      "id": "d1a-041",
+      "domain": 1,
+      "topic": "Amazon ECR source action",
+      "question": "A platform team publishes a hardened base image to an Amazon ECR repository whenever it is patched, always with the tag stable. Several application pipelines must rebuild their images automatically whenever a new stable image is pushed. The image digest that triggered the rebuild must be available to the build. The team wants a managed solution.\n\nWhich solution meets these requirements?",
+      "options": {
+        "A": "Add an Amazon ECR source action to each pipeline for the repository with the image tag stable. The action's output includes imageDetail.json with the image URI and digest.",
+        "B": "Configure ECR replication to an Amazon S3 bucket, and use an S3 source action in each pipeline that starts when a new object arrives.",
+        "C": "Run a scheduled CodeBuild build every hour that calls describe-images and starts each pipeline when the stable image's push time changes.",
+        "D": "Turn on enhanced scanning for the repository so that ECR sends a scan-complete event that each pipeline uses as its source action."
+      },
+      "correct": ["A"],
+      "choose": 1,
+      "explanation": "CodePipeline supports ECR as a source. When an image with the configured tag is pushed, an EventBridge rule starts the pipeline, and the source artifact includes imageDetail.json with the image URI and digest.",
+      "whyWrong": {
+        "B": "ECR doesn't replicate images to S3.",
+        "C": "Polling is custom and delayed, and it doesn't pass the digest to the build.",
+        "D": "A scan event isn't a source action type, and it isn't tied to the stable tag."
+      }
+    },
+    {
+      "id": "d1a-042",
+      "domain": 1,
+      "topic": "S3 source action bucket versioning",
+      "question": "An external vendor delivers a ZIP file of firmware to a fixed key in an Amazon S3 bucket every week. A DevOps engineer creates a pipeline with an S3 source action pointing to that bucket and key, and sets up an Amazon EventBridge rule for change detection. Creating the source action fails with an error about the bucket configuration. Bucket encryption is SSE-S3 and the pipeline role can read the bucket.\n\nWhat must the engineer do?",
+      "options": {
+        "A": "Turn on S3 Transfer Acceleration for the bucket so that CodePipeline can download the object from the source Region.",
+        "B": "Turn on versioning for the source bucket.",
+        "C": "Change the bucket's encryption from SSE-S3 to SSE-KMS with a customer managed key that the pipeline role can use.",
+        "D": "Add an S3 event notification on the bucket that sends ObjectCreated events directly to the pipeline ARN."
+      },
+      "correct": ["B"],
+      "choose": 1,
+      "explanation": "An S3 source action needs a versioned bucket. CodePipeline uses the object version ID to track which revision each execution uses.",
+      "whyWrong": {
+        "A": "Transfer Acceleration only speeds up long-distance transfers. It isn't required.",
+        "C": "SSE-S3 works with S3 source actions. A customer managed key isn't required.",
+        "D": "S3 event notifications can't target a pipeline. Change detection uses EventBridge or polling."
+      }
+    },
+    {
+      "id": "d1a-043",
+      "domain": 1,
+      "topic": "GitLab self-managed through a CodeConnections host",
+      "question": "A company runs GitLab self-managed on Amazon EC2 in a private subnet. It has no public endpoint and uses a certificate from the company's private CA. The company wants AWS CodePipeline to start on commits to this GitLab instance, using a managed integration instead of copying code to another service.\n\nWhich TWO steps are needed? (Choose TWO.)",
+      "options": {
+        "A": "Create a connection with the GitLab provider type and enter the private IP address of the GitLab instance as the connection's repository URL.",
+        "B": "Create a CodeConnections host for GitLab self-managed with the instance URL and a VPC configuration that includes the VPC, subnets, security groups and the TLS certificate.",
+        "C": "Mirror the GitLab repository to an Amazon S3 bucket every five minutes with a cron job, and use an S3 source action in the pipeline.",
+        "D": "Open the GitLab instance to the internet behind an Application Load Balancer so that CodeConnections can reach it from the public endpoint.",
+        "E": "Create a connection that uses the host, finish setting it up in the console, and use it in the pipeline's source action."
+      },
+      "correct": ["B", "E"],
+      "choose": 2,
+      "explanation": "For GitLab self-managed or GitHub Enterprise Server, you first create a host. If the instance is private, you give the host a VPC configuration and, if needed, the TLS certificate. Then you create a connection on that host, complete setup in the console, and use it in the source action.",
+      "whyWrong": {
+        "A": "The gitlab.com provider type is for GitLab's SaaS service. Self-managed instances need a host.",
+        "C": "A mirror is a custom workaround, not a managed integration.",
+        "D": "Exposing the server publicly isn't needed and weakens security. The host's VPC configuration reaches it privately."
+      }
+    },
+    {
+      "id": "d1a-044",
+      "domain": 1,
+      "topic": "Full clone source artifacts for CodeBuild",
+      "question": "A build in a pipeline must run git describe --tags to compute a semantic version and git log to create a changelog. The source action uses AWS CodeConnections to GitHub with the default output artifact settings. The build fails with 'fatal: not a git repository'. The CodeBuild project uses its own service role.\n\nWhich TWO changes fix the build? (Choose TWO.)",
+      "options": {
+        "A": "Set the source action's output artifact format to Full clone (CODEBUILD_CLONE_REF).",
+        "B": "Add git-credential-helper: yes to the env section of the buildspec, and store a GitHub token in Secrets Manager for the helper to use.",
+        "C": "Change the source action's output artifact format to CODE_ZIP and set the GitCloneDepth property to 0 so that the ZIP includes the full history.",
+        "D": "Give the CodeBuild service role codeconnections:UseConnection on the connection used by the source action.",
+        "E": "Replace the source action with an S3 source action that reads a tarball of the repository uploaded by a GitHub Actions workflow."
+      },
+      "correct": ["A", "D"],
+      "choose": 2,
+      "explanation": "The default CodeConnections output is a ZIP of the files without Git metadata. Full clone passes a reference instead, and CodeBuild clones the repository with history. CodeBuild performs that clone using the connection, so its role needs codeconnections:UseConnection.",
+      "whyWrong": {
+        "B": "Full clone uses the connection. A separate token adds a secret and doesn't change the ZIP artifact.",
+        "C": "CODE_ZIP never includes Git metadata, and there is no clone-depth setting that changes that.",
+        "E": "This adds custom moving parts for something the source action supports."
+      }
+    },
+    {
+      "id": "d1a-045",
+      "domain": 1,
+      "topic": "Interactive build debugging with Session Manager",
+      "question": "A CodeBuild build fails only in CodeBuild, never on developer laptops. The failure happens halfway through the build phase and depends on files created earlier in the build. Developers want to pause the build at that point, open a shell inside the running build environment, and inspect the files and environment. The project runs on a standard Linux on-demand environment.\n\nWhich solution meets these requirements?",
+      "options": {
+        "A": "Download the build's environment image, run the buildspec locally with the CodeBuild local agent, and attach a shell to the local container.",
+        "B": "Turn on privileged mode and run sshd in the build container, then connect from a bastion host by using the build's private IP address.",
+        "C": "Start the build with a debug session enabled, add codebuild-breakpoint to the buildspec at the failing point, and connect with AWS Systems Manager Session Manager.",
+        "D": "Increase the log level by setting CODEBUILD_LOG_LEVEL to debug, then search the CloudWatch logs for the values of the files and variables."
+      },
+      "correct": ["C"],
+      "choose": 1,
+      "explanation": "CodeBuild supports Session Manager debug sessions. When a build with a debug session reaches a codebuild-breakpoint command, it pauses, and you can open a shell into the running build. You resume with codebuild-resume. The service role needs the Session Manager messaging permissions.",
+      "whyWrong": {
+        "A": "A local run doesn't reproduce a failure that only happens in CodeBuild.",
+        "B": "Builds don't get inbound network access like this, and running SSH in builds is a security risk.",
+        "D": "There is no such log level variable, and logs can't give you an interactive shell."
+      }
+    },
+    {
+      "id": "d1a-046",
+      "domain": 1,
+      "topic": "Windows build environments",
+      "question": "A company has a legacy .NET Framework 4.8 desktop application that must be compiled with MSBuild on Windows. It is built today on a Windows Jenkins server on Amazon EC2 that the team patches by hand. The company wants to move this build into AWS CodePipeline and stop managing build servers. The build doesn't need Docker.\n\nWhich solution meets these requirements?",
+      "options": {
+        "A": "Use a CodeBuild Linux project with the Mono runtime installed in the install phase, and compile the .NET Framework project with xbuild.",
+        "B": "Use a CodeBuild Lambda compute project with a .NET runtime image, and compile the project with dotnet build targeting net48.",
+        "C": "Keep the Jenkins server and add the Jenkins plugin for CodePipeline as a custom action, with an Auto Scaling group for the server.",
+        "D": "Use a CodeBuild project with a Windows Server environment type and a Windows base image that includes the needed build tools."
+      },
+      "correct": ["D"],
+      "choose": 1,
+      "explanation": "CodeBuild offers managed Windows Server environments. A .NET Framework build that needs MSBuild on Windows can run there with no servers to patch, and it plugs into CodePipeline as a normal build action.",
+      "whyWrong": {
+        "A": "Mono doesn't fully support .NET Framework 4.8 projects, and the build needs Windows.",
+        "B": "Lambda compute runs on Linux and can't build .NET Framework apps.",
+        "C": "This keeps a build server to manage, which the company wants to stop."
+      }
+    },
+    {
+      "id": "d1a-047",
+      "domain": 1,
+      "topic": "S3 deploy action for static sites",
+      "question": "A pipeline builds a single-page web app. The CodeBuild action outputs a ZIP artifact with index.html and asset files. The site is hosted in an Amazon S3 bucket behind Amazon CloudFront. The team wants the pipeline to publish the files to the bucket unzipped, with a Cache-Control header on every object, without writing deployment scripts.\n\nWhich solution meets these requirements?",
+      "options": {
+        "A": "Add an Amazon S3 deploy action with the bucket name, Extract file before deploy set to true, and a CacheControl value.",
+        "B": "Configure the CodeBuild project's artifacts to upload straight to the website bucket with packaging set to ZIP, and set the object metadata in the project.",
+        "C": "Add a CloudFormation deploy action with a template whose AWS::S3::Bucket resource lists every site file as a property, so that CloudFormation uploads them.",
+        "D": "Add a CodeDeploy deploy action with an appspec.yml that copies the files to the bucket, using a deployment group that targets the S3 bucket."
+      },
+      "correct": ["A"],
+      "choose": 1,
+      "explanation": "The S3 deploy action can extract the input artifact before upload and set options such as CacheControl and a canned ACL. It needs no scripts.",
+      "whyWrong": {
+        "B": "With ZIP packaging the bucket gets one ZIP file, not the site files.",
+        "C": "CloudFormation doesn't upload files listed as bucket properties.",
+        "D": "CodeDeploy deploys to EC2, on-premises servers, Lambda and ECS, not to S3 buckets."
+      }
+    },
+    {
+      "id": "d1a-048",
+      "domain": 1,
+      "topic": "Starting a pipeline at a specific commit",
+      "question": "A production incident is traced to the latest release. The team wants to redeploy an older commit, a1b2c3d, through the full V2 pipeline so that it passes all tests and approvals. Main already has newer commits that must not be reverted in Git right now. The team wants the quickest supported way to run the pipeline with that commit.\n\nWhich solution meets these requirements?",
+      "options": {
+        "A": "Use the stage rollback feature on the Build stage to select the execution that used a1b2c3d, so that every later stage is rerun with it.",
+        "B": "Create a branch from a1b2c3d, edit the source action to point to that branch, run the pipeline, and then change the source action back to main.",
+        "C": "Start a pipeline execution with a source revision override that sets the source action's revision type to COMMIT_ID with the value a1b2c3d.",
+        "D": "Disable the pipeline's triggers, force-push a1b2c3d to main, and release the change manually from the console."
+      },
+      "correct": ["C"],
+      "choose": 1,
+      "explanation": "V2 pipelines let you override source revisions when starting an execution, for example a commit ID for a CodeConnections source. The execution runs every stage, including tests and approvals, with that commit.",
+      "whyWrong": {
+        "A": "Stage rollback redeploys one stage with an earlier successful execution's artifacts. It doesn't run the whole pipeline with a chosen commit.",
+        "B": "It works but needs pipeline edits that must be undone, and other runs could start from the wrong branch.",
+        "D": "Force-pushing rewrites history on main, which the team doesn't want."
+      }
+    },
+    {
+      "id": "d1a-049",
+      "domain": 1,
+      "topic": "Project concurrent build limit",
+      "question": "A CodeBuild project runs integration tests against a single shared staging database. When several pipelines run at the same time, more than two concurrent builds overload the database and tests fail randomly. Other projects in the account must keep running at full concurrency. The team wants a simple setting rather than custom locking.\n\nWhich solution meets these requirements?",
+      "options": {
+        "A": "Lower the account-level quota for concurrently running builds to 2 through Service Quotas, so that no more than two builds can run at once.",
+        "B": "Set the project's concurrent build limit to 2, so that extra builds for that project wait in the queue until a slot is free.",
+        "C": "Use an Amazon DynamoDB table as a lock, and add pre_build commands that wait until fewer than two lock items exist before the tests start.",
+        "D": "Change every pipeline that uses the project to QUEUED execution mode so that builds from different pipelines can't overlap."
+      },
+      "correct": ["B"],
+      "choose": 1,
+      "explanation": "A CodeBuild project can have its own concurrent build limit. Builds over the limit wait in the queue, and other projects are not affected.",
+      "whyWrong": {
+        "A": "An account-wide limit would slow every other project too.",
+        "C": "A custom lock adds code and failure modes that a project setting avoids.",
+        "D": "QUEUED mode only orders executions within one pipeline. Different pipelines can still run builds at once."
+      }
+    },
+    {
+      "id": "d1a-050",
+      "domain": 1,
+      "topic": "Change freeze with disabled stage transitions",
+      "question": "A company announces a two-week change freeze for production that starts today, with an end date that may move. During the freeze, commits should still be built, tested and deployed to staging. When the freeze ends, the release manager wants to promote the most recent build that passed staging to production with one action.\n\nWhich solution meets these requirements with the LEAST effort?",
+      "options": {
+        "A": "Delete the Prod stage from the pipeline for the duration of the freeze, and add it back with the same configuration when the freeze ends.",
+        "B": "Turn off the pipeline's source trigger so that no executions start during the freeze, and start the pipeline by hand when it ends.",
+        "C": "Add a DeploymentWindow rule to the Prod stage with a cron expression that excludes the next two weeks, and update the expression if the end date moves.",
+        "D": "Disable the inbound transition to the Prod stage with a reason that explains the freeze, and enable the transition when the freeze ends."
+      },
+      "correct": ["D"],
+      "choose": 1,
+      "explanation": "Disabling the inbound transition to Prod stops executions from entering that stage while earlier stages keep running. When you enable it again, the latest execution waiting at the transition moves into Prod. The reason text explains the freeze to everyone.",
+      "whyWrong": {
+        "A": "Removing and re-adding a stage is error-prone and loses its execution history.",
+        "B": "This also stops builds and staging deployments, which must continue.",
+        "C": "A deployment window suits recurring schedules. A one-off freeze with a moving end date is simpler with a disabled transition."
+      }
+    }
+  ]
+}

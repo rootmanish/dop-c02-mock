@@ -1,0 +1,567 @@
+{
+  "title": "Domain 6 drill A2 – 25 questions",
+  "questions": [
+    {
+      "id": "d6a-026",
+      "domain": 6,
+      "topic": "Shield Advanced proactive engagement setup",
+      "question": "A gaming company subscribes to AWS Shield Advanced and protects its CloudFront distributions, Application Load Balancers and Elastic IP addresses. The company has an AWS Business Support plan. Leadership wants the Shield Response Team (SRT) to contact the on-call team directly when a large DDoS event affects application health, instead of waiting for the company to open a case.\n\nWhich TWO actions are required to set this up? (Choose TWO.)",
+      "options": {
+        "A": "Create Amazon Route 53 health checks that reflect application health and associate them with the Shield Advanced protected resources.",
+        "B": "Add AWS WAF rate-based rules to every web ACL that protects the distributions and load balancers, so the SRT has a baseline of normal request rates.",
+        "C": "Deploy an AWS Firewall Manager Shield Advanced policy for the organization so the protections are re-applied automatically to new resources in every account.",
+        "D": "Add the on-call team's emergency contacts in the Shield Advanced settings and turn on proactive engagement.",
+        "E": "Turn on CloudFront geographic restrictions for countries where the company has no players, so that the SRT receives fewer false alerts about attack traffic."
+      },
+      "correct": [
+        "A",
+        "D"
+      ],
+      "choose": 2,
+      "explanation": "Proactive engagement uses health-based detection. Shield needs Route 53 health checks associated with the protected resources to know when an event is hurting the application. You also add emergency contacts and turn the feature on. A Business or Enterprise Support plan is a prerequisite, which the company already has.",
+      "whyWrong": {
+        "B": "Rate-based rules are good practice, but they are not what proactive engagement needs.",
+        "C": "Firewall Manager helps keep protections applied at scale, but it isn't required for the SRT to contact you.",
+        "E": "Geo restriction can reduce unwanted traffic but has nothing to do with how the SRT engages."
+      }
+    },
+    {
+      "id": "d6a-027",
+      "domain": 6,
+      "topic": "Shield Advanced automatic application layer mitigation",
+      "question": "A news website on Amazon CloudFront is protected by AWS Shield Advanced. During a recent HTTP flood, the on-call team spent 40 minutes analyzing logs and writing AWS WAF rules by hand before traffic returned to normal. The company wants Layer 7 floods against the distribution to be detected and mitigated without people writing rules during an event.\n\nWhich solution meets this requirement?",
+      "options": {
+        "A": "Associate an AWS WAF web ACL with the distribution and turn on Shield Advanced automatic application layer DDoS mitigation for it with the Block action.",
+        "B": "Make sure Shield Standard is turned on for the account, because Shield Standard automatically writes WAF rules for Layer 7 floods against CloudFront distributions.",
+        "C": "Request Shield Advanced cost protection so that scaling charges for CloudFront and the origin during an HTTP flood are credited back to the account after the event.",
+        "D": "Add an Amazon EventBridge rule on Shield DDoS detection events that starts an AWS Step Functions workflow to analyze recent WAF logs and create block rules for top IPs."
+      },
+      "correct": [
+        "A"
+      ],
+      "choose": 1,
+      "explanation": "With automatic application layer DDoS mitigation, Shield Advanced builds a traffic baseline, detects HTTP floods, and creates, tests and removes WAF rules in a rule group it manages in your web ACL. It needs a web ACL associated with the resource.",
+      "whyWrong": {
+        "B": "Shield Standard protects against common Layer 3 and 4 attacks. It doesn't create WAF rules.",
+        "C": "Cost protection helps with the bill after an attack but does nothing to stop the flood.",
+        "D": "This is a custom mitigation pipeline that the managed Shield feature already provides."
+      }
+    },
+    {
+      "id": "d6a-028",
+      "domain": 6,
+      "topic": "Network Firewall domain allowlist for egress",
+      "question": "A company routes all internet-bound traffic from 50 workload VPCs through a Transit Gateway to a central egress VPC with NAT gateways. A new policy says workloads may only reach approved destinations over HTTPS: a list of about 40 SaaS and package repository domains. All other outbound traffic must be dropped and logged. The team wants a managed service and does not want to run proxy servers.\n\nWhich solution meets these requirements?",
+      "options": {
+        "A": "Associate a Route 53 Resolver DNS Firewall rule group with every workload VPC that allows the 40 domains and blocks every other domain name with an NXDOMAIN response.",
+        "B": "Deploy AWS Network Firewall in an inspection VPC on the Transit Gateway path with appliance mode turned on, using a stateful domain list rule group that allows the domains by TLS SNI, with a default drop action.",
+        "C": "Run a Squid proxy fleet in an Auto Scaling group behind a Network Load Balancer in the egress VPC, and set the proxy environment variables on every workload through a Systems Manager State Manager association.",
+        "D": "Replace the security group egress rules on every workload with rules that allow port 443 only to prefix lists containing the IP addresses currently resolved for the 40 domains."
+      },
+      "correct": [
+        "B"
+      ],
+      "choose": 1,
+      "explanation": "Network Firewall stateful domain list rules can allow traffic by the HTTP Host header or the TLS SNI, and drop and log everything else. Putting it in a central inspection VPC with Transit Gateway appliance mode keeps flows symmetric and covers all VPCs at once.",
+      "whyWrong": {
+        "A": "DNS Firewall only controls name resolution. A workload can still connect directly to an IP address, so it is not an egress control by itself.",
+        "C": "It would work, but it means running and patching proxy servers, which the team wants to avoid.",
+        "D": "SaaS IP addresses change often, so the prefix lists go stale, and security groups have no logging of dropped traffic."
+      }
+    },
+    {
+      "id": "d6a-029",
+      "domain": 6,
+      "topic": "DNS Firewall managed domain lists through Firewall Manager",
+      "question": "A security team wants to stop workloads in all VPCs across 70 accounts from resolving domains known to host malware or botnet command-and-control servers. New VPCs are created every week by application teams and must be protected automatically. The team does not want to maintain its own threat domain lists.\n\nWhich solution meets these requirements with the LEAST operational overhead?",
+      "options": {
+        "A": "Deploy AWS Network Firewall in every VPC with a stateful rule group that drops outbound UDP and TCP port 53 traffic to known malicious resolvers.",
+        "B": "Turn on Amazon GuardDuty in all accounts and add an EventBridge rule that isolates any instance that has a DNS-based finding by changing its security group.",
+        "C": "Create a Route 53 Resolver DNS Firewall rule group that blocks the AWS managed domain lists, and apply it with an AWS Firewall Manager DNS Firewall policy scoped to the organization.",
+        "D": "Create a DNS Firewall rule group in each account with a custom list imported from a threat feed, share it with AWS RAM, and have each team associate it with their VPCs."
+      },
+      "correct": [
+        "C"
+      ],
+      "choose": 1,
+      "explanation": "DNS Firewall filters queries that go through the Route 53 Resolver in each VPC. AWS managed domain lists are kept up to date by AWS. A Firewall Manager policy associates the rule group with existing and new VPCs in scope automatically.",
+      "whyWrong": {
+        "A": "Queries to the VPC's own Resolver don't pass through Network Firewall, and a firewall in every VPC is a lot of cost and work.",
+        "B": "GuardDuty detects after the fact. It doesn't block the DNS query.",
+        "D": "The team would maintain its own list and rely on each team to associate it with new VPCs."
+      }
+    },
+    {
+      "id": "d6a-030",
+      "domain": 6,
+      "topic": "GuardDuty Runtime Monitoring for containers",
+      "question": "A company runs workloads on Amazon EKS managed node groups and on Amazon ECS with AWS Fargate. The security team wants alerts when a container runs a reverse shell, launches a crypto miner, or tries privilege escalation on the host. They want to avoid deploying and patching security agents themselves wherever AWS can manage it.\n\nWhich solution meets these requirements?",
+      "options": {
+        "A": "Turn on GuardDuty EKS Protection so that GuardDuty analyzes the Kubernetes audit logs from each cluster's control plane for these behaviors.",
+        "B": "Turn on Amazon Inspector container image scanning in Amazon ECR and EC2 scanning for the worker nodes, and send findings to Security Hub.",
+        "C": "Turn on Amazon CloudWatch Container Insights with enhanced observability for EKS and ECS, and create alarms on unusual CPU and process metrics.",
+        "D": "Turn on GuardDuty Runtime Monitoring with automated agent configuration for Amazon EKS and for AWS Fargate (ECS only)."
+      },
+      "correct": [
+        "D"
+      ],
+      "choose": 1,
+      "explanation": "Runtime Monitoring watches operating system events such as process launches, file access and network connections inside hosts and containers. With automated agent configuration, GuardDuty installs and updates the security agent on EKS nodes and Fargate tasks for you.",
+      "whyWrong": {
+        "A": "Audit logs show Kubernetes API activity, not processes running inside containers.",
+        "B": "Inspector finds software vulnerabilities. It doesn't detect active threats at runtime.",
+        "C": "Performance metrics can't reliably identify reverse shells or privilege escalation."
+      }
+    },
+    {
+      "id": "d6a-031",
+      "domain": 6,
+      "topic": "GuardDuty Malware Protection for S3 uploads",
+      "question": "A claims-processing application lets the public upload documents to an S3 bucket. A downstream service reads every new object. The security team requires that uploaded files be scanned for malware, and that the downstream service must not be able to read any object until the scan has found no threats. The company wants a managed scanner with no servers to run.\n\nWhich TWO actions meet these requirements? (Choose TWO.)",
+      "options": {
+        "A": "Turn on Amazon Macie automated sensitive data discovery for the bucket and block objects that Macie classifies as high severity.",
+        "B": "Turn on GuardDuty Malware Protection for S3 for the bucket with object tagging enabled.",
+        "C": "Add a bucket policy statement that denies s3:GetObject unless the object tag GuardDutyMalwareScanStatus equals NO_THREATS_FOUND.",
+        "D": "Trigger a Lambda function from S3 events that runs an open source antivirus engine stored in a Lambda layer and deletes infected files.",
+        "E": "Turn on Amazon Inspector for the account and add the bucket to Inspector's coverage so new objects are scanned for known malware signatures."
+      },
+      "correct": [
+        "B",
+        "C"
+      ],
+      "choose": 2,
+      "explanation": "Malware Protection for S3 scans new objects in the protected bucket and can tag each object with the result. A bucket policy that denies reads unless the tag shows NO_THREATS_FOUND keeps unscanned and infected objects away from the downstream service.",
+      "whyWrong": {
+        "A": "Macie looks for sensitive data such as personal information. It doesn't detect malware.",
+        "D": "It can work, but you own the scanner, its signature updates and its scaling, which the company wants to avoid.",
+        "E": "Inspector scans EC2, ECR images and Lambda functions for vulnerabilities. It doesn't scan S3 objects."
+      }
+    },
+    {
+      "id": "d6a-032",
+      "domain": 6,
+      "topic": "GuardDuty agentless malware scans of EBS volumes",
+      "question": "GuardDuty sometimes reports that an EC2 instance is talking to a known command-and-control server. Today an engineer logs in and runs antivirus by hand, which takes hours and slows the production workload. The security team wants the instance's attached EBS volumes to be scanned for malware automatically when such findings occur, without installing agents and without affecting the instance's performance. They also want to start scans on demand.\n\nWhich solution meets these requirements?",
+      "options": {
+        "A": "Turn on GuardDuty Malware Protection for EC2 so that GuardDuty-initiated scans run on findings, and use on-demand malware scans when needed.",
+        "B": "Install the Amazon Inspector agent on all instances and turn on deep inspection so that Inspector scans the file system for malware after each GuardDuty finding.",
+        "C": "Create an EventBridge rule on GuardDuty findings that runs an SSM Run Command document to install and run an antivirus scanner on the affected instance.",
+        "D": "Turn on Amazon Detective for the account, and use the behavior graph for the affected instance to identify the malicious files that are stored on its volumes."
+      },
+      "correct": [
+        "A"
+      ],
+      "choose": 1,
+      "explanation": "Malware Protection for EC2 takes snapshots of the instance's EBS volumes and scans copies of them in a GuardDuty service account. Nothing runs on the instance. Scans start automatically on certain findings, and on-demand scans can be started at any time.",
+      "whyWrong": {
+        "B": "Inspector looks for software vulnerabilities, not malware in files.",
+        "C": "The scan runs on the production instance, which slows it down, and you maintain the scanner.",
+        "D": "Detective helps investigate activity over time. It doesn't scan disks for malware."
+      }
+    },
+    {
+      "id": "d6a-033",
+      "domain": 6,
+      "topic": "GuardDuty RDS Protection for Aurora",
+      "question": "A company runs several Amazon Aurora PostgreSQL clusters. After a penetration test, the security team wants to be alerted to suspicious login activity, such as brute-force attempts, successful logins from unusual sources, or logins by users who normally don't connect. The database team doesn't want to turn on extra database logging or change parameter groups, because they worry about performance.\n\nWhich solution meets these requirements with the LEAST operational overhead?",
+      "options": {
+        "A": "Turn on Database Activity Streams for each cluster, send the stream through Amazon Kinesis to a Lambda function, and compare each login with a baseline kept in DynamoDB.",
+        "B": "Turn on the GuardDuty RDS Protection plan for the account so that GuardDuty profiles and monitors login activity to the Aurora databases.",
+        "C": "Turn on the log_connections parameter, publish the PostgreSQL logs to CloudWatch Logs, and create CloudWatch anomaly detection alarms on metric filters for failed logins.",
+        "D": "Turn on the Security Hub AWS Foundational Security Best Practices standard and alert on any failed control for RDS and Aurora clusters in the account."
+      },
+      "correct": [
+        "B"
+      ],
+      "choose": 1,
+      "explanation": "RDS Protection analyzes login activity to supported Aurora and RDS databases and creates findings for anomalous logins. It needs no extra database logging or parameter changes, and it doesn't affect database performance.",
+      "whyWrong": {
+        "A": "This is a custom detection pipeline, and activity streams add load and setup that the team wants to avoid.",
+        "C": "It changes parameter groups and adds logging, which the database team rejected, and anomaly alarms on counts miss unusual sources.",
+        "D": "Security Hub controls check configuration. They don't watch login behavior."
+      }
+    },
+    {
+      "id": "d6a-034",
+      "domain": 6,
+      "topic": "Macie automated sensitive data discovery",
+      "question": "A company has more than 4,000 S3 buckets holding several petabytes across 90 accounts. The privacy office wants an ongoing view of which buckets are likely to contain personal data such as names, passport numbers and payment card numbers, so it can prioritize deeper reviews. Scanning every object regularly would be too expensive.\n\nWhich solution meets these requirements MOST cost-effectively?",
+      "options": {
+        "A": "Create a daily Macie sensitive data discovery job in each account that scans every object in every bucket, and send the findings to a central Security Hub account.",
+        "B": "Use the AWS Glue sensitive data detection transform in a nightly ETL job that reads all objects from every bucket and writes the results to a reporting table.",
+        "C": "Designate a Macie delegated administrator for the organization and turn on automated sensitive data discovery for the member accounts.",
+        "D": "Create an IAM Access Analyzer organization analyzer and review which buckets are shared outside the organization, since those are the most likely to contain personal data."
+      },
+      "correct": [
+        "C"
+      ],
+      "choose": 1,
+      "explanation": "Automated sensitive data discovery samples objects across buckets every day and builds a sensitivity score for each bucket. It gives a broad, ongoing view at a fraction of the cost of full scans. Targeted discovery jobs can then go deeper on the buckets that matter.",
+      "whyWrong": {
+        "A": "Scanning every object daily is exactly the high-cost approach the company wants to avoid.",
+        "B": "This reads all the data every night and requires building and running ETL jobs.",
+        "D": "Access Analyzer shows who has access, not what kind of data a bucket holds."
+      }
+    },
+    {
+      "id": "d6a-035",
+      "domain": 6,
+      "topic": "Amazon Detective for investigating findings",
+      "question": "Security analysts triage GuardDuty findings across 60 accounts. For a finding about unusual API calls by an IAM role, they need to see quickly what that role did over the last several weeks, which IP addresses and resources it interacted with, and how its behavior compares with its normal baseline. The team does not want to build or maintain a log analytics pipeline.\n\nWhich solution meets these requirements?",
+      "options": {
+        "A": "Create a CloudTrail Lake event data store for the organization and give analysts a library of saved SQL queries for each type of GuardDuty finding.",
+        "B": "Turn on Amazon Security Lake, register Amazon Athena as a subscriber, and build Amazon QuickSight dashboards on the normalized OCSF tables for each role.",
+        "C": "Stream CloudTrail and VPC Flow Logs into Amazon OpenSearch Service and build Dashboards visualizations that show each IAM principal's activity over time.",
+        "D": "Turn on Amazon Detective with a delegated administrator for the organization, and pivot from the GuardDuty finding into the role's profile in the behavior graph."
+      },
+      "correct": [
+        "D"
+      ],
+      "choose": 1,
+      "explanation": "Detective automatically builds a behavior graph from CloudTrail, VPC Flow Logs, GuardDuty findings and other sources. Analysts can open a finding and see the entity's activity, related IPs and resources, and how it compares with its baseline, with no pipeline to build.",
+      "whyWrong": {
+        "A": "Analysts would write and maintain queries, and there is no baseline comparison or visual graph.",
+        "B": "Security Lake stores and normalizes data, but the team would still build the analytics and dashboards.",
+        "C": "This is a log pipeline and dashboards the team would have to build and run."
+      }
+    },
+    {
+      "id": "d6a-036",
+      "domain": 6,
+      "topic": "Audit Manager assessments for an external audit",
+      "question": "A payments company prepares for its annual PCI DSS audit. Each year engineers spend weeks collecting screenshots and configuration exports. The compliance team wants evidence collected continuously from AWS Config, CloudTrail and Security Hub, mapped to each PCI DSS control, with a way to upload manual evidence such as policy documents, and to produce a report that auditors can review.\n\nWhich solution meets these requirements?",
+      "options": {
+        "A": "Create an AWS Audit Manager assessment from the prebuilt PCI DSS framework, scoped to the in-scope accounts and services, and generate an assessment report for the auditors.",
+        "B": "Deploy the Operational Best Practices for PCI DSS conformance pack to every account and export the compliance history from the AWS Config aggregator for the auditors.",
+        "C": "Turn on the PCI DSS standard in AWS Security Hub for all accounts and share the Security Hub console with the auditors through a read-only cross-account role.",
+        "D": "Download the AWS PCI DSS Attestation of Compliance from AWS Artifact and give it to the auditors as evidence that the company's workloads on AWS meet PCI DSS."
+      },
+      "correct": [
+        "A"
+      ],
+      "choose": 1,
+      "explanation": "Audit Manager continuously collects evidence from Config, CloudTrail, Security Hub and API calls, maps it to the controls in a framework, accepts manual evidence, and produces assessment reports for auditors.",
+      "whyWrong": {
+        "B": "Conformance packs evaluate rules, but they don't map evidence to every control, accept manual evidence or produce an audit report.",
+        "C": "Security Hub shows check results only, not organized evidence for each control.",
+        "D": "AWS's attestation covers AWS's own infrastructure. It doesn't prove the company's workloads are compliant."
+      }
+    },
+    {
+      "id": "d6a-037",
+      "domain": 6,
+      "topic": "GitHub Actions OIDC role trust conditions",
+      "question": "A company deploys to AWS from GitHub Actions. Each workflow assumes an IAM role through the IAM OIDC identity provider for token.actions.githubusercontent.com. The production deploy role's trust policy allows sts:AssumeRoleWithWebIdentity from that provider with a single condition: the token's aud claim must equal sts.amazonaws.com.\n\nA security review points out that a workflow in any GitHub repository, including repositories the company doesn't own, could request a token with that audience. Only workflows from the company's payments-api repository running on the main branch should be able to assume the production role.\n\nWhich change should the DevOps engineer make to the trust policy?",
+      "options": {
+        "A": "Add an IpAddress condition on aws:SourceIp that lists the published GitHub Actions hosted runner IP ranges, refreshed each week from GitHub's meta API by a scheduled Lambda function.",
+        "B": "Add a StringEquals condition on token.actions.githubusercontent.com:sub with the value repo:<org>/payments-api:ref:refs/heads/main.",
+        "C": "Add a StringEquals condition on aws:PrincipalOrgID with the company's AWS organization ID, so that only callers that belong to the organization can assume the role from GitHub.",
+        "D": "Replace the OIDC provider with an IAM user for each repository, and store the user's access keys as encrypted secrets in that repository's GitHub Actions settings."
+      },
+      "correct": [
+        "B"
+      ],
+      "choose": 1,
+      "explanation": "GitHub puts the repository and ref of the running workflow in the token's sub claim. Matching sub in the trust policy limits the role to one repository and branch, so workflows in other repositories or branches can't assume it even though their tokens have the same audience.",
+      "whyWrong": {
+        "A": "Hosted runners are shared by all GitHub customers, so their IP ranges don't identify the company's repository.",
+        "C": "A web identity caller has no AWS organization, so aws:PrincipalOrgID can't identify a GitHub repository and the condition would never match.",
+        "D": "Long-term access keys stored in GitHub are what OIDC federation is meant to replace, and they are less secure."
+      }
+    },
+    {
+      "id": "d6a-038",
+      "domain": 6,
+      "topic": "Object Lock compliance mode for regulated records",
+      "question": "A broker-dealer stores trade confirmations in an existing versioned S3 bucket. A regulation requires write-once-read-many storage for 7 years. During that time no user, including the account root user, may delete or overwrite a record version or shorten its retention period. The company wants to use the existing bucket.\n\nWhich solution meets these requirements?",
+      "options": {
+        "A": "Turn on Object Lock for the bucket with a default retention of 7 years in governance mode, and use an SCP to deny s3:BypassGovernanceRetention for every principal in the organization.",
+        "B": "Turn on MFA delete on the bucket with the root user's MFA device, add a lifecycle rule that keeps noncurrent versions for 7 years, and lock away the root credentials in a safe.",
+        "C": "Turn on Object Lock for the existing bucket with a default retention of 7 years in compliance mode.",
+        "D": "Move the records to an S3 Glacier Flexible Retrieval storage class with a lifecycle rule and add a bucket policy that denies s3:DeleteObject and s3:PutObject to all principals."
+      },
+      "correct": [
+        "C"
+      ],
+      "choose": 1,
+      "explanation": "In compliance mode, no user, including the root user, can delete a locked version or shorten its retention until it expires. Object Lock can now be turned on for existing versioned buckets.",
+      "whyWrong": {
+        "A": "SCPs don't apply to the management account, and they can be changed or detached by organization administrators, so this isn't true WORM.",
+        "B": "The root user can still delete versions with MFA, and lifecycle rules don't stop deletion.",
+        "D": "Bucket policies can be edited by the account, including by the root user, so records are not protected."
+      }
+    },
+    {
+      "id": "d6a-039",
+      "domain": 6,
+      "topic": "S3 Object Lock legal holds for litigation",
+      "question": "A company keeps customer correspondence in an S3 bucket with Object Lock and a 1-year governance-mode default retention. A lawsuit requires the company to preserve about 2 million specific object versions until the case is resolved, which could take several years. Many of these versions reach the end of their retention period next month. The legal team must be able to release the preservation when the case closes, and they must not be able to bypass retention on other objects.\n\nWhich TWO actions meet these requirements? (Choose TWO.)",
+      "options": {
+        "A": "Use an S3 Batch Operations job with the Object Lock legal hold operation and a manifest of the 2 million object versions to turn the legal hold on.",
+        "B": "Use an S3 Batch Operations job to set the retention of the listed versions to 99 years in compliance mode so that they can't be deleted before the case ends.",
+        "C": "Change the bucket's default retention from governance mode to compliance mode with a 10-year period so that every object in the bucket is protected for longer.",
+        "D": "Create a lifecycle rule that moves the listed versions to S3 Glacier Deep Archive, where objects are kept until the legal team restores them after the case ends.",
+        "E": "Give the legal team's role s3:PutObjectLegalHold on the bucket, without s3:BypassGovernanceRetention, so they can remove the holds when the case closes."
+      },
+      "correct": [
+        "A",
+        "E"
+      ],
+      "choose": 2,
+      "explanation": "A legal hold protects a version from deletion until someone removes it, with no end date and independent of the retention period. Batch Operations applies it to millions of versions from a manifest. The s3:PutObjectLegalHold permission lets the legal team place and remove holds without being able to bypass retention.",
+      "whyWrong": {
+        "B": "Compliance-mode retention can't be shortened, so the data would be kept for 99 years even after the case ends.",
+        "C": "A bucket default only applies to new objects, and it doesn't target the specific versions in the case.",
+        "D": "Storage classes don't prevent deletion. They only change cost and retrieval time."
+      }
+    },
+    {
+      "id": "d6a-040",
+      "domain": 6,
+      "topic": "Separation of duties in a KMS key policy",
+      "question": "A company is creating a customer managed KMS key for a payments database. Its standard requires separation of duties:\n\n- The security team's KeyAdmins role manages the key (policy, rotation, enabling, disabling, tagging and scheduling deletion) but must not use it to encrypt or decrypt data.\n- The application's PaymentsApp role must be able to encrypt, decrypt and generate data keys, but must not be able to manage the key.\n- The key must never become unmanageable.\n\nWhich TWO key policy statements should be part of the design? (Choose TWO.)",
+      "options": {
+        "A": "Remove the default statement that gives the account root principal access to the key, so that IAM policies in the account can never grant anyone access beyond what the key policy names.",
+        "B": "A statement that allows the KeyAdmins role the key management actions, such as kms:Create*, kms:Describe*, kms:Enable*, kms:Put*, kms:Update*, kms:Disable*, kms:ScheduleKeyDeletion and kms:CancelKeyDeletion, without kms:Encrypt, kms:Decrypt or kms:GenerateDataKey*.",
+        "C": "A statement that allows the KeyAdmins role kms:* on the key, together with a CloudWatch alarm on CloudTrail Decrypt events made by that role so that misuse is detected afterwards.",
+        "D": "A statement that allows the PaymentsApp role kms:Encrypt, kms:Decrypt, kms:ReEncrypt* and kms:GenerateDataKey* on the key, and nothing else.",
+        "E": "Use the AWS managed key aws/rds for the database instead, and attach identity-based policies to each role that allow only the actions that the role is supposed to perform."
+      },
+      "correct": [
+        "B",
+        "D"
+      ],
+      "choose": 2,
+      "explanation": "A key policy is the main access control for a KMS key. Giving the administrators management actions only, and the application cryptographic actions only, separates the duties. Keeping the account root statement means the account can always recover control of the key. Key policy changes are logged in CloudTrail, so any attempt by an administrator to grant themselves decrypt access can be detected.",
+      "whyWrong": {
+        "A": "Without the root statement, the key can become unmanageable if the named roles are deleted, and AWS Support may be needed to recover it.",
+        "C": "kms:* lets the administrators decrypt data, which breaks separation of duties. Detecting misuse afterwards doesn't prevent it.",
+        "E": "You can't edit an AWS managed key's policy, so you can't control who administers it or separate duties on it."
+      }
+    },
+    {
+      "id": "d6a-041",
+      "domain": 6,
+      "topic": "Enforcing IMDSv2 across an organization",
+      "question": "A security review found EC2 instances that still accept IMDSv1, which exposes role credentials to server-side request forgery. The company wants to make sure that every new instance in its organization requires IMDSv2, and that no one except a platform admin role can switch an instance back to allowing IMDSv1 after launch.\n\nWhich TWO controls should the company put in place? (Choose TWO.)",
+      "options": {
+        "A": "Set the instance metadata hop limit to 1 on every launch template so that requests sent to the instance metadata service can't be forwarded by containers.",
+        "B": "Deploy the AWS Config managed rule ec2-imdsv2-check through an organization conformance pack and review noncompliant instances every week.",
+        "C": "An SCP that denies ec2:RunInstances when the ec2:MetadataHttpTokens condition key is not 'required'.",
+        "D": "Add an outbound security group rule on every instance that denies traffic to 169.254.169.254 unless the request carries a session token header.",
+        "E": "An SCP that denies ec2:ModifyInstanceMetadataOptions for all principals except the platform admin role."
+      },
+      "correct": [
+        "C",
+        "E"
+      ],
+      "choose": 2,
+      "explanation": "The ec2:MetadataHttpTokens condition key checks the IMDS setting on RunInstances, so an SCP can block launches that don't require tokens. Denying ModifyInstanceMetadataOptions to everyone except the admin role stops people from switching instances back to IMDSv1 afterwards.",
+      "whyWrong": {
+        "A": "The hop limit stops containers from reaching IMDS through extra network hops. It doesn't force IMDSv2.",
+        "B": "Config only detects noncompliant instances after launch. It doesn't prevent them.",
+        "D": "Security groups don't apply to the link-local metadata address, they can't inspect headers, and they have no deny rules."
+      }
+    },
+    {
+      "id": "d6a-042",
+      "domain": 6,
+      "topic": "EBS encryption by default",
+      "question": "A company's policy requires every new EBS volume in its accounts to be encrypted with a specific customer managed KMS key. Teams launch instances from many launch templates, AMIs and Auto Scaling groups in four Regions, and some AMIs have unencrypted snapshots. The company wants this to happen automatically without changing the teams' templates and without failed launches.\n\nWhich solution meets these requirements?",
+      "options": {
+        "A": "Attach an SCP that denies ec2:CreateVolume and ec2:RunInstances when the ec2:Encrypted condition key is false, so that teams must add encryption settings to each template.",
+        "B": "Deploy the AWS Config rule encrypted-volumes with an automatic remediation that turns on encryption for each unencrypted volume in place as soon as it is detected.",
+        "C": "Change the KMS key policy of the customer managed key so that EC2 uses it for all volumes in the account, including those created from unencrypted snapshots.",
+        "D": "Turn on EBS encryption by default in each of the four Regions in every account, and set the customer managed key as the default EBS encryption key."
+      },
+      "correct": [
+        "D"
+      ],
+      "choose": 1,
+      "explanation": "EBS encryption by default is a per-account, per-Region setting. When it is on, every new volume, including ones created from unencrypted snapshots or AMIs, is encrypted with the chosen default key, with no change to templates.",
+      "whyWrong": {
+        "A": "This forces teams to change their templates and makes non-compliant launches fail, which the company wants to avoid.",
+        "B": "An existing EBS volume can't be encrypted in place. You would need to copy snapshots and replace volumes.",
+        "C": "A key policy controls who can use a key. It doesn't make EC2 use that key by default."
+      }
+    },
+    {
+      "id": "d6a-043",
+      "domain": 6,
+      "topic": "Lambda code signing enforcement",
+      "question": "A company deploys Lambda functions from a CI/CD pipeline. After an incident in which an engineer uploaded a modified .zip package directly from a laptop, the security team requires that production functions run only code that the pipeline signed. Unsigned or tampered packages must be rejected at deployment, and engineers must not be able to create production functions that skip this check.\n\nWhich solution meets these requirements?",
+      "options": {
+        "A": "Sign packages with an AWS Signer profile in the pipeline, attach a code signing configuration set to Enforce that trusts only that profile, and require it with the lambda:CodeSigningConfigArn condition key.",
+        "B": "Turn on S3 Object Lock and versioning on the artifact bucket, and have a Lambda function compare the SHA-256 checksum of each deployed package with the pipeline's build output.",
+        "C": "Create a Lambda code signing configuration that trusts the pipeline's AWS Signer profile with the untrusted artifact policy set to Warn, and alarm on the CloudWatch metric for signature failures.",
+        "D": "Package the functions as container images in Amazon ECR with immutable tags and image scanning on push, and use a repository policy that allows only the pipeline role to push images to the production repositories."
+      },
+      "correct": [
+        "A"
+      ],
+      "choose": 1,
+      "explanation": "Lambda code signing checks the signature of each package against the allowed AWS Signer profiles. With the Enforce policy, unsigned or altered packages are rejected. The lambda:CodeSigningConfigArn condition key lets an IAM policy or SCP require the configuration on new functions.",
+      "whyWrong": {
+        "B": "This only detects differences after deployment. It doesn't block the upload.",
+        "C": "Warn mode logs the problem but still deploys the unsigned code.",
+        "D": "Engineers could still update a function from a .zip or another repository. Immutable tags don't check who built the code."
+      }
+    },
+    {
+      "id": "d6a-044",
+      "domain": 6,
+      "topic": "Verifying container image signatures in EKS",
+      "question": "A company builds container images in a CI pipeline and pushes them to Amazon ECR. Its Amazon EKS clusters must run only images that the company's pipeline built and signed. Pods that reference unsigned images, or images from other registries, must be rejected when they are created. The team wants to use AWS-managed signing keys rather than managing its own private keys.\n\nWhich solution meets these requirements?",
+      "options": {
+        "A": "Turn on Amazon Inspector enhanced scanning for the ECR repositories and add a Kubernetes admission webhook that blocks pods whose images have critical findings.",
+        "B": "Sign images in the pipeline with Notation and the AWS Signer plugin, and run an admission controller such as Kyverno or Ratify with Gatekeeper that verifies the signatures against the Signer profile.",
+        "C": "Turn on tag immutability for every ECR repository and use a repository policy that allows only the pipeline role to push images, so all images in ECR come from the pipeline.",
+        "D": "Create an ECR pull-through cache rule for each public registry the teams use, and remove the clusters' NAT gateway routes so pods can pull only through ECR."
+      },
+      "correct": [
+        "B"
+      ],
+      "choose": 1,
+      "explanation": "AWS Signer works with the Notation CLI to sign container images, with the signing keys managed by AWS. An admission controller in the cluster checks each image's signature against the trusted Signer profile and rejects pods whose images aren't signed.",
+      "whyWrong": {
+        "A": "Inspector reports vulnerabilities. It doesn't prove who built an image.",
+        "C": "This limits who can push to ECR, but the cluster still accepts images from any other registry and nothing checks a signature.",
+        "D": "Pull-through cache stores public images in ECR. It doesn't make them trusted or signed."
+      }
+    },
+    {
+      "id": "d6a-045",
+      "domain": 6,
+      "topic": "ECR repository creation templates",
+      "question": "A company uses Amazon ECR pull-through cache rules to mirror images from public registries. ECR creates a new private repository the first time each upstream image is pulled. A security review found that these repositories use AES-256 encryption, mutable tags and no lifecycle policy, while company standards require a specific customer managed KMS key, immutable tags and a lifecycle policy on every repository.\n\nWhich solution meets these requirements with the LEAST operational overhead?",
+      "options": {
+        "A": "Create an EventBridge rule on the CreateRepository API call that invokes a Lambda function to switch the new repository to the KMS key, make its tags immutable and add the lifecycle policy.",
+        "B": "Turn on enhanced scanning in the ECR registry settings and set the registry-level default encryption to the customer managed KMS key for all repositories in the account.",
+        "C": "Create an ECR repository creation template for the pull-through cache prefix that sets KMS encryption with the key, immutable tags and the lifecycle policy.",
+        "D": "Add an SCP that denies ecr:CreateRepository unless the request uses the customer managed KMS key, so non-compliant pull-through cache repositories can't be created."
+      },
+      "correct": [
+        "C"
+      ],
+      "choose": 1,
+      "explanation": "Repository creation templates define the settings ECR applies when it creates repositories on your behalf, for example for pull-through cache. Templates are matched by repository prefix and can set encryption, tag mutability, lifecycle policies, repository policies and tags.",
+      "whyWrong": {
+        "A": "A repository's encryption settings can't be changed after it is created, and this adds custom code.",
+        "B": "Scanning settings don't control encryption, and there is no registry-wide default encryption setting for repositories.",
+        "D": "ECR would fail to create the cache repositories, which breaks image pulls instead of fixing their settings."
+      }
+    },
+    {
+      "id": "d6a-046",
+      "domain": 6,
+      "topic": "Access Analyzer policy generation from CloudTrail",
+      "question": "A development team built a new data-processing service in a test account. During development its IAM role had the AdministratorAccess policy. The service is now ready for production, and the security team requires a least-privilege policy based on the actions the service actually performed during 30 days of integration testing. A CloudTrail trail has been logging management events in the account during that period.\n\nWhich solution meets this requirement with the LEAST effort?",
+      "options": {
+        "A": "Review the role's last accessed information on the IAM console and keep only the services that the role used, granting full access to each of those services.",
+        "B": "Create an IAM Access Analyzer unused access analyzer for the account and remove each permission that it reports as unused at the end of the 30-day period.",
+        "C": "Run AWS Trusted Advisor security checks for the account and apply the recommended policy changes that it lists for overly permissive IAM roles.",
+        "D": "Use IAM Access Analyzer policy generation for the role with the CloudTrail trail and the 30-day period, then review and refine the generated policy."
+      },
+      "correct": [
+        "D"
+      ],
+      "choose": 1,
+      "explanation": "Access Analyzer policy generation reads the role's activity from a CloudTrail trail and generates a policy with the services and actions it used. The team then reviews it and adds resource ARNs where the generator couldn't, which gives a least-privilege starting point quickly.",
+      "whyWrong": {
+        "A": "Last accessed information is mostly at the service level, so granting full service access is far from least privilege.",
+        "B": "An unused access analyzer reports what is unused, but you'd have to remove permissions from AdministratorAccess one by one, which is a lot of manual work.",
+        "C": "Trusted Advisor does not generate least-privilege policies for a role from its activity."
+      }
+    },
+    {
+      "id": "d6a-047",
+      "domain": 6,
+      "topic": "VPC Lattice auth policies",
+      "question": "A company uses Amazon VPC Lattice to connect microservices that run in many accounts of its organization. The payments service must accept requests only from IAM principals in the company's organization that have the principal tag team=checkout. Network-level access through the service network is already in place. The security team wants identity-based authorization at the service, not just network controls.\n\nWhich solution meets these requirements?",
+      "options": {
+        "A": "Set the service auth type to AWS_IAM with an auth policy that allows Invoke when aws:PrincipalOrgID matches and aws:PrincipalTag/team is checkout. Clients sign with SigV4.",
+        "B": "Share the payments service with the checkout team's accounts through AWS RAM only, because a service that is not shared with an account can't receive requests from any principal in that account.",
+        "C": "Add security group rules on the payments service's targets that allow inbound traffic only from the security groups that the checkout team uses in its own accounts.",
+        "D": "Put an Application Load Balancer with mutual TLS verification in front of the payments service, and issue client certificates from a private CA only to the services that the checkout team owns."
+      },
+      "correct": [
+        "A"
+      ],
+      "choose": 1,
+      "explanation": "VPC Lattice auth policies are IAM resource policies on a service network or service. With auth type AWS_IAM, callers sign requests with SigV4 and the policy can check standard condition keys such as aws:PrincipalOrgID and principal tags.",
+      "whyWrong": {
+        "B": "RAM sharing controls which accounts can associate with the service. It doesn't authorize individual principals or check tags.",
+        "C": "Security groups are network controls, which the team already has, and they don't know who the IAM caller is.",
+        "D": "Mutual TLS identifies the workload by certificate, not by IAM principal and tag, and adds certificate management."
+      }
+    },
+    {
+      "id": "d6a-048",
+      "domain": 6,
+      "topic": "AWS Verified Access for VPN-less app access",
+      "question": "A company gives contractors access to several internal web applications through a client VPN. Security wants to remove the VPN. Access should be decided per request, based on the user's group in the company's identity provider and on device posture reported by the company's endpoint management tool. Every access decision must be logged.\n\nWhich solution meets these requirements?",
+      "options": {
+        "A": "Put each application behind an internet-facing Application Load Balancer with Amazon Cognito authentication, and use Cognito groups mapped from the identity provider.",
+        "B": "Create an AWS Verified Access instance with the identity provider and the device management tool as trust providers, add the applications as endpoints, and write Cedar policies on group and posture.",
+        "C": "Replace the client VPN with AWS Site-to-Site VPN connections from each contractor's office network and restrict access with network ACLs on the application subnets.",
+        "D": "Publish the applications through Amazon CloudFront with signed cookies that a Lambda@Edge function issues after the user signs in to the identity provider."
+      },
+      "correct": [
+        "B"
+      ],
+      "choose": 1,
+      "explanation": "Verified Access gives VPN-less access to internal applications. Each request is checked against Cedar policies that use claims from identity trust providers and device trust providers, and Verified Access logs every decision.",
+      "whyWrong": {
+        "A": "Cognito checks who the user is but has no device posture signal, and the applications become internet-facing.",
+        "C": "This is still VPN-based, and network ACLs can't make decisions based on user group or device posture.",
+        "D": "This is custom code, has no device posture check, and puts the applications on a public CDN."
+      }
+    },
+    {
+      "id": "d6a-049",
+      "domain": 6,
+      "topic": "Session Manager access scoped by instance tags",
+      "question": "A company has EC2 instances in private subnets with no internet access and no NAT gateway. Administrators from three teams connect through an SSH bastion host. The security team wants to remove the bastion, close inbound port 22 on every instance, and stop managing SSH keys. Each administrator must be able to open sessions only on instances whose Team tag matches the Team tag on the administrator's own IAM Identity Center session.\n\nWhich TWO actions should the team take? (Choose TWO.)",
+      "options": {
+        "A": "Create interface VPC endpoints for ssm, ssmmessages and ec2messages, and give the instances an instance profile with the AmazonSSMManagedInstanceCore policy.",
+        "B": "Allow ssm:StartSession on instances only when the ssm:resourceTag/Team condition key equals ${aws:PrincipalTag/Team}, along with the actions needed to resume and end the administrator's own sessions.",
+        "C": "Add an inbound rule to every instance's security group that allows port 443 from the VPC CIDR so that Session Manager can open connections to the instances.",
+        "D": "Create an EC2 Instance Connect Endpoint in each private subnet and allow ec2-instance-connect:SendSSHPublicKey on all instances for every administrator group.",
+        "E": "Create a separate Session Manager document for each team that lists the instance IDs the team may connect to, and share each document with that team's accounts."
+      },
+      "correct": [
+        "A",
+        "B"
+      ],
+      "choose": 2,
+      "explanation": "Without internet access, the SSM Agent reaches Systems Manager through interface endpoints for ssm, ssmmessages and ec2messages, and the instance needs an instance profile with the core managed policy. For access control, ssm:StartSession supports the ssm:resourceTag condition key, and comparing it with the principal's tag gives each administrator access only to their team's instances.",
+      "whyWrong": {
+        "C": "The agent makes outbound connections, so instances need no inbound rules. Only the endpoint's security group must allow 443 from the instances.",
+        "D": "Instance Connect still uses SSH on port 22, and this policy lets every administrator reach every instance.",
+        "E": "Session documents define what a session does, not which instances a user can reach, and static instance ID lists go stale."
+      }
+    },
+    {
+      "id": "d6a-050",
+      "domain": 6,
+      "topic": "kms:ViaService condition in a key policy",
+      "question": "A customer managed KMS key in us-east-1 encrypts an S3 bucket with SSE-KMS and the EBS volumes of an application. The application role needs to read objects and use the volumes. The security team wants this key usable only when S3 or EC2 in us-east-1 call KMS on the role's behalf. The role must not be able to call kms:Decrypt directly, for example from the CLI, on data keys or ciphertext it has copied.\n\nWhich key policy condition meets this requirement?",
+      "options": {
+        "A": "A Bool condition on aws:ViaAWSService set to true on the statement that allows the role to use the key, so only calls made through an AWS service are accepted.",
+        "B": "A StringEquals condition on kms:CallerAccount set to the application's account ID on the statement that allows the application role to use the key.",
+        "C": "A StringEquals condition on kms:ViaService with the values s3.us-east-1.amazonaws.com and ec2.us-east-1.amazonaws.com.",
+        "D": "A StringEquals condition on aws:SourceVpce set to the ID of the KMS interface VPC endpoint in the application VPC that the instances use to reach KMS."
+      },
+      "correct": [
+        "C"
+      ],
+      "choose": 1,
+      "explanation": "kms:ViaService limits use of the key to requests that named AWS services make on the principal's behalf, in a named Region. Direct calls from the CLI or SDK have no ViaService value, so they are denied.",
+      "whyWrong": {
+        "A": "This allows any AWS service to use the key on the role's behalf, not only S3 and EC2, so it is less tight than naming the services.",
+        "B": "It checks only which account is calling. The role could still call Decrypt directly.",
+        "D": "Requests that S3 and EBS make to KMS don't go through the application's VPC endpoint, so this would break them, and it doesn't stop direct calls from inside the VPC."
+      }
+    }
+  ]
+}

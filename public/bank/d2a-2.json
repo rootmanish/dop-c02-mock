@@ -1,0 +1,569 @@
+{
+  "title": "Domain 2 drill A2 – 25 questions",
+  "questions": [
+    {
+      "id": "d2a-026",
+      "domain": 2,
+      "topic": "SCP allow lists and FullAWSAccess",
+      "question": "A company uses AWS Organizations with all features turned on. The default FullAWSAccess SCP is attached to the root, to every OU and to every account. To limit a Sandbox OU to a few services, an administrator created an SCP named AllowApprovedServices that allows only ec2:*, s3:*, lambda:* and cloudwatch:*, and attached it to the Sandbox OU.\n\nA week later, users in Sandbox accounts can still use Amazon SageMaker and Amazon Redshift. The company wants to keep the allow-list approach and must not affect other OUs. What should the administrator do?",
+      "options": {
+        "A": "Detach FullAWSAccess from the Sandbox OU so that AllowApprovedServices is the only SCP that allows actions at that level.",
+        "B": "Attach AllowApprovedServices to the organization root as well, because allow-list SCPs only take effect when they are attached at the root of the organization.",
+        "C": "Attach AllowApprovedServices directly to each Sandbox account too, because SCPs attached to an OU are only advisory until they are attached to the accounts.",
+        "D": "Add an explicit Deny for sagemaker:* and redshift:* to AllowApprovedServices, because allow-list SCPs can't restrict services without explicit deny statements."
+      },
+      "correct": [
+        "A"
+      ],
+      "choose": 1,
+      "explanation": "At each level of the organization, an action must be allowed by at least one attached SCP. FullAWSAccess on the Sandbox OU still allows everything, so the allow-list adds no limit. Detaching it makes AllowApprovedServices the only allow at that level, and Sandbox accounts are then limited to the approved services.",
+      "whyWrong": {
+        "B": "Attaching it at the root would limit every OU in the organization, which the company must avoid.",
+        "C": "OU-level SCPs are fully enforced. The accounts also have FullAWSAccess, so this changes nothing.",
+        "D": "This turns it into a deny list that blocks only two services. Every other unapproved service would still be allowed."
+      }
+    },
+    {
+      "id": "d2a-027",
+      "domain": 2,
+      "topic": "Requiring cost tags with tag policies and SCPs",
+      "question": "A finance team requires every Amazon EC2 instance and Amazon EBS volume in the Workloads OU to have a CostCenter tag. The value must be one of 12 approved codes, with exactly the right capitalization for the key and the value. Today some instances are launched with no CostCenter tag at all, and others use keys like costcenter or values that aren't approved.\n\nThe company wants launches without the tag to be blocked, and unapproved values to be rejected. Which combination of actions meets these requirements? (Choose TWO.)",
+      "options": {
+        "A": "Rely on a tag policy alone that defines the CostCenter key, because enforcing the key in the tag policy also blocks any instance launch that has no CostCenter tag.",
+        "B": "Attach a tag policy to the Workloads OU that defines the CostCenter key with its capitalization and the 12 approved values, and turns on enforcement for EC2 instances and volumes.",
+        "C": "Deploy the AWS Config required-tags managed rule to every account, with an automatic remediation that stops any instance that is missing the CostCenter tag.",
+        "D": "Attach an SCP to the Workloads OU that denies ec2:RunInstances and ec2:CreateVolume when the aws:RequestTag/CostCenter condition key is null.",
+        "E": "Attach an IAM permissions boundary to every role in the Workloads accounts that allows ec2:RunInstances only when a CostCenter tag is included in the request."
+      },
+      "correct": [
+        "B",
+        "D"
+      ],
+      "choose": 2,
+      "explanation": "A tag policy standardizes the key's capitalization and the allowed values, and enforcement rejects tagging operations with non-compliant values. A tag policy doesn't stop a resource from being created with no tag at all. An SCP with a Null condition on aws:RequestTag/CostCenter blocks those untagged launches.",
+      "whyWrong": {
+        "A": "Tag policies check the tags you apply. A launch request with no CostCenter tag is not blocked by the tag policy.",
+        "C": "AWS Config is detective. The untagged instance is still launched before it is stopped.",
+        "E": "Boundaries must be attached to every role in every account and can be skipped by admins who create roles without them. An SCP does it once at the OU."
+      }
+    },
+    {
+      "id": "d2a-028",
+      "domain": 2,
+      "topic": "Organizations backup policies",
+      "question": "A company has 60 accounts in a Prod OU. Compliance rules say that every Amazon RDS database and Amazon EBS volume tagged backup=daily must be backed up every day and kept for 35 days. A central team must own the backup schedule. Administrators in the member accounts must not be able to change or delete the backup plan, and new accounts in the OU must be covered automatically.\n\nWhich solution meets these requirements with the LEAST operational overhead?",
+      "options": {
+        "A": "Deploy an AWS::Backup::BackupPlan and a tag-based selection to every account in the Prod OU with a service-managed StackSet that has automatic deployment turned on.",
+        "B": "Create one backup plan in a central backup account with a tag-based resource selection, and give the plan's IAM role permission to back up resources in every Prod account.",
+        "C": "Create an AWS Organizations backup policy with the daily schedule, 35-day retention and a backup=daily tag selection, and attach it to the Prod OU.",
+        "D": "Deploy Amazon Data Lifecycle Manager policies to each account that snapshot tagged EBS volumes and RDS databases daily and delete snapshots after 35 days."
+      },
+      "correct": [
+        "C"
+      ],
+      "choose": 1,
+      "explanation": "An Organizations backup policy creates AWS Backup plans in every account in the OU it is attached to, including new accounts. Member accounts can see the plan but can't edit or delete it. The central team changes the schedule in one place.",
+      "whyWrong": {
+        "A": "Plans created by a StackSet are normal resources, so local administrators could change or delete them.",
+        "B": "A backup plan can only protect resources in its own account.",
+        "D": "Data Lifecycle Manager handles EBS snapshots and AMIs, not RDS, and local administrators could change the policies."
+      }
+    },
+    {
+      "id": "d2a-029",
+      "domain": 2,
+      "topic": "AI services opt-out policies",
+      "question": "A legal team requires that content processed by AWS AI services, such as Amazon Rekognition, Amazon Comprehend and Amazon Transcribe, must not be stored or used by AWS to improve those services. This applies to every current and future account in the organization. OU administrators must not be able to override the setting for their accounts.\n\nThe teams must still be able to use the services. Which solution meets these requirements?",
+      "options": {
+        "A": "Attach an SCP at the organization root that denies all actions for the AI services unless the request includes a condition key that marks the data as opted out.",
+        "B": "Attach an AI services opt-out policy to the organization root that sets the default to opt out for all services and doesn't allow child policies to change it.",
+        "C": "Open an AWS Support case from each account asking AWS to opt that account out of AI service data use, and repeat this as part of the new account checklist.",
+        "D": "Attach an AI services opt-out policy to each OU with the default set to opt out, and let each OU administrator add their own child policies for individual services."
+      },
+      "correct": [
+        "B"
+      ],
+      "choose": 1,
+      "explanation": "AI services opt-out policies are an Organizations policy type. Attached at the root with the default set to opt out, they apply to every account, including new ones. Using @@operators_allowed_for_child_policies set to @@none stops lower-level policies from changing it, while the services stay usable.",
+      "whyWrong": {
+        "A": "SCPs control whether actions are allowed. They can't set data-use preferences, and there is no such condition key.",
+        "C": "This is manual, is easily missed for new accounts and gives no central control.",
+        "D": "Letting OU administrators add child policies allows them to override the opt-out, which is not allowed."
+      }
+    },
+    {
+      "id": "d2a-030",
+      "domain": 2,
+      "topic": "Organization-wide AWS Config aggregator",
+      "question": "A company has AWS Config recording turned on in all 120 accounts and in four Regions. The security team works from a dedicated Audit member account. They need a single view of the configuration and compliance data for every account in the organization, including new accounts as they join. The management account must not be used for daily work, and the team wants the LEAST operational overhead.\n\nWhich steps should the team take? (Choose TWO.)",
+      "options": {
+        "A": "From the management account, register the Audit account as a delegated administrator for AWS Config aggregation.",
+        "B": "Create an aggregator in the Audit account that lists all 120 account IDs as sources, and accept the authorization request in each source account and Region.",
+        "C": "Turn on AWS Config only in the management account, because it records the configuration of resources in every member account in the organization.",
+        "D": "Turn on AWS Security Hub in every account, because Security Hub is the only service that can combine AWS Config data from more than one account.",
+        "E": "In the Audit account, create an organization aggregator that covers all Regions, using an IAM role with the AWSConfigRoleForOrganizations managed policy."
+      },
+      "correct": [
+        "A",
+        "E"
+      ],
+      "choose": 2,
+      "explanation": "An organization aggregator collects Config data from every account in the organization automatically, including new accounts, with no per-account authorization. It can run in a member account once the management account registers that account as a delegated administrator for Config.",
+      "whyWrong": {
+        "B": "An account-based aggregator needs a manual source list and authorizations, and misses new accounts until someone adds them.",
+        "C": "AWS Config records only the resources in the account and Region where it runs.",
+        "D": "Security Hub can aggregate findings, but Config aggregators are the native way to view Config data across accounts."
+      }
+    },
+    {
+      "id": "d2a-031",
+      "domain": 2,
+      "topic": "Resource control policies for a data perimeter",
+      "question": "A company wants a data perimeter: Amazon S3 buckets in any member account must only be accessible by principals that belong to the company's organization. Developers sometimes write bucket policies that grant a partner's AWS account access, and these grants must not work. AWS services that act on the company's behalf, such as CloudTrail delivering logs, must keep working.\n\nThe control must be central and must apply even if a bucket policy allows the access. Which solution meets these requirements?",
+      "options": {
+        "A": "Attach an SCP to all OUs that denies s3:PutBucketPolicy, so developers can no longer write bucket policies that grant access to accounts outside the organization.",
+        "B": "Attach an SCP to all OUs that denies s3:* when aws:PrincipalOrgID does not match the organization ID, so outside principals are blocked from every bucket.",
+        "C": "Turn on IAM Access Analyzer with the organization as the zone of trust, and send its external-access findings for S3 buckets to the security team for review.",
+        "D": "Attach a resource control policy that denies s3:* when aws:PrincipalOrgID does not match the organization ID and aws:PrincipalIsAWSService is false."
+      },
+      "correct": [
+        "D"
+      ],
+      "choose": 1,
+      "explanation": "Resource control policies (RCPs) set the maximum permissions on resources in member accounts, whoever is calling. A deny for principals outside the organization overrides any bucket policy grant. The aws:PrincipalIsAWSService exception keeps AWS service deliveries working.",
+      "whyWrong": {
+        "A": "It blocks every bucket policy change, including valid ones, and does nothing about grants that already exist.",
+        "B": "SCPs only limit principals in your own organization. They have no effect on calls from a partner's account.",
+        "C": "Access Analyzer only finds and reports external access. It doesn't block it."
+      }
+    },
+    {
+      "id": "d2a-032",
+      "domain": 2,
+      "topic": "VPC sharing with AWS RAM",
+      "question": "A central network team manages a VPC in a network account, including its route tables, network ACLs, NAT gateways and AWS Direct Connect connections. Application teams in 25 accounts in the Workloads OU must launch EC2 instances and Lambda functions into subnets of this VPC. Application teams must not be able to change the VPC's routing or network ACLs.\n\nThe company wants to avoid per-account invitations and avoid running a separate VPC for each account. Which solution meets these requirements?",
+      "options": {
+        "A": "Create a VPC in each application account and peer it to the central VPC, then add peering routes to the central route tables so traffic can use the NAT and Direct Connect paths.",
+        "B": "Create a VPC in each application account, attach every VPC to a transit gateway owned by the network account, and route outbound traffic through the central VPC.",
+        "C": "Turn on resource sharing with AWS Organizations in AWS RAM, then share the VPC's subnets from the network account with the Workloads OU.",
+        "D": "Turn on resource sharing with AWS Organizations in AWS RAM, then share the whole VPC from the network account with the Workloads OU as a single resource."
+      },
+      "correct": [
+        "C"
+      ],
+      "choose": 1,
+      "explanation": "With VPC sharing, the owner shares subnets through AWS RAM. Participant accounts launch resources into the shared subnets but can't change the VPC, subnets, routes or network ACLs. With Organizations sharing turned on, shares to an OU take effect without invitations.",
+      "whyWrong": {
+        "A": "This creates a VPC per account and complex peering, which the company wants to avoid. Peering also doesn't allow transit to the central NAT or Direct Connect.",
+        "B": "It works but still means a VPC per account plus transit gateway costs and routing to manage.",
+        "D": "AWS RAM shares subnets, not a whole VPC."
+      }
+    },
+    {
+      "id": "d2a-033",
+      "domain": 2,
+      "topic": "Service Catalog TagOptions",
+      "question": "A company offers 40 AWS Service Catalog products across three portfolios. Every provisioned resource must have a Department tag and an Environment tag, and users must choose the values from approved lists instead of typing free text. The governance team wants to maintain the allowed values in one place and reuse them across all products and portfolios.\n\nWhich solution meets these requirements?",
+      "options": {
+        "A": "Create TagOptions for the approved Department and Environment values in the Service Catalog TagOption library, and associate them with the portfolios.",
+        "B": "Attach an AWS Organizations tag policy that lists the approved values, because Service Catalog reads tag policies and shows their values as choices during launch.",
+        "C": "Add a Department parameter and an Environment parameter with AllowedValues to all 40 product templates, and apply them as tags inside each template.",
+        "D": "Add a launch constraint to each product with an IAM role whose policy allows tagging only with approved Department and Environment values."
+      },
+      "correct": [
+        "A"
+      ],
+      "choose": 1,
+      "explanation": "The TagOption library stores key-value pairs centrally. Associated with a portfolio or product, they appear as choices when users launch, and Service Catalog applies them as tags to the provisioned resources. Change the library once and every associated product uses the new values.",
+      "whyWrong": {
+        "B": "Tag policies check tag values, but Service Catalog doesn't show them as launch choices.",
+        "C": "This works, but the allowed values are copied into 40 templates and every change needs 40 product updates.",
+        "D": "Launch constraints set the role used to provision. Users would get errors instead of a list of choices, and it's 40 copies again."
+      }
+    },
+    {
+      "id": "d2a-034",
+      "domain": 2,
+      "topic": "Deprecating Service Catalog product versions",
+      "question": "An administrator publishes version 2.0 of a Service Catalog product that fixes a security issue. About 200 provisioned products are still running version 1.0. The administrator wants to:\n\n- stop anyone from launching new provisioned products from version 1.0,\n- still let owners of existing 1.0 provisioned products update them, including moving them to 2.0,\n- keep version 1.0 visible so its history is clear.\n\nWhich action meets these requirements?",
+      "options": {
+        "A": "Set the Active flag of version 1.0 to false so it is no longer offered when users launch a new provisioned product from the portfolio.",
+        "B": "Set the guidance of version 1.0 to DEPRECATED.",
+        "C": "Delete version 1.0 from the product. Provisioned products that were launched from it keep running and are moved to version 2.0 automatically.",
+        "D": "Create version 2.0 as a separate new product in the portfolio, and remove the old product from the portfolio so users can only launch the new one."
+      },
+      "correct": [
+        "B"
+      ],
+      "choose": 1,
+      "explanation": "A version whose guidance is DEPRECATED can't be used to launch new provisioned products, but existing provisioned products on that version can still be updated. The version stays visible to users with the deprecated label.",
+      "whyWrong": {
+        "A": "An inactive version is hidden from users, and they can't launch or update provisioned products from it.",
+        "C": "Deleting the version doesn't move provisioned products to 2.0, and the history is lost.",
+        "D": "Existing provisioned products belong to the old product, so they can't simply update to a version of a different product."
+      }
+    },
+    {
+      "id": "d2a-035",
+      "domain": 2,
+      "topic": "Service Catalog template constraints",
+      "question": "A Service Catalog product launches an EC2-based application. Its template has an InstanceType parameter. The same product is shared through two portfolios: a Development portfolio and a Production portfolio. Developers launching from the Development portfolio must only be able to choose t3.medium or t3.large. Production users must also be able to choose m6i instance types.\n\nThe company wants to keep a single product and template. Which solution meets these requirements?",
+      "options": {
+        "A": "Set AllowedValues on the InstanceType parameter in the template to the three t3 and m6i choices, and rely on IAM to stop developers from choosing m6i sizes.",
+        "B": "Add a launch constraint in the Development portfolio whose IAM role denies ec2:RunInstances unless the ec2:InstanceType condition key is t3.medium or t3.large.",
+        "C": "Attach an SCP to the development accounts that denies ec2:RunInstances for any instance type other than t3.medium or t3.large in every Region.",
+        "D": "Add a template constraint to the product in the Development portfolio that limits the InstanceType parameter to t3.medium and t3.large."
+      },
+      "correct": [
+        "D"
+      ],
+      "choose": 1,
+      "explanation": "Template constraints narrow the allowed values of product parameters for one product in one portfolio. The Development portfolio can restrict InstanceType while the Production portfolio uses the template's full list, with one product and one template.",
+      "whyWrong": {
+        "A": "AllowedValues in the template apply in both portfolios, and IAM rules on parameter choices are not how Service Catalog limits them.",
+        "B": "It blocks the launch only after it starts, with an error instead of a limited list. Launch constraints exist to set the provisioning role.",
+        "C": "It affects every EC2 launch in those accounts, not just this product, and users would still see m6i choices."
+      }
+    },
+    {
+      "id": "d2a-036",
+      "domain": 2,
+      "topic": "State Manager associations for agent configuration",
+      "question": "A company runs about 800 EC2 instances tagged Env=prod. All of them must have the Amazon CloudWatch agent installed and running with the configuration stored in a Parameter Store parameter. Instances are added often by Auto Scaling, and sometimes engineers change the agent configuration by hand on an instance.\n\nThe company wants new instances to be configured soon after launch, and any drift to be corrected within 30 minutes, with the LEAST custom code. Which solution meets these requirements?",
+      "options": {
+        "A": "Create an EventBridge rule for EC2 instance launches that runs a Run Command document on each new instance to install the agent and load the configuration.",
+        "B": "Create a weekly maintenance window with a Run Command task that targets the Env=prod tag and installs the agent and loads the configuration on every instance.",
+        "C": "Create State Manager associations that target the Env=prod tag, install the agent with AWS-ConfigureAWSPackage, and apply the configuration with AmazonCloudWatch-ManageAgent on a 30-minute schedule.",
+        "D": "Add commands to the launch template's user data that install the CloudWatch agent and load the agent configuration from the Parameter Store parameter when each new instance first boots."
+      },
+      "correct": [
+        "C"
+      ],
+      "choose": 1,
+      "explanation": "A State Manager association keeps targeted instances in a defined state. It runs when a new instance matches the tag and then again on its schedule, so manual changes are corrected within 30 minutes. AWS-provided documents handle the install and configuration, so no custom code is needed.",
+      "whyWrong": {
+        "A": "This only runs at launch, so manual drift is never corrected.",
+        "B": "A weekly run leaves new instances unconfigured and drift uncorrected for days.",
+        "D": "User data runs only on first boot, so it never fixes later drift."
+      }
+    },
+    {
+      "id": "d2a-037",
+      "domain": 2,
+      "topic": "Parameter Store advanced tier and expiration policies",
+      "question": "An application reads a 6 KB certificate bundle from AWS Systems Manager Parameter Store. The bundle must be replaced every 90 days. The operations team must get an email 15 days before the bundle is due to expire, and the parameter should be deleted automatically on its expiry date so stale certificates can't be used. The value must stay in Parameter Store.\n\nWhich actions meet these requirements? (Choose TWO.)",
+      "options": {
+        "A": "Store the bundle as a Standard tier parameter and attach Expiration and ExpirationNotification parameter policies to it.",
+        "B": "Store the bundle as an Advanced tier parameter and attach an Expiration policy and an ExpirationNotification policy set to 15 days before expiry.",
+        "C": "Create an EventBridge rule that matches Parameter Store policy action events for the parameter and sends them to an Amazon SNS topic that emails the team.",
+        "D": "Split the bundle into two 3 KB Standard tier parameters, and attach the Expiration and ExpirationNotification policies to the first of the two parameters.",
+        "E": "Turn on AWS Config recording for SSM parameters and create a Config rule that sends an SNS email when a parameter's last modified date is older than 75 days."
+      },
+      "correct": [
+        "B",
+        "C"
+      ],
+      "choose": 2,
+      "explanation": "A value over 4 KB needs the Advanced tier, which supports up to 8 KB and parameter policies. An Expiration policy deletes the parameter on its date, and an ExpirationNotification policy emits an event before that. An EventBridge rule routes the event to SNS for the email.",
+      "whyWrong": {
+        "A": "Standard parameters are limited to 4 KB and don't support parameter policies.",
+        "D": "Standard parameters still can't have policies, and splitting the bundle makes the application more complex.",
+        "E": "This is a custom workaround that does not delete the parameter on its expiry date."
+      }
+    },
+    {
+      "id": "d2a-038",
+      "domain": 2,
+      "topic": "Parameter Store hierarchies and path-based access",
+      "question": "A payments service has about 60 configuration values per environment, including database passwords stored as SecureString parameters. Developers add new values often. At startup, the production service must load all of its values in as few calls as possible, and it must not be able to read any development or staging values. New values must be picked up without code or IAM changes.\n\nWhich design meets these requirements?",
+      "options": {
+        "A": "Name parameters under a hierarchy such as /payments/prod/. Load them with GetParametersByPath using Recursive and WithDecryption. Allow the role to read only the /payments/prod path, plus kms:Decrypt on the key.",
+        "B": "Name parameters with a flat prefix such as payments-prod-db-url, keep a list of names in the code, and load them with GetParameters in batches of 10 names per call.",
+        "C": "Store all 60 values as one JSON document in a single SecureString parameter per environment, and load it with one GetParameter call with WithDecryption.",
+        "D": "Tag each parameter with App=payments and Env=prod, call DescribeParameters with a tag filter at startup, and then call GetParameter for each name it returns."
+      },
+      "correct": [
+        "A"
+      ],
+      "choose": 1,
+      "explanation": "Hierarchical names let one GetParametersByPath call (with pagination) return every value under /payments/prod/, including new ones, and WithDecryption returns SecureString values in plain text. An IAM policy scoped to the prod path, plus kms:Decrypt, keeps other environments out.",
+      "whyWrong": {
+        "B": "Every new value needs a code change to add its name, and flat names make path-based IAM harder.",
+        "C": "A Standard parameter holds only 4 KB (8 KB in the Advanced tier), and mixing all values in one document makes every change risky.",
+        "D": "It takes many API calls and risks throttling at startup, and tag-based reads are harder to scope with IAM."
+      }
+    },
+    {
+      "id": "d2a-039",
+      "domain": 2,
+      "topic": "Systems Manager Inventory with resource data sync",
+      "question": "A security team must be able to run SQL queries to find which managed instances have a specific version of an installed package, such as openssl. There are about 3,000 managed EC2 instances in 25 accounts and four Regions. The results must come from one central location, and the data must refresh at least daily.\n\nWhich solution meets these requirements with the LEAST custom code?",
+      "options": {
+        "A": "Run a daily Run Command script on all instances that lists the installed packages and their versions and sends the output to a central CloudWatch Logs log group, then query the log group with Logs Insights.",
+        "B": "Have an engineer open Fleet Manager in each account and Region once a day, export each instance's software list to CSV, and upload the files to a shared S3 bucket.",
+        "C": "Use Patch Manager patch compliance reports in each account, and copy the reports into a central S3 bucket that the security team can query with Amazon Athena.",
+        "D": "Collect software inventory with Systems Manager Inventory in every account and Region, send it to a central S3 bucket with resource data sync, and query it with Amazon Athena."
+      },
+      "correct": [
+        "D"
+      ],
+      "choose": 1,
+      "explanation": "Inventory collects installed applications and versions on a schedule. Resource data sync writes inventory from many accounts and Regions to one S3 bucket in a format that Athena can query with SQL. Everything is built in, with no scripts.",
+      "whyWrong": {
+        "A": "This is a custom script and log parsing job, and Logs Insights isn't SQL over structured inventory data.",
+        "B": "This is manual daily work across 100 account-Region pairs.",
+        "C": "Patch compliance shows patch status, not a full list of installed packages and their versions."
+      }
+    },
+    {
+      "id": "d2a-040",
+      "domain": 2,
+      "topic": "Systems Manager Distributor packages",
+      "question": "A company must install a third-party endpoint security agent on 1,500 Windows and Linux EC2 instances. The vendor supplies a different installer for each platform plus install and uninstall scripts, and releases a new version every quarter. The operations team wants to version the agent, roll out new versions in a controlled way, uninstall it cleanly when needed and keep it installed on new instances.\n\nWhich solution meets these requirements with the LEAST operational overhead?",
+      "options": {
+        "A": "Upload the installers to an S3 bucket, and write Run Command shell and PowerShell scripts that download and run the right installer for each OS when a new version is released.",
+        "B": "Create a Systems Manager Distributor package with the installers and scripts for each platform, and install it with a State Manager association that uses AWS-ConfigureAWSPackage.",
+        "C": "Bake the agent into the golden AMIs for Windows and Linux, and rebuild every AMI and replace every instance each time the vendor releases a new version.",
+        "D": "Create EC2 Image Builder components for the agent, and run the Image Builder pipeline against the running instances so that they install each new version."
+      },
+      "correct": [
+        "B"
+      ],
+      "choose": 1,
+      "explanation": "Distributor packages software for several platforms with its install and uninstall scripts, and keeps versions. AWS-ConfigureAWSPackage installs, updates or uninstalls a chosen version, and a State Manager association keeps it on new instances.",
+      "whyWrong": {
+        "A": "You'd build your own versioning, OS detection and uninstall handling in scripts.",
+        "C": "Golden AMIs help new instances, but replacing 1,500 instances every quarter for an agent update is heavy.",
+        "D": "Image Builder builds images and containers. It doesn't install software on running instances."
+      }
+    },
+    {
+      "id": "d2a-041",
+      "domain": 2,
+      "topic": "Session Manager logging and encryption",
+      "question": "A company is replacing SSH bastion hosts with AWS Systems Manager Session Manager. Requirements:\n\n- no inbound ports open on the instances,\n- the full input and output of every session saved to an encrypted S3 bucket and streamed to CloudWatch Logs,\n- session data encrypted in transit with a customer managed AWS KMS key.\n\nThe instances already run a current SSM Agent and can reach Systems Manager. Which actions are required? (Choose TWO.)",
+      "options": {
+        "A": "Configure the Session Manager preferences to send session logs to the S3 bucket and the CloudWatch Logs log group, and turn on KMS encryption with the customer managed key.",
+        "B": "Turn on CloudTrail data events for Systems Manager so that the commands typed in each session and their output are recorded in the CloudTrail log files.",
+        "C": "Add a security group rule that allows inbound TCP 443 from the Systems Manager service endpoints so that Session Manager can open sessions to each instance.",
+        "D": "Grant the instance profile permission to write to the S3 bucket and log group, and kms:Decrypt on the customer managed key.",
+        "E": "Allow inbound TCP 22 from the Systems Manager service only, because Session Manager uses SSH underneath to connect the session to the instance."
+      },
+      "correct": [
+        "A",
+        "D"
+      ],
+      "choose": 2,
+      "explanation": "Session Manager preferences set the session log destinations and the KMS key used to encrypt session data. The SSM Agent on the instance writes the logs and decrypts session data, so the instance profile needs permission on the bucket, the log group and the key. No inbound rules are needed because the agent connects outbound.",
+      "whyWrong": {
+        "B": "CloudTrail records the StartSession API call, not what is typed or shown in the session.",
+        "C": "The agent makes outbound connections. No inbound rule is needed.",
+        "E": "Session Manager doesn't need SSH or port 22."
+      }
+    },
+    {
+      "id": "d2a-042",
+      "domain": 2,
+      "topic": "Session Manager port forwarding to a remote host",
+      "question": "Developers need to run SQL queries from their laptops against an Amazon RDS for PostgreSQL instance in a private subnet. The company has removed its bastion hosts, does not allow inbound SSH and will not make the database publicly accessible. A small EC2 instance in the same VPC is already a Systems Manager managed node, and its security group can reach the database on port 5432.\n\nWhich steps are required so developers can use their local SQL client? (Choose TWO.)",
+      "options": {
+        "A": "Start a Session Manager session with the AWS-StartPortForwardingSession document to the EC2 instance, setting portNumber to 5432 and localPortNumber to 5432 on the developer's laptop.",
+        "B": "Make the DB instance publicly accessible, and add a security group rule that allows port 5432 only from the office's public IP address range.",
+        "C": "Start a session with the AWS-StartPortForwardingSessionToRemoteHost document to the EC2 instance, with host set to the RDS endpoint, portNumber 5432 and a local port.",
+        "D": "Install the SSM Agent on the RDS instance through a custom option group, and start a Session Manager session to the database instance directly.",
+        "E": "Grant the developers ssm:StartSession on the EC2 instance and on the port forwarding document, and install the Session Manager plugin for the AWS CLI on their laptops."
+      },
+      "correct": [
+        "C",
+        "E"
+      ],
+      "choose": 2,
+      "explanation": "AWS-StartPortForwardingSessionToRemoteHost uses a managed node as a hop. It forwards a local port on the developer's laptop to a host and port the node can reach, here the RDS endpoint. No inbound ports or SSH are needed. Developers also need IAM permission to start the session with that document, and the Session Manager plugin, which the AWS CLI uses for port forwarding sessions.",
+      "whyWrong": {
+        "A": "This document forwards to a port on the instance itself, where nothing listens on 5432.",
+        "B": "The company does not allow the database to be publicly accessible.",
+        "D": "You can't install the SSM Agent on Amazon RDS or start a session to it."
+      }
+    },
+    {
+      "id": "d2a-043",
+      "domain": 2,
+      "topic": "Default Host Management Configuration",
+      "question": "Many teams launch EC2 instances in an account, and many instances have no instance profile or use team-specific profiles without Systems Manager permissions. The operations team wants every instance in the account and Region to become a Systems Manager managed node automatically. The team must not modify the teams' existing instance profiles or roles.\n\nAll instances use recent AMIs with a current SSM Agent and require IMDSv2. Which solution meets these requirements with the LEAST operational overhead?",
+      "options": {
+        "A": "Turn on Default Host Management Configuration in Systems Manager for the account and Region, with an IAM role that has the AmazonSSMManagedEC2InstanceDefaultPolicy policy.",
+        "B": "Create an EventBridge rule for RunInstances that triggers a Lambda function to attach an SSM instance profile to each new instance that doesn't have one already.",
+        "C": "Use a StackSet to add the AmazonSSMManagedInstanceCore managed policy to every IAM role in the account that is used as an EC2 instance profile today.",
+        "D": "Create a hybrid activation and run the SSM Agent registration command on every EC2 instance so that the instances register as managed nodes."
+      },
+      "correct": [
+        "A"
+      ],
+      "choose": 1,
+      "explanation": "Default Host Management Configuration lets Systems Manager manage EC2 instances without any instance profile permissions. Systems Manager provides credentials to the SSM Agent using the role you configure. It covers every instance in the account and Region that meets the agent and IMDSv2 requirements.",
+      "whyWrong": {
+        "B": "This is custom code, and it can't help instances that already have a team-specific profile without SSM permissions.",
+        "C": "This changes the teams' existing roles, which is not allowed, and misses roles created later.",
+        "D": "Hybrid activations are for on-premises and other non-EC2 machines, and they need manual registration on each one."
+      }
+    },
+    {
+      "id": "d2a-044",
+      "domain": 2,
+      "topic": "Organization conformance packs",
+      "question": "A compliance team wants the same set of 30 AWS Config rules, packaged as one conformance pack, deployed to every account in the organization. New accounts must get it automatically, and member account administrators must not be able to delete or change the rules. The team works from a Compliance member account. AWS Config recording is already on everywhere.\n\nWhich solution meets these requirements with the LEAST operational overhead?",
+      "options": {
+        "A": "Use a service-managed StackSet with automatic deployment to deploy an AWS::Config::ConformancePack resource to every account in the organization.",
+        "B": "Create an organization aggregator in the Compliance account and add the 30 Config rules to the aggregator, so that the rules run in every source account.",
+        "C": "Turn on AWS Security Hub with the AWS Foundational Security Best Practices standard in every account, because it creates the same Config rules for each account.",
+        "D": "Register the Compliance account as a delegated administrator for AWS Config, and deploy the pack from it as an organization conformance pack."
+      },
+      "correct": [
+        "D"
+      ],
+      "choose": 1,
+      "explanation": "An organization conformance pack is deployed from the management account or a Config delegated administrator to every account, including new ones. Member accounts can't modify or delete the rules it creates.",
+      "whyWrong": {
+        "A": "Packs deployed this way are normal account resources, so local administrators could change or delete them.",
+        "B": "Aggregators only collect data. They don't deploy or run rules.",
+        "C": "Security Hub controls are a different rule set, not the company's 30 rules."
+      }
+    },
+    {
+      "id": "d2a-045",
+      "domain": 2,
+      "topic": "AWS Config custom policy rules with Guard",
+      "question": "A company's rule says: any Amazon DynamoDB table tagged DataClass=confidential must have point-in-time recovery turned on and must use a customer managed KMS key. Tables with other DataClass values have no extra requirements. The rule must check tables that already exist as well as new ones, whatever tool created them. The cloud team does not want to write or maintain Lambda functions.\n\nWhich solution meets these requirements?",
+      "options": {
+        "A": "Create an AWS Config custom Lambda rule that reads each table's configuration item and returns NON_COMPLIANT when the tag, recovery setting and key don't match the policy.",
+        "B": "Create an AWS Config custom policy rule written in Guard that checks the tag, the point-in-time recovery setting and the KMS key type in the table's configuration item.",
+        "C": "Turn on the dynamodb-pitr-enabled and required-tags AWS Config managed rules for all tables, and review both rules' results together each week.",
+        "D": "Create a CloudFormation Guard hook that blocks confidential tables without point-in-time recovery or a customer managed KMS key when stacks are deployed."
+      },
+      "correct": [
+        "B"
+      ],
+      "choose": 1,
+      "explanation": "Custom policy rules let you write AWS Config rules in Guard, with no Lambda function. The rule evaluates each table's configuration item, so it covers existing and new tables created by any tool, and it can express the conditional logic for confidential tables.",
+      "whyWrong": {
+        "A": "It works, but it means writing and maintaining a Lambda function, which the team wants to avoid.",
+        "C": "These managed rules can't express the condition. They check recovery on every table and don't check the key type.",
+        "D": "A hook only checks resources deployed through CloudFormation, not existing tables or tables created by other tools."
+      }
+    },
+    {
+      "id": "d2a-046",
+      "domain": 2,
+      "topic": "License Manager hard limits",
+      "question": "A company brings its own Microsoft SQL Server Enterprise licenses to EC2. Its agreement covers 96 cores in total. Several teams in different accounts launch SQL Server instances from a shared, company-built AMI. Last quarter an audit found the company had run more cores than it was licensed for.\n\nThe company wants to track license use in one place and stop new launches that would go over the limit. Which actions meet these requirements? (Choose TWO.)",
+      "options": {
+        "A": "Request a Service Quotas reduction in each account for the vCPU quota of the instance types used for SQL Server so that no account can launch more than its share.",
+        "B": "Create an AWS Config rule that counts the cores of running SQL Server instances and sends an SNS email when the total goes over 96.",
+        "C": "In AWS License Manager, create a license configuration that counts cores, set the limit to 96 and turn on the hard limit.",
+        "D": "Create an EventBridge rule that runs a Lambda function on RunInstances, which sums the cores of tagged SQL Server instances and terminates the new instance if the total goes over 96.",
+        "E": "Associate the license configuration with the SQL Server AMI, and share the configuration with the other accounts in the organization through License Manager."
+      },
+      "correct": [
+        "C",
+        "E"
+      ],
+      "choose": 2,
+      "explanation": "A License Manager license configuration counts usage in cores (or vCPUs, sockets or instances). With a hard limit, launches that would go over it are blocked. Associating it with the AMI tracks every launch from that AMI automatically, and sharing it across the organization gives one central count.",
+      "whyWrong": {
+        "A": "vCPU quotas apply to all workloads, not just SQL Server, and can't be split into a shared license pool.",
+        "B": "AWS Config only alerts after the limit is passed. It doesn't stop the launch.",
+        "D": "The instance is already running, and licensed, before it is terminated, and the code is yours to maintain."
+      }
+    },
+    {
+      "id": "d2a-047",
+      "domain": 2,
+      "topic": "Moving from launch configurations to launch templates",
+      "question": "An older Auto Scaling group uses a launch configuration with one On-Demand instance type. The company wants to cut costs by running 70% of capacity on Spot Instances across several instance types with the capacity-optimized allocation strategy, keeping a base of On-Demand Instances. It also wants to use the newest instance families.\n\nWhich solution meets these requirements with the LEAST operational overhead?",
+      "options": {
+        "A": "Create a launch template from the launch configuration, then update the Auto Scaling group to use a mixed instances policy with several instance types, an On-Demand base and capacity-optimized Spot allocation.",
+        "B": "Create a second launch configuration with a SpotPrice set, create a second Auto Scaling group from it, and divide the load balancer target group between the two groups.",
+        "C": "Replace the Auto Scaling group with an EC2 Spot Fleet request that uses the existing launch configuration and a capacity-optimized allocation strategy for all its instance types.",
+        "D": "Add a SpotPrice to the existing launch configuration and add several instance types to it, so that the group can launch Spot capacity of any listed type."
+      },
+      "correct": [
+        "A"
+      ],
+      "choose": 1,
+      "explanation": "Mixed instance types, On-Demand and Spot percentages and allocation strategies need a launch template with a mixed instances policy. Launch configurations support one instance type, don't get new instance types, and AWS recommends moving to launch templates. You can copy an existing launch configuration into a launch template.",
+      "whyWrong": {
+        "B": "Two groups and a manual traffic split are more to run. Each launch configuration is still one instance type.",
+        "C": "Spot Fleet doesn't use launch configurations, and it would replace Auto Scaling features such as health checks and scaling policies.",
+        "D": "A launch configuration can only have one instance type."
+      }
+    },
+    {
+      "id": "d2a-048",
+      "domain": 2,
+      "topic": "Sharing AMIs encrypted with a customer managed key",
+      "question": "A security account builds hardened AMIs. The AMIs' EBS snapshots are encrypted with a customer managed KMS key in that account. A workload account must launch instances from these AMIs. The workload team gets launch errors when they try to use an AMI ID shared by email, and they can't see the AMI in their account.\n\nWhich actions must the security account take so the workload account can launch instances from the AMI? (Choose TWO.)",
+      "options": {
+        "A": "Copy the AMI and re-encrypt its snapshots with the AWS managed aws/ebs key, then share the copy, because the AWS managed key can be used by any account.",
+        "B": "Add the workload account ID to the AMI's launch permissions.",
+        "C": "Make the AMI public, and restrict who can use it by limiting the KMS key to principals from the workload account.",
+        "D": "Share the AMI with the workload account through AWS Resource Access Manager, choosing the EC2 image resource type and the account ID.",
+        "E": "Update the customer managed key's policy to let the workload account use the key, including kms:Decrypt, kms:DescribeKey, kms:CreateGrant and kms:ReEncrypt*."
+      },
+      "correct": [
+        "B",
+        "E"
+      ],
+      "choose": 2,
+      "explanation": "An AMI is shared by adding the account (or an organization or OU ARN) to its launch permissions. Because the snapshots are encrypted with a customer managed key, the other account must also be allowed to use that key so EC2 can decrypt or re-encrypt the volumes at launch.",
+      "whyWrong": {
+        "A": "AMIs encrypted with the AWS managed aws/ebs key can't be shared with other accounts.",
+        "C": "Encrypted AMIs can't be made public, and making them public would be insecure.",
+        "D": "AMIs are shared through launch permissions, not AWS RAM."
+      }
+    },
+    {
+      "id": "d2a-049",
+      "domain": 2,
+      "topic": "Image Builder distribution settings",
+      "question": "An EC2 Image Builder pipeline in a tooling account builds a golden AMI every week. After each build, the company needs to:\n\n- copy the AMI to three Regions,\n- allow every account in the Workloads OU to launch it,\n- update the default version of an existing launch template in two workload accounts so that new instances use the latest AMI.\n\nWhich solution meets these requirements with the LEAST custom code?",
+      "options": {
+        "A": "Subscribe a Lambda function to the pipeline's SNS notification. The function copies the AMI to each Region, adds launch permissions for the accounts and creates new launch template versions.",
+        "B": "Create an EventBridge rule that matches Image Builder image state changes and starts an SSM Automation runbook that copies the AMI and updates the templates.",
+        "C": "In the pipeline's distribution configuration, add the three Regions, grant launch permission to the Workloads OU ARN, and add launch template configurations for the two accounts with set-default-version on.",
+        "D": "Share the output AMI with the Workloads OU through AWS Resource Access Manager, and ask the workload accounts to copy it into each Region and update their own launch templates."
+      },
+      "correct": [
+        "C"
+      ],
+      "choose": 1,
+      "explanation": "Image Builder distribution settings copy the output AMI to target Regions, set launch permissions for accounts, OUs or the organization, and can create a new launch template version in target accounts and make it the default. No code is needed.",
+      "whyWrong": {
+        "A": "This rebuilds the distribution features yourself in Lambda code.",
+        "B": "A custom runbook still means building and maintaining your own logic.",
+        "D": "AMIs aren't shared through AWS RAM, and it pushes manual work onto every account."
+      }
+    },
+    {
+      "id": "d2a-050",
+      "domain": 2,
+      "topic": "EC2 declarative policies",
+      "question": "A company wants to make sure that no account in its organization can make an AMI or an EBS snapshot public, in any Region, including accounts created in the future. The setting must be applied by the service itself, so that it stays in place even if an account administrator tries to change it. The company wants the LEAST operational overhead.\n\nWhich solution meets these requirements?",
+      "options": {
+        "A": "Attach an SCP that denies ec2:ModifyImageAttribute and ec2:ModifySnapshotAttribute for every principal in member accounts, including the account administrators.",
+        "B": "Deploy AWS Config rules that detect public AMIs and snapshots, with automatic remediation that removes the public launch or create-volume permission.",
+        "C": "Use a service-managed StackSet to turn on image block public access and snapshot block public access in every account and Region through a custom resource.",
+        "D": "Attach an EC2 declarative policy to the organization root that turns on block public access for AMIs and for EBS snapshots."
+      },
+      "correct": [
+        "D"
+      ],
+      "choose": 1,
+      "explanation": "Declarative policies are an Organizations policy type that sets the configuration of a service, such as EC2, for every account and Region where it is attached. The service enforces it, account administrators can't change it, and new accounts get it automatically.",
+      "whyWrong": {
+        "A": "This blocks all AMI and snapshot sharing, including private sharing with other accounts, and it doesn't turn on block public access itself.",
+        "B": "AWS Config only reacts after an AMI or snapshot is already public.",
+        "C": "Account administrators could turn the settings off again, and the custom resource is code to maintain."
+      }
+    }
+  ]
+}

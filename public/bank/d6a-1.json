@@ -1,0 +1,509 @@
+{
+  "title": "Domain 6 drill A1 – 25 questions",
+  "questions": [
+    {
+      "id": "d6a-001",
+      "domain": 6,
+      "topic": "Session policy, boundary and SCP intersection",
+      "question": "A CI job in a member account assumes an IAM role named ci-deploy. The role's settings are:\n\n- Identity-based policy: allows s3:* on all resources.\n- Permissions boundary: allows s3:GetObject, s3:PutObject and dynamodb:*.\n- The account's OU has an SCP that allows all actions except s3:DeleteBucket.\n\nThe job calls AssumeRole and passes an inline session policy that allows s3:GetObject, s3:ListBucket and dynamodb:Query. No bucket policy or table resource policy names the role or the session.\n\nWhich actions can the resulting session perform?",
+      "options": {
+        "A": "s3:GetObject only.",
+        "B": "s3:GetObject and s3:ListBucket, because the identity-based policy allows all S3 actions and the session policy names ListBucket explicitly.",
+        "C": "s3:GetObject and dynamodb:Query, because both actions appear in the permissions boundary and in the session policy that was passed at AssumeRole time.",
+        "D": "s3:GetObject, s3:PutObject and dynamodb:Query, because a session policy adds permissions on top of the role's identity-based policy for the life of the session."
+      },
+      "correct": ["A"],
+      "choose": 1,
+      "explanation": "When there is no resource-based policy granting access, the effective permissions of a role session are the intersection of the SCP, the permissions boundary, the role's identity-based policy and the session policy. Only s3:GetObject is allowed by all four. ListBucket is missing from the boundary, and dynamodb:Query is missing from the identity-based policy.",
+      "whyWrong": {
+        "B": "The permissions boundary does not allow s3:ListBucket, so the boundary caps it out even though the other policies allow it.",
+        "C": "The identity-based policy allows only S3 actions. A boundary and a session policy can only limit permissions. They never grant anything by themselves.",
+        "D": "Session policies never add permissions. They can only reduce what the role already allows, and PutObject is not in the session policy."
+      }
+    },
+    {
+      "id": "d6a-002",
+      "domain": 6,
+      "topic": "aws:PrincipalOrgID in a shared artifact bucket",
+      "question": "A company stores approved golden configuration bundles in one S3 bucket in a shared-services account. The company has about 250 AWS accounts in AWS Organizations, and new accounts are vended every week through an account factory. Any IAM principal in any account in the organization must be able to read objects from the bucket. Principals outside the organization must never be able to read them.\n\nWhich bucket policy approach meets these requirements with the LEAST operational overhead?",
+      "options": {
+        "A": "List every account ID in the Principal element. Add an EventBridge rule on the CreateAccountResult event that invokes a Lambda function to append the new account ID to the bucket policy.",
+        "B": "Allow s3:GetObject to Principal '*' with a StringEquals condition on aws:PrincipalOrgID set to the organization ID.",
+        "C": "Allow s3:GetObject to Principal '*' with a StringEquals condition on aws:SourceAccount listing the account IDs, and refresh the list from the Organizations ListAccounts API each night.",
+        "D": "Share the bucket with the whole organization through an AWS RAM resource share, and turn on sharing with AWS Organizations so new accounts are added to the share automatically."
+      },
+      "correct": ["B"],
+      "choose": 1,
+      "explanation": "aws:PrincipalOrgID matches the organization ID of the account that owns the calling principal. One statement covers every current and future account in the organization, and principals in any other account fail the condition.",
+      "whyWrong": {
+        "A": "It works, but you now own a Lambda function, an event rule and a policy that grows toward the 20 KB bucket policy size limit.",
+        "C": "aws:SourceAccount is for service-to-service calls made on behalf of a resource. It isn't the right key for IAM principals calling S3, and the nightly refresh leaves a gap for new accounts.",
+        "D": "S3 buckets are not a resource type that AWS RAM can share."
+      }
+    },
+    {
+      "id": "d6a-003",
+      "domain": 6,
+      "topic": "Confused deputy protection on an SNS topic policy",
+      "question": "A security engineer reviews an Amazon SNS topic in account 111122223333. The topic receives S3 event notifications from a bucket named invoices-prod in the same account. The topic policy has this statement:\n\n- Effect Allow, Principal service s3.amazonaws.com, Action sns:Publish, Resource the topic ARN, no conditions.\n\nThe engineer is worried that a bucket in some other AWS account could be configured to publish its notifications to this topic.\n\nWhich change MOST securely prevents this while keeping the invoices-prod notifications working?",
+      "options": {
+        "A": "Add a StringEquals condition on aws:PrincipalOrgID with the company's organization ID, so only buckets in member accounts of the organization can publish to the topic.",
+        "B": "Change the Principal from the S3 service principal to the account root ARN arn:aws:iam::111122223333:root so that only identities in the account can publish messages.",
+        "C": "Add an ArnLike condition on aws:SourceArn for arn:aws:s3:::invoices-prod and a StringEquals condition on aws:SourceAccount for 111122223333.",
+        "D": "Add an IpAddress condition on aws:SourceIp that lists the published S3 IP ranges for the Region, taken from the ip-ranges.json file and refreshed by a scheduled Lambda function."
+      },
+      "correct": ["C"],
+      "choose": 1,
+      "explanation": "When an AWS service acts on behalf of a resource, aws:SourceArn and aws:SourceAccount identify the resource and account that triggered the call. Pinning them to the expected bucket and account stops a bucket in another account from using S3 as a confused deputy.",
+      "whyWrong": {
+        "A": "aws:PrincipalOrgID describes the calling principal. Here the caller is an AWS service principal, which has no organization ID, so the condition would block the legitimate notifications.",
+        "B": "S3 event notifications are published by the S3 service principal, not by IAM identities in the account. The notifications would stop working.",
+        "D": "S3 traffic from any customer comes from the same service IP ranges, so this does not tell your bucket apart from someone else's."
+      }
+    },
+    {
+      "id": "d6a-004",
+      "domain": 6,
+      "topic": "External ID for a SaaS vendor role",
+      "question": "A company signs up for a third-party cost and security monitoring SaaS product. The vendor asks each customer to create an IAM role that the vendor's AWS account 999988887777 can assume. The vendor serves thousands of customers from that same account, and customers type their own role ARN into the vendor's web console.\n\nThe company's security team is concerned that another vendor customer could enter the company's role ARN and trick the vendor into reading the company's data.\n\nWhat should the company do to address this concern?",
+      "options": {
+        "A": "Add a Bool condition on aws:MultiFactorAuthPresent to the role's trust policy, so that only sessions that were authenticated with MFA can assume the role.",
+        "B": "Add an IpAddress condition on aws:SourceIp to the role's trust policy that lists the NAT gateway addresses the vendor publishes for its platform.",
+        "C": "Create an IAM user with read-only access, give its access keys to the vendor, and rotate the keys every 90 days with a Secrets Manager rotation function.",
+        "D": "Add a StringEquals condition on sts:ExternalId to the role's trust policy, using the unique value that the vendor generated for the company's tenant."
+      },
+      "correct": ["D"],
+      "choose": 1,
+      "explanation": "This is the confused deputy problem. The vendor generates a unique external ID per customer and always passes the ID of the customer whose request it is serving. Another customer can't make the vendor pass the company's external ID, so the trust policy condition blocks the attempt.",
+      "whyWrong": {
+        "A": "The vendor's automation assumes the role without MFA, and MFA doesn't tell one vendor customer apart from another.",
+        "B": "Every request from the vendor, for any customer, comes from the same IP addresses, so this doesn't stop the confused deputy.",
+        "C": "Long-term access keys handed to a third party are less secure than a role, and they still don't stop the vendor from being misused."
+      }
+    },
+    {
+      "id": "d6a-005",
+      "domain": 6,
+      "topic": "Region-restriction SCP with global service exemptions",
+      "question": "A company must keep all workloads in eu-west-1 and eu-central-1. A platform engineer wrote an SCP that denies all actions when aws:RequestedRegion is not one of those two Regions and attached it to the root. Soon after, engineers reported that IAM, Amazon CloudFront, Route 53 and AWS Support calls were failing in every account. A break-glass role named OrgBreakGlass must also be allowed to work in any Region during an incident.\n\nWhich SCP design meets the requirements?",
+      "options": {
+        "A": "Keep the Deny on all actions, but change the condition to aws:SourceIp so that only requests from the company's EU office ranges are allowed, and attach it to every OU instead of the root.",
+        "B": "Deny with NotAction listing the global services (such as iam:*, cloudfront:*, route53:*, support:*, sts:*), a StringNotEquals condition on aws:RequestedRegion for the two Regions, and an ArnNotLike condition on aws:PrincipalArn for the OrgBreakGlass role.",
+        "C": "Remove the SCP and instead disable all other Regions on the Account settings page of each account, then use the IAM console to block regional STS endpoints outside Europe.",
+        "D": "Remove the SCP and attach a permissions boundary to every IAM role in every account with an Allow that has a StringEquals condition on aws:RequestedRegion for the two Regions."
+      },
+      "correct": ["B"],
+      "choose": 1,
+      "explanation": "Global services are served from a fixed Region such as us-east-1, so a blanket Region deny breaks them. Excluding them with NotAction keeps the Region guardrail for regional services. Conditions in one statement are ANDed, so the ArnNotLike condition on aws:PrincipalArn exempts the break-glass role.",
+      "whyWrong": {
+        "A": "Source IP has nothing to do with where resources are created, and the same blanket deny would still break the global services.",
+        "C": "Only opt-in Regions can be disabled. Regions that are enabled by default, such as us-east-1, can't be turned off this way.",
+        "D": "Boundaries must be attached to each role one by one, don't apply to the root user, and are easy to miss on new roles. An SCP covers every principal in the accounts."
+      }
+    },
+    {
+      "id": "d6a-006",
+      "domain": 6,
+      "topic": "aws:CalledVia for query-engine-only S3 reads",
+      "question": "Data analysts use Amazon Athena to query a data lake in S3. A compliance rule says analysts must not download objects from the data lake bucket directly with the S3 console, AWS CLI or SDKs. They must only be able to read the data through Athena queries. The analysts' IAM role currently has an identity-based policy that allows s3:GetObject and s3:ListBucket on the bucket, plus the Athena and AWS Glue permissions they need.\n\nWhich change to the S3 statement in the analysts' policy meets the requirement?",
+      "options": {
+        "A": "Add a ForAnyValue:StringEquals condition on aws:CalledVia with the value athena.amazonaws.com.",
+        "B": "Add a Bool condition on aws:ViaAWSService set to true, so the S3 permissions apply only when some AWS service calls S3 on behalf of the analysts rather than the analysts themselves.",
+        "C": "Add an ArnEquals condition on aws:SourceArn with the ARN of the analysts' Athena workgroup, so that S3 accepts reads only when they come from that specific workgroup.",
+        "D": "Add a StringEquals condition on aws:SourceVpce with the ID of the S3 gateway endpoint in the analytics VPC, so that reads are accepted only from inside the company network."
+      },
+      "correct": ["A"],
+      "choose": 1,
+      "explanation": "When Athena reads S3 using the caller's credentials (forward access sessions), it adds athena.amazonaws.com to aws:CalledVia. A direct call from the console or CLI has no CalledVia value, so the condition fails and the read is denied.",
+      "whyWrong": {
+        "B": "aws:ViaAWSService is true for any service that makes calls with the principal's credentials, so it is less precise than naming Athena.",
+        "C": "aws:SourceArn is set for service principals acting on behalf of a resource. It is not set for Athena forward access sessions, so the reads would fail.",
+        "D": "This limits the network path, but analysts on the corporate network could still download objects directly with the CLI."
+      }
+    },
+    {
+      "id": "d6a-007",
+      "domain": 6,
+      "topic": "Scoping iam:PassRole with iam:PassedToService",
+      "question": "Developers in a shared account launch EC2 instances for their applications. Application roles are created under the IAM path /app/. The account also has powerful roles under the path /admin/ that trust ec2.amazonaws.com and are used by operations automation.\n\nThe security team requires that developers can pass only /app/ roles, and only to Amazon EC2. They must not be able to pass any role to AWS Lambda, AWS Glue or other services.\n\nWhich policy statement for the developers meets these requirements?",
+      "options": {
+        "A": "Allow iam:PassRole on all roles, and change the trust policy of every /app/ role so that it trusts only ec2.amazonaws.com and no other service principal in the account.",
+        "B": "Allow iam:PassRole on all roles with a StringEquals condition on aws:CalledVia set to ec2.amazonaws.com, so that the pass is accepted only when EC2 forwards it.",
+        "C": "Allow ec2:RunInstances and ec2:AssociateIamInstanceProfile, and deny iam:GetRole on /admin/ roles so that developers can't look up their ARNs in the console.",
+        "D": "Allow iam:PassRole on arn:aws:iam::<account-id>:role/app/* with a StringEquals condition on iam:PassedToService set to ec2.amazonaws.com."
+      },
+      "correct": ["D"],
+      "choose": 1,
+      "explanation": "Scoping the Resource to the /app/ path limits which roles can be passed. The iam:PassedToService condition limits which service the role can be passed to. Together they meet both requirements.",
+      "whyWrong": {
+        "A": "Developers could still pass the /admin/ roles, which also trust EC2, to their own instances.",
+        "B": "iam:PassRole is a permission check, not an API call that a service makes for you, so aws:CalledVia is never set for it and the statement would never match.",
+        "C": "Hiding ARNs is not access control. Without a PassRole statement developers can't attach any role at all, and if one is added without limits they could pass /admin/ roles."
+      }
+    },
+    {
+      "id": "d6a-008",
+      "domain": 6,
+      "topic": "Organization-wide external access analyzer",
+      "question": "A company with 180 AWS accounts in AWS Organizations wants continuous detection of S3 buckets, KMS keys, IAM role trust policies, Lambda functions, SQS queues and Secrets Manager secrets that grant access to principals outside the organization. Sharing between accounts inside the organization is expected and should not create findings. The security team wants all findings in the security tooling account and wants new accounts covered automatically.\n\nWhich solution meets these requirements with the LEAST operational overhead?",
+      "options": {
+        "A": "Use CloudFormation StackSets with automatic deployment to create an IAM Access Analyzer account analyzer in every account and Region, and forward findings to the security account with EventBridge.",
+        "B": "Deploy the AWS Config managed rule s3-bucket-public-read-prohibited through an organization conformance pack, and aggregate the results in the security tooling account.",
+        "C": "Register the security tooling account as the delegated administrator for IAM Access Analyzer, and create an organization external access analyzer in each Region in use.",
+        "D": "Turn on Amazon Macie automated sensitive data discovery from a delegated administrator account and review the bucket-level shared access findings in the Macie console each week."
+      },
+      "correct": ["C"],
+      "choose": 1,
+      "explanation": "An analyzer with the organization as its zone of trust reports only access from outside the organization. Created in the delegated administrator account, it covers all member accounts, including new ones, and sends findings to one place.",
+      "whyWrong": {
+        "A": "Account analyzers treat other accounts in the organization as external, which creates noise for expected sharing. It also means more stacks to run.",
+        "B": "This checks only for public S3 buckets. It misses grants to specific external accounts and every other resource type.",
+        "D": "Macie is for finding sensitive data in S3. It does not analyze KMS keys, roles, queues or secrets."
+      }
+    },
+    {
+      "id": "d6a-009",
+      "domain": 6,
+      "topic": "Unused access analyzer for permission cleanup",
+      "question": "After an audit, a company must remove IAM roles that have not been used for 90 days and trim permissions that roles have but never use. The company has 120 accounts in AWS Organizations, and the security team does not want to write or maintain scripts. Findings must be visible centrally and should update as usage changes.\n\nWhich solution meets these requirements?",
+      "options": {
+        "A": "Download the IAM credential report from every account each month, load the reports into Amazon Athena, and query for entries whose last-used date is older than 90 days.",
+        "B": "Create an IAM Access Analyzer unused access analyzer for the organization in the delegated administrator account, with a 90-day tracking period.",
+        "C": "Run a scheduled Lambda function in each account that calls GenerateServiceLastAccessedDetails for every role and writes the results to a central DynamoDB table.",
+        "D": "Create a CloudTrail Lake event data store for the organization and run a saved query each week that lists roles with no AssumeRole events in the last 90 days."
+      },
+      "correct": ["B"],
+      "choose": 1,
+      "explanation": "An unused access analyzer continuously reports unused roles, unused access keys and passwords, and unused service and action-level permissions across the organization. The tracking period sets what counts as unused, and findings are central with no code to maintain.",
+      "whyWrong": {
+        "A": "The credential report covers IAM users only. It says nothing about roles or unused permissions.",
+        "C": "It can work, but it is custom code in every account, which the team wants to avoid.",
+        "D": "This is a custom query you have to maintain, and it can only find whole roles that were never assumed, not unused permissions."
+      }
+    },
+    {
+      "id": "d6a-010",
+      "domain": 6,
+      "topic": "Custom policy checks as a pipeline gate",
+      "question": "A platform team deploys IAM roles and resource policies through CloudFormation templates in a CodePipeline pipeline. The security team has approved a baseline version of each policy. They want the pipeline to fail before deployment if a pull request makes any policy grant more access than its approved baseline, or if any policy allows iam:PassRole or s3:DeleteBucket. Security reviewers should be pulled in only when one of these checks fails.\n\nWhich solution meets these requirements?",
+      "options": {
+        "A": "Add a CodeBuild action that runs IAM Access Analyzer ValidatePolicy on each policy and fails the build when any finding of type ERROR or SECURITY_WARNING is returned.",
+        "B": "Add a CodeBuild action that runs cfn-lint with its default rule set against every template and fails the build on any warning or error that the linter reports.",
+        "C": "Deploy the stacks, then use AWS Config rules with automatic remediation to detach any policy that allows iam:PassRole or s3:DeleteBucket after it is created.",
+        "D": "Add a CodeBuild action that runs IAM Access Analyzer CheckNoNewAccess against each approved baseline and CheckAccessNotGranted for the listed actions, and fails the build on a FAIL result."
+      },
+      "correct": ["D"],
+      "choose": 1,
+      "explanation": "Custom policy checks compare policies in a pipeline. CheckNoNewAccess fails when an updated policy allows more than a reference policy. CheckAccessNotGranted fails when a policy grants named actions. Failing the build sends only those changes to reviewers.",
+      "whyWrong": {
+        "A": "ValidatePolicy checks grammar and best practices. It can't compare a policy with an approved baseline.",
+        "B": "cfn-lint checks template syntax and resource properties. It does not reason about what access a policy grants.",
+        "C": "This is detective and runs after the access already exists in the account. The requirement is to block before deployment."
+      }
+    },
+    {
+      "id": "d6a-011",
+      "domain": 6,
+      "topic": "IAM Roles Anywhere with an enterprise PKI",
+      "question": "A company runs batch servers in its own data center that upload files to S3 and read from DynamoDB. Today the servers use long-term IAM user access keys stored in configuration files. The company already runs an enterprise certificate authority that issues an X.509 certificate to every server. The security team wants the servers to use short-lived AWS credentials and does not want to manage any new long-term secrets.\n\nWhich TWO steps should a DevOps engineer take? (Choose TWO.)",
+      "options": {
+        "A": "Store the existing access keys in AWS Secrets Manager, turn on automatic rotation every 30 days, and have the servers fetch the current keys at startup.",
+        "B": "Create an IAM Roles Anywhere trust anchor that uses the enterprise CA certificate bundle as its source.",
+        "C": "Create an IAM OIDC identity provider in IAM that uses the enterprise CA certificate as its thumbprint, and have the servers call AssumeRoleWithWebIdentity with their certificates.",
+        "D": "Have the servers call STS GetFederationToken with their current IAM user keys every hour and use the returned temporary credentials for S3 and DynamoDB.",
+        "E": "Create a role that trusts rolesanywhere.amazonaws.com and a Roles Anywhere profile that includes it, and run the credential helper on the servers with their certificates and private keys."
+      },
+      "correct": ["B", "E"],
+      "choose": 2,
+      "explanation": "IAM Roles Anywhere lets workloads outside AWS exchange an X.509 certificate from a trusted CA for temporary credentials. The trust anchor tells AWS which CA to trust. The profile names the roles that can be assumed, the role trusts the Roles Anywhere service, and the credential helper does the signing on the server.",
+      "whyWrong": {
+        "A": "Rotated access keys are still long-term secrets stored on the servers.",
+        "C": "OIDC providers accept JSON web tokens from an OIDC issuer, not X.509 client certificates.",
+        "D": "GetFederationToken still needs the long-term IAM user keys on every server."
+      }
+    },
+    {
+      "id": "d6a-012",
+      "domain": 6,
+      "topic": "Customer managed policies in permission sets",
+      "question": "A company uses IAM Identity Center for workforce access to 40 accounts. A new permission set references a customer managed policy named app-team-access with the path /. In each account, this policy must name that account's own S3 buckets and KMS keys, so its content differs between accounts.\n\nWhen the administrator assigns the permission set to a group for 40 accounts, provisioning succeeds in 6 accounts and fails in 34 accounts.\n\nWhat is the MOST likely cause, and how should it be fixed?",
+      "options": {
+        "A": "The permission set exceeds the inline policy size limit. Move the statements into an AWS managed policy and attach that instead of the customer managed policy reference.",
+        "B": "The service-linked role AWSServiceRoleForSSO is missing in the 34 accounts. Create it manually in each account with the IAM console and then retry provisioning.",
+        "C": "The policy exists only in 6 accounts. Deploy app-team-access with the same name and path to every target account, for example with StackSets, and then reprovision the permission set.",
+        "D": "The permission set's session duration is longer than the maximum session duration allowed in those accounts. Shorten the session duration to one hour and reassign it."
+      },
+      "correct": ["C"],
+      "choose": 1,
+      "explanation": "A permission set only stores the name and path of a customer managed policy. Identity Center attaches the policy that already exists in each account, so it must be created in every target account first. This is what lets each account have its own version of the policy.",
+      "whyWrong": {
+        "A": "AWS managed policies can't be edited per account, and a size issue would fail every assignment, not 34 of 40.",
+        "B": "Identity Center creates its service-linked role in member accounts automatically when it provisions access.",
+        "D": "Session duration is a property of the permission set itself and doesn't depend on settings in each account."
+      }
+    },
+    {
+      "id": "d6a-013",
+      "domain": 6,
+      "topic": "Resource control policy for an external access perimeter",
+      "question": "A company has 300 member accounts in AWS Organizations with all features turned on. Developers sometimes add statements to S3 bucket policies and KMS key policies that grant access to external partner accounts. The security team needs a preventive control that stops any principal outside the organization from using S3 objects and KMS keys in member accounts, even if a resource policy allows it. AWS services that access these resources on the company's behalf, such as CloudTrail log delivery, must keep working.\n\nWhich solution meets these requirements with the LEAST operational overhead?",
+      "options": {
+        "A": "Attach a resource control policy to the root that denies s3:* and kms:* when aws:PrincipalOrgID is not the organization ID and aws:PrincipalIsAWSService is false.",
+        "B": "Attach a service control policy to the root that denies s3:* and kms:* when aws:PrincipalOrgID is not the organization ID, with an exception for AWS service principals.",
+        "C": "Create an IAM Access Analyzer organization analyzer and an EventBridge rule that invokes a Lambda function to remove external grants from policies whenever a new finding is created.",
+        "D": "Turn on S3 Block Public Access at the organization level and enforce default encryption with SSE-KMS on all buckets through a declarative policy applied to the root."
+      },
+      "correct": ["A"],
+      "choose": 1,
+      "explanation": "Resource control policies set the maximum permissions on resources in member accounts, no matter what the resource policy says. A deny on principals outside the organization, with an exception for AWS service principals, creates a data perimeter for S3 and KMS with one policy.",
+      "whyWrong": {
+        "B": "SCPs only limit principals that belong to the organization's accounts. They have no effect on an external account's principals.",
+        "C": "This is detective and reactive, so external access exists until the Lambda function runs. It is also custom code to maintain.",
+        "D": "Block Public Access stops public grants but not grants to a named external account, and encryption doesn't control who can access the data."
+      }
+    },
+    {
+      "id": "d6a-014",
+      "domain": 6,
+      "topic": "KMS grants for short-lived delegated decryption",
+      "question": "A media company runs a job scheduler that starts hundreds of short transcoding jobs each day. Each job runs under its own temporary IAM role and must decrypt only the files that belong to that job, which are encrypted with one customer managed KMS key using the encryption context jobId=<id>. Access must end as soon as the job finishes. The security team does not want the key policy edited for every job.\n\nWhich solution meets these requirements?",
+      "options": {
+        "A": "Add a statement for each job role to the key policy with PutKeyPolicy when the job starts, and remove the statement with another PutKeyPolicy call when the job finishes.",
+        "B": "Have the scheduler call CreateGrant for the Decrypt operation with the job role as grantee and an encryption context constraint for the jobId, then retire the grant when the job finishes.",
+        "C": "Create a new KMS alias for each job that points to the key, allow the job role to use only that alias with the kms:RequestAlias condition, and delete the alias after the job finishes.",
+        "D": "Create a new customer managed KMS key for each job, encrypt that job's files with it, and schedule the key for deletion with the minimum 7-day waiting period after the job finishes."
+      },
+      "correct": ["B"],
+      "choose": 1,
+      "explanation": "Grants are designed for temporary, programmatic delegation. A grant can be limited to specific operations and to a matching encryption context, and it can be retired or revoked as soon as the job ends without touching the key policy.",
+      "whyWrong": {
+        "A": "Editing the key policy hundreds of times a day risks overwrite races, runs into the 32 KB key policy limit, and is what the team wants to avoid.",
+        "C": "Aliases don't scope access to specific data. The role could still decrypt any job's files through its alias, and alias quotas would be a concern.",
+        "D": "Hundreds of new keys a day adds cost and quota pressure, and a key pending deletion can still be cancelled during the waiting period."
+      }
+    },
+    {
+      "id": "d6a-015",
+      "domain": 6,
+      "topic": "Custom rotation period and on-demand KMS rotation",
+      "question": "A financial services company encrypts data with a symmetric customer managed KMS key that has AWS-generated key material. A new internal standard requires the key material to rotate every 180 days. Before each external audit, the security team also wants to rotate the material immediately. Applications refer to the key by its key ARN, and they must not need any changes when the key material rotates.\n\nWhich solution meets these requirements with the LEAST operational overhead?",
+      "options": {
+        "A": "Create a new KMS key every 180 days with a scheduled Lambda function, point the application alias at the new key, and re-encrypt all existing data with the new key.",
+        "B": "Keep the default yearly automatic rotation and import fresh key material into the same key before each audit so that the newest material is used for encryption.",
+        "C": "Switch to a key with imported key material, re-import new key material into the key every 180 days, and repeat the import before each external audit begins.",
+        "D": "Turn on automatic rotation with a rotation period of 180 days, and call RotateKeyOnDemand on the key before each audit."
+      },
+      "correct": ["D"],
+      "choose": 1,
+      "explanation": "Automatic rotation accepts a custom period from 90 to 2,560 days, and on-demand rotation can be triggered at any time. Both keep the same key ID and ARN, and KMS keeps older material to decrypt existing ciphertext, so applications don't change.",
+      "whyWrong": {
+        "A": "A new key has a new ARN, so applications that use the key ARN would break, and the re-encryption is heavy work.",
+        "B": "You can't import key material into a key whose material was generated by AWS KMS.",
+        "C": "Keys with imported material don't support automatic rotation, so this is manual work every 180 days. It also means managing key material yourself."
+      }
+    },
+    {
+      "id": "d6a-016",
+      "domain": 6,
+      "topic": "Multi-Region KMS keys for cross-Region decryption",
+      "question": "An application in us-east-1 encrypts records on the client side with the AWS Encryption SDK and a customer managed KMS key, then writes the ciphertext to an S3 bucket. S3 replication copies the objects to a bucket in eu-west-1. The disaster recovery plan requires the application stack in eu-west-1 to decrypt the replicated records even if us-east-1 is completely unavailable. The company wants to avoid re-encrypting data during replication.\n\nWhich solution meets these requirements?",
+      "options": {
+        "A": "Create a new single-Region KMS key in eu-west-1 with the same alias name as the key in us-east-1, and decrypt in eu-west-1 by calling the alias.",
+        "B": "Keep the single-Region key in us-east-1 and give the eu-west-1 application role kms:Decrypt permission on that key, calling the us-east-1 KMS endpoint during a recovery.",
+        "C": "Encrypt with a multi-Region primary key in us-east-1 and create a replica key in eu-west-1, which the eu-west-1 stack uses to decrypt locally.",
+        "D": "Export the key material from the us-east-1 key with the GetParametersForImport API and import the same material into a new key in eu-west-1 before any failover."
+      },
+      "correct": ["C"],
+      "choose": 1,
+      "explanation": "Multi-Region keys share the same key ID and key material across Regions. Ciphertext made with the primary in us-east-1 can be decrypted by the replica in eu-west-1 with no call to us-east-1.",
+      "whyWrong": {
+        "A": "A new key has different key material. It can't decrypt ciphertext made by the us-east-1 key, whatever its alias is.",
+        "B": "Decryption still depends on the KMS endpoint in us-east-1, which is down in the scenario.",
+        "D": "KMS never exports key material. GetParametersForImport is only used to import your own material."
+      }
+    },
+    {
+      "id": "d6a-017",
+      "domain": 6,
+      "topic": "Imported key material for crypto-shredding",
+      "question": "A healthcare company must generate encryption keys for a patient data platform in its own on-premises HSMs. If a contract ends, the company must be able to make all of that platform's data in AWS unreadable within minutes, and later restore access if the decision is reversed. Day-to-day encryption in AWS must not depend on the on-premises HSMs or the data center network being available.\n\nWhich solution meets these requirements?",
+      "options": {
+        "A": "Create a KMS key with EXTERNAL origin, import key material generated in the on-premises HSM, and call DeleteImportedKeyMaterial when access must be removed.",
+        "B": "Create a KMS key in an external key store that proxies every cryptographic request to the on-premises HSMs, and disconnect the external key store when access must be removed.",
+        "C": "Create a KMS key with AWS-generated key material and call ScheduleKeyDeletion with the shortest waiting period of 7 days when access to the platform's data must be removed.",
+        "D": "Create a KMS key in an AWS CloudHSM custom key store, and delete the key material from the CloudHSM cluster's HSMs when access to the platform's data must be removed."
+      },
+      "correct": ["A"],
+      "choose": 1,
+      "explanation": "With imported key material the company creates the material itself and KMS uses it without contacting the on-premises HSM. Deleting the imported material makes the key unusable immediately, and importing the same material again restores access.",
+      "whyWrong": {
+        "B": "An external key store makes every encrypt and decrypt depend on the on-premises HSMs and the network to them, which the requirements rule out.",
+        "C": "The key material is not generated on premises, the data stays readable for at least 7 days, and deletion is permanent so access can't be restored.",
+        "D": "Keys in a CloudHSM key store are generated in the CloudHSM cluster, not in the company's own HSMs, and deleting them is permanent."
+      }
+    },
+    {
+      "id": "d6a-018",
+      "domain": 6,
+      "topic": "Encryption context conditions for tenant isolation",
+      "question": "A SaaS company stores data for 30,000 tenants in a shared DynamoDB table. Sensitive fields are encrypted on the client side with one customer managed KMS key. Each worker process runs with an IAM role session tagged tenantId=<tenant>. The security team wants each worker to be unable to decrypt another tenant's data, and wants CloudTrail to show which tenant every KMS call was made for. The design must not hit KMS quotas as the tenant count grows.\n\nWhich solution meets these requirements?",
+      "options": {
+        "A": "Create one customer managed KMS key per tenant and allow each worker role to use only its own tenant's key through a resource tag condition on the key.",
+        "B": "Create one KMS alias per tenant that points to the shared key and allow each worker to use only the alias that matches its tenant through the kms:RequestAlias condition key.",
+        "C": "Have workers pass a grant token for their tenant with each Decrypt call and create a new grant for every tenant when the tenant is onboarded to the platform.",
+        "D": "Encrypt with an encryption context of tenantId=<tenant>, and allow kms:Decrypt only when kms:EncryptionContext:tenantId equals ${aws:PrincipalTag/tenantId}."
+      },
+      "correct": ["D"],
+      "choose": 1,
+      "explanation": "Encryption context is bound to the ciphertext, so decryption only works with the same context. A policy condition that compares the context with the session tag stops a worker from decrypting other tenants' data. KMS writes the encryption context into CloudTrail, which gives the audit trail.",
+      "whyWrong": {
+        "A": "30,000 keys add monthly cost per key and push against the KMS key quota as the business grows.",
+        "B": "Every alias points to the same key, so ciphertext from any tenant can be decrypted through any alias. Aliases don't bind data to a tenant.",
+        "C": "Grant tokens only help with eventual consistency of new grants. They don't isolate tenants, and a grant per tenant adds the overhead the company wants to avoid."
+      }
+    },
+    {
+      "id": "d6a-019",
+      "domain": 6,
+      "topic": "Cross-account Secrets Manager access",
+      "question": "A secret in account A (111111111111) holds a partner API token. It is encrypted with the AWS managed key aws/secretsmanager. A Lambda function in account B (222222222222) must read the secret. The function's execution role in account B already has an identity-based policy that allows secretsmanager:GetSecretValue on the secret's ARN and kms:Decrypt on any key. Calls from the function still return AccessDeniedException.\n\nWhich TWO actions are required? (Choose TWO.)",
+      "options": {
+        "A": "Re-encrypt the secret with a customer managed KMS key in account A whose key policy allows the account B execution role to call kms:Decrypt.",
+        "B": "Edit the key policy of the aws/secretsmanager key in account A to allow kms:Decrypt for the account B execution role through the Secrets Manager service.",
+        "C": "Attach a resource-based policy to the secret in account A that allows the account B execution role to call secretsmanager:GetSecretValue.",
+        "D": "Replicate the secret into account B with Secrets Manager secret replication, and point the function at the replica secret's ARN in its own account.",
+        "E": "Change the trust policy of the Lambda execution role in account B so that it trusts the root principal of account A as well as lambda.amazonaws.com."
+      },
+      "correct": ["A", "C"],
+      "choose": 2,
+      "explanation": "Cross-account secret access needs three things: an identity policy in the caller's account, a resource policy on the secret, and a customer managed KMS key whose key policy lets the caller decrypt. The identity policy already exists, so the secret policy and the customer managed key are missing.",
+      "whyWrong": {
+        "B": "AWS managed key policies can't be changed, so aws/secretsmanager can't be used for cross-account access.",
+        "D": "Secrets Manager replication copies a secret to other Regions in the same account, not to another account.",
+        "E": "The trust policy controls who can assume the role. It has nothing to do with whether the role can read a secret in account A."
+      }
+    },
+    {
+      "id": "d6a-020",
+      "domain": 6,
+      "topic": "Multi-Region replica secrets for disaster recovery",
+      "question": "An application runs in us-east-1 with a warm standby in us-west-2. It reads database credentials from a Secrets Manager secret in us-east-1 that rotates every 30 days. During a Regional outage, the standby must read current credentials without calling us-east-1. The company wants the LEAST operational overhead and wants rotation managed in one place.\n\nWhich solution meets these requirements?",
+      "options": {
+        "A": "Create a second secret in us-west-2 and add an EventBridge rule on the RotationSucceeded event in us-east-1 that invokes a Lambda function to copy the new value into the second secret.",
+        "B": "Replicate the secret to us-west-2 with a KMS key in that Region, and have the standby read the replica. During a long outage, promote the replica to a standalone secret.",
+        "C": "Store the credentials in a Systems Manager Parameter Store SecureString parameter instead, and set up the parameter to replicate automatically from us-east-1 to us-west-2.",
+        "D": "Have the standby application call the Secrets Manager endpoint in us-east-1 through an inter-Region VPC peering connection and a Secrets Manager interface endpoint there."
+      },
+      "correct": ["B"],
+      "choose": 1,
+      "explanation": "Secrets Manager replication keeps replica secrets in other Regions in sync with the primary, including rotated values. The standby reads its local replica, and the replica can be promoted to a standalone secret if the primary Region stays down.",
+      "whyWrong": {
+        "A": "It works, but it is custom code to maintain and can drift if the copy fails.",
+        "C": "Parameter Store has no built-in cross-Region replication for parameters.",
+        "D": "This still depends on us-east-1 being available, which defeats the purpose of the standby."
+      }
+    },
+    {
+      "id": "d6a-021",
+      "domain": 6,
+      "topic": "SecureString parameters with a customer managed key",
+      "question": "An application on EC2 reads a Systems Manager Parameter Store SecureString parameter with GetParameter and WithDecryption set to true. It worked until the security team re-created the parameter encrypted with a new customer managed KMS key instead of the AWS managed key aws/ssm. Now the call fails with an AccessDeniedException from KMS. The instance role allows ssm:GetParameter on the parameter. The new key's policy contains only one statement, which gives the security team's role full key administration.\n\nWhich TWO changes will fix the problem? (Choose TWO.)",
+      "options": {
+        "A": "Add kms:Decrypt on the new key's ARN to the EC2 instance role's identity-based policy.",
+        "B": "Move the parameter from the standard tier to the advanced tier, because only advanced-tier parameters can be encrypted with customer managed KMS keys.",
+        "C": "Add ssm:GetParametersByPath on the parameter's path to the instance role so that Systems Manager can request decryption on the application's behalf.",
+        "D": "Update the key policy to allow the instance role to decrypt, either directly or by adding the statement that lets IAM policies in the account grant access to the key.",
+        "E": "Re-create the parameter as a String type with the KMS key ID in the parameter description, and decrypt the value in the application code with the AWS Encryption SDK."
+      },
+      "correct": ["A", "D"],
+      "choose": 2,
+      "explanation": "For a customer managed key, the caller needs kms:Decrypt from an identity policy, and the key policy must also allow it, either by naming the role or by delegating to IAM in the account. The key policy here only covers administrators, so both changes are needed.",
+      "whyWrong": {
+        "B": "Standard-tier SecureString parameters can use customer managed keys. The tier affects size, count and policies, not the key choice.",
+        "C": "The failure comes from KMS, not Systems Manager, and GetParametersByPath grants no KMS access.",
+        "E": "This moves encryption into the application for no benefit and still needs KMS permissions."
+      }
+    },
+    {
+      "id": "d6a-022",
+      "domain": 6,
+      "topic": "Short-lived certificate mode in AWS Private CA",
+      "question": "A company is adding mutual TLS between about 2,000 internal containerized services. Each service gets a client certificate when it starts, and certificates must be replaced at least every 24 hours. The certificates are only used inside the company's network. The company wants a managed CA, no use of public certificates, and the MOST cost-effective option.\n\nWhich solution meets these requirements?",
+      "options": {
+        "A": "Request public certificates from AWS Certificate Manager for each service name and export them to the containers, renewing each certificate through ACM's managed renewal.",
+        "B": "Create an AWS Private CA in general-purpose mode and issue certificates with a 13-month validity that each service re-requests every day when its container restarts.",
+        "C": "Create an AWS Private CA in short-lived certificate mode and have each service call IssueCertificate at startup for a certificate valid for one day.",
+        "D": "Run an open source CA on a fleet of EC2 instances behind a Network Load Balancer, storing the CA's private key in an encrypted EBS volume with daily snapshots."
+      },
+      "correct": ["C"],
+      "choose": 1,
+      "explanation": "Short-lived certificate mode is meant for certificates valid for up to 7 days. It has a lower monthly CA price and a lower per-certificate price than general-purpose mode, which suits frequent re-issuing. Because certificates expire quickly, revocation is rarely needed.",
+      "whyWrong": {
+        "A": "The requirement rules out public certificates, and public certificates can't be issued for private internal names.",
+        "B": "General-purpose mode costs more per CA and per certificate, and issuing 13-month certificates every day wastes money and leaves long-lived certificates around.",
+        "D": "This is not a managed CA, and protecting a CA key on EBS is far weaker and more work than a managed service backed by HSMs."
+      }
+    },
+    {
+      "id": "d6a-023",
+      "domain": 6,
+      "topic": "Rate-based rule with a scope-down statement",
+      "question": "An e-commerce site runs behind Amazon CloudFront with an AWS WAF web ACL. Attackers are sending thousands of password guesses per minute to POST /login from a small set of IP addresses. Many legitimate corporate customers browse the rest of the site from a few shared NAT addresses and can each send several thousand requests per five minutes. The team wants to block the attack without affecting these customers' browsing.\n\nWhich solution meets these requirements with the LEAST operational overhead?",
+      "options": {
+        "A": "Add a rate-based rule that aggregates by source IP with a scope-down statement matching the URI path /login, and set a limit that legitimate users don't reach on that path.",
+        "B": "Add a rate-based rule that aggregates by source IP across the whole web ACL with a limit of 300 requests per five minutes, and set its action to CAPTCHA instead of Block.",
+        "C": "Turn on WAF logging to S3, run an Athena query every five minutes from a scheduled Lambda function, and add the IP addresses it finds to an IP set referenced by a block rule.",
+        "D": "Subscribe to AWS Shield Advanced for the distribution and ask the Shield Response Team to write and deploy custom mitigation rules whenever an attack on /login starts."
+      },
+      "correct": ["A"],
+      "choose": 1,
+      "explanation": "A scope-down statement makes the rate-based rule count only the requests that match it. Counting only /login requests lets you set a low limit for login attempts without counting the heavy browsing traffic from shared NAT addresses.",
+      "whyWrong": {
+        "B": "A site-wide limit counts all browsing, so the corporate customers behind shared NAT would be challenged or blocked.",
+        "C": "This is custom code with a delay, and the rate-based rule does the same job natively.",
+        "D": "Shield Advanced is mostly for DDoS events. A WAF rule the team controls is simpler for this targeted brute-force attack."
+      }
+    },
+    {
+      "id": "d6a-024",
+      "domain": 6,
+      "topic": "Credential stuffing defense with ATP managed rules",
+      "question": "A bank's customer portal is protected by AWS WAF on an Application Load Balancer. Security analysts see a credential stuffing campaign against the login page: attackers try usernames and passwords taken from breaches at other companies, spread across tens of thousands of residential IP addresses with only a few attempts per IP each hour. The team wants a managed solution that needs as little custom logic as possible.\n\nWhich solution meets these requirements?",
+      "options": {
+        "A": "Add a rate-based rule aggregated by source IP address for the login path with a limit of 100 requests per five minutes, and block every IP address that goes over the limit.",
+        "B": "Add the AWS WAF Bot Control managed rule group at the common inspection level to the web ACL and set the rule group to block all requests that it labels as bots.",
+        "C": "Add the Amazon IP reputation list managed rule group and the anonymous IP list managed rule group to the web ACL, both set to block, ahead of all of the other rules.",
+        "D": "Add the AWS WAF Fraud Control account takeover prevention (ATP) managed rule group, configured with the login path and the username and password fields of the request."
+      },
+      "correct": ["D"],
+      "choose": 1,
+      "explanation": "The ATP rule group inspects login requests, checks credentials against a database of stolen credentials, and tracks failed logins across many IPs and sessions. It can block distributed, low-rate attacks that IP-based rules miss.",
+      "whyWrong": {
+        "A": "Each IP sends only a few requests, far below any useful per-IP limit, so a rate-based rule won't trigger.",
+        "B": "The common level mainly catches bots that identify themselves or show simple signs of automation. It doesn't check for stolen credentials.",
+        "C": "Residential IPs are usually not on reputation or anonymous IP lists, so most of the attack would get through."
+      }
+    },
+    {
+      "id": "d6a-025",
+      "domain": 6,
+      "topic": "AWS WAF logging with redaction and filters",
+      "question": "A company must keep AWS WAF logs for its web ACLs in Amazon CloudWatch Logs for investigations. To control cost, only requests that WAF blocked should be stored. Because requests carry bearer tokens, the Authorization header must never appear in stored logs. The team wants no custom code.\n\nWhich TWO actions should the team take? (Choose TWO.)",
+      "options": {
+        "A": "Turn on sampled requests for every rule in the web ACL and export the samples to CloudWatch Logs each hour with a scheduled EventBridge Scheduler task.",
+        "B": "Send the logs to an Amazon Data Firehose stream with a Lambda transform that strips the Authorization header and drops allowed requests before delivery.",
+        "C": "Create a CloudWatch Logs log group whose name starts with aws-waf-logs- and set it as the web ACL's logging destination.",
+        "D": "Turn on CloudFront standard logging for the distribution and create a subscription filter that forwards only the blocked requests to the log group.",
+        "E": "In the web ACL logging configuration, add the Authorization header as a redacted field and add a logging filter that keeps only requests with the BLOCK action."
+      },
+      "correct": ["C", "E"],
+      "choose": 2,
+      "explanation": "WAF can log directly to CloudWatch Logs if the log group name starts with aws-waf-logs-. The logging configuration supports redacted fields, such as a named header, and logging filters that keep or drop records by action or label, so no code is needed.",
+      "whyWrong": {
+        "A": "Sampled requests are a small sample kept for three hours. They are not full logs, and exporting them needs code.",
+        "B": "It works but adds a Lambda function, which the team wants to avoid. WAF does redaction and filtering natively.",
+        "D": "CloudFront logs don't record whether WAF blocked a request or which rule matched, and the subscription is extra plumbing."
+      }
+    }
+  ]
+}

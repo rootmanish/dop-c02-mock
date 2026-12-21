@@ -1,0 +1,567 @@
+{
+  "title": "Domain 4 drill A2 – 25 questions",
+  "questions": [
+    {
+      "id": "d4a-026",
+      "domain": 4,
+      "topic": "Organization trail delivery with SSE-KMS",
+      "question": "A company uses AWS Organizations. A DevOps engineer creates an organization trail in the management account. Logs must be delivered to an S3 bucket in a separate log archive account and encrypted with a customer managed AWS KMS key that also lives in the log archive account. Member accounts must not be able to stop or change the trail. The trail creation fails with errors about the bucket and the key.\n\nWhich TWO changes are required? (Choose TWO.)",
+      "options": {
+        "A": "Create a separate trail in every member account that delivers to the same bucket, and remove the organization trail so each account controls its own logging.",
+        "B": "Add a bucket policy that allows the cloudtrail.amazonaws.com service principal to call s3:GetBucketAcl on the bucket and s3:PutObject on the AWSLogs/ prefixes for the management account and the organization ID, with an aws:SourceArn condition for the trail.",
+        "C": "Use the AWS managed key aws/s3 in the log archive account instead, because CloudTrail can always use AWS managed keys across accounts.",
+        "D": "Add a key policy statement that allows the cloudtrail.amazonaws.com service principal to call kms:GenerateDataKey* with conditions on aws:SourceArn and the kms:EncryptionContext:aws:cloudtrail:arn for the trail.",
+        "E": "Give every member account's root user kms:Encrypt permission on the key so that each account can encrypt its own log files before CloudTrail writes them."
+      },
+      "correct": [
+        "B",
+        "D"
+      ],
+      "choose": 2,
+      "explanation": "CloudTrail writes the log files itself, so the bucket policy must let the CloudTrail service principal check the bucket ACL and put objects under AWSLogs/<management-account-id>/ and AWSLogs/<org-id>/. The KMS key policy must let CloudTrail generate data keys. Scoping both with aws:SourceArn and the CloudTrail encryption context prevents other trails from using them.",
+      "whyWrong": {
+        "A": "Member-account trails can be stopped by the member accounts, which breaks the requirement.",
+        "C": "AWS managed keys can't be used across accounts and their key policies can't be edited.",
+        "E": "CloudTrail encrypts the files, not the member accounts. Granting member roots key access adds risk and solves nothing."
+      }
+    },
+    {
+      "id": "d4a-027",
+      "domain": 4,
+      "topic": "Flow log fields for NAT gateway cost analysis",
+      "question": "A company's NAT gateway data processing charges doubled last quarter. The team suspects that EC2 instances in private subnets download large amounts of data from Amazon S3 and Amazon DynamoDB through the NAT gateway instead of through VPC endpoints. They want to measure how many bytes pass through the NAT gateway to each AWS service, without maintaining a list of AWS IP ranges.\n\nWhat should a DevOps engineer do?",
+      "options": {
+        "A": "Turn on VPC Flow Logs for the NAT gateway's network interface in the default format, download ip-ranges.json each day, and join the two in Athena to map dstaddr values to services.",
+        "B": "Group NAT gateway costs by usage type in AWS Cost Explorer and filter on the NatGateway-Bytes usage type to see bytes per destination service.",
+        "C": "Turn on VPC Flow Logs for the NAT gateway's network interface with a custom format that includes pkt-dstaddr, pkt-dst-aws-service and bytes, and sum bytes by pkt-dst-aws-service.",
+        "D": "Turn on S3 server access logs for every bucket and DynamoDB contributor metrics for every table, then add up the bytes sent to the NAT gateway's public IP address."
+      },
+      "correct": [
+        "C"
+      ],
+      "choose": 1,
+      "explanation": "Custom flow log formats can include pkt-dstaddr and pkt-dst-aws-service. The service field names the AWS service (such as S3 or DYNAMODB) that owns the destination IP address, so summing bytes by that field shows which services drive the NAT traffic.",
+      "whyWrong": {
+        "A": "It can work, but you must keep the IP range data current and maintain the join, which the team wants to avoid.",
+        "B": "Cost Explorer shows total NAT bytes, not which destination service they went to.",
+        "D": "This covers only some traffic and is a lot of manual work across many resources."
+      }
+    },
+    {
+      "id": "d4a-028",
+      "domain": 4,
+      "topic": "Flow log S3 delivery options for Athena",
+      "question": "A security team queries VPC Flow Logs with Amazon Athena. Flow logs from 60 VPCs are delivered to one S3 bucket in the default plain-text format. Most queries look at one account for one or two hours, but every query scans terabytes of data, and both query time and Athena cost are high.\n\nWhich TWO changes to the flow log delivery will reduce the data scanned per query the MOST? (Choose TWO.)",
+      "options": {
+        "A": "Set the log file format to Apache Parquet.",
+        "B": "Set the maximum aggregation interval to 1 minute instead of 10 minutes so that each file is smaller.",
+        "C": "Turn on Hive-compatible S3 prefixes and hourly partitions so that queries can prune by account, Region and hour.",
+        "D": "Send the flow logs to CloudWatch Logs instead and export them to the same bucket every night with CreateExportTask.",
+        "E": "Turn on S3 Intelligent-Tiering for the bucket so that older flow log objects move to a cheaper access tier."
+      },
+      "correct": [
+        "A",
+        "C"
+      ],
+      "choose": 2,
+      "explanation": "Parquet is a compressed columnar format, so Athena reads only the columns a query needs. Hive-compatible prefixes with per-hour partitions let Athena skip every partition outside the account, Region and hours in the query.",
+      "whyWrong": {
+        "B": "A shorter interval creates more records and more files. It doesn't reduce the data scanned.",
+        "D": "This adds cost and delay, and exported files are not partitioned or columnar.",
+        "E": "Intelligent-Tiering lowers storage cost, not the amount of data Athena scans."
+      }
+    },
+    {
+      "id": "d4a-029",
+      "domain": 4,
+      "topic": "Athena partition projection for ALB logs",
+      "question": "A team stores Application Load Balancer access logs in S3 under the standard prefix AWSLogs/<account-id>/elasticloadbalancing/<region>/yyyy/mm/dd/. They query the logs with Amazon Athena using a partitioned table. New partitions don't appear in query results until someone runs ALTER TABLE ADD PARTITION, and the team has forgotten to do this during two incidents.\n\nWhich solution removes this manual step with the LEAST operational overhead?",
+      "options": {
+        "A": "Create an AWS Glue crawler that runs every hour on the log prefix to add new partitions to the table, and give the crawler's role read access to the bucket.",
+        "B": "Recreate the table with partition projection, defining a date partition key with the yyyy/MM/dd format and a storage location template that matches the ALB prefix.",
+        "C": "Add an S3 event notification on the bucket that invokes a Lambda function, which runs ALTER TABLE ADD PARTITION in Athena whenever a log file arrives.",
+        "D": "Remove the partitions from the table so that every query scans the whole log prefix, and rely on a WHERE clause on the request time column to narrow the results that are returned."
+      },
+      "correct": [
+        "B"
+      ],
+      "choose": 1,
+      "explanation": "With partition projection, Athena calculates partition values and locations from table properties at query time. There's no partition metadata to load, so new days are queryable immediately with no crawler or Lambda.",
+      "whyWrong": {
+        "A": "A crawler works but adds a scheduled job, a role and a delay of up to an hour.",
+        "C": "This is custom code that runs for every log file, which is far more invocations and upkeep than needed.",
+        "D": "Every query would scan all logs, which is slow and expensive."
+      }
+    },
+    {
+      "id": "d4a-030",
+      "domain": 4,
+      "topic": "CloudFront real-time logs",
+      "question": "A media company streams live sports through Amazon CloudFront. During events, the operations team must see the error rate and cache hit ratio per edge location and per URL path within a few seconds, so they can react before viewers notice. Standard CloudFront logs arrive too late. The team wants only selected fields and is happy to sample 10% of requests to control cost.\n\nWhat should a DevOps engineer configure?",
+      "options": {
+        "A": "Turn on CloudFront standard logging to an S3 bucket in the same Region and trigger a Lambda function on each new object to publish CloudWatch metrics per edge location.",
+        "B": "Turn on additional CloudFront metrics for the distribution, which publishes cache hit rate and error rates every minute, and build a CloudWatch dashboard that breaks them down by edge location and URL path.",
+        "C": "Add a CloudFront Function on viewer response that writes the status code, path and edge location to CloudWatch Logs for every request.",
+        "D": "Create a CloudFront real-time log configuration with the needed fields and a 10% sampling rate that sends records to an Amazon Kinesis data stream, and process the stream."
+      },
+      "correct": [
+        "D"
+      ],
+      "choose": 1,
+      "explanation": "CloudFront real-time logs deliver records to a Kinesis data stream within seconds. You choose the fields and a sampling rate, and a consumer can compute per-edge and per-path metrics.",
+      "whyWrong": {
+        "A": "Standard logs are delivered with a delay of minutes or more, which is too slow.",
+        "B": "Additional metrics are per distribution, not per URL path or edge location.",
+        "C": "CloudFront Functions can't make network calls or write to CloudWatch Logs."
+      }
+    },
+    {
+      "id": "d4a-031",
+      "domain": 4,
+      "topic": "Reacting to S3 object reads with CloudTrail",
+      "question": "A research company stores sensitive genome files under the prefix restricted/ in an S3 bucket. Security wants a Lambda function to run within a few minutes whenever any object under that prefix is downloaded, so it can check whether the caller's IAM role is on an approved list and open a ticket if not.\n\nWhich solution meets this requirement?",
+      "options": {
+        "A": "Log S3 GetObject data events for the restricted/ prefix in a CloudTrail trail, and create an Amazon EventBridge rule that matches those events and targets the Lambda function.",
+        "B": "Configure an S3 Event Notification on the bucket for the s3:ObjectAccessed:Get event type with a prefix filter of restricted/, invoking the Lambda function directly with the requester's identity in the payload.",
+        "C": "Turn on S3 server access logging and add an S3 Event Notification on the log bucket that invokes the Lambda function each time a new access log object is written.",
+        "D": "Turn on Amazon Macie automated sensitive data discovery for the bucket and create an EventBridge rule for Macie findings that targets the Lambda function."
+      },
+      "correct": [
+        "A"
+      ],
+      "choose": 1,
+      "explanation": "Object reads are CloudTrail data events. Once a trail logs GetObject for the prefix, the events are also delivered to EventBridge, where a rule can invoke the Lambda function with the caller's identity in the event.",
+      "whyWrong": {
+        "B": "S3 Event Notifications cover object creation, deletion, restore and similar events. There is no event type for object reads.",
+        "C": "Server access logs are best effort and can be delayed by hours, so 'within a few minutes' can't be guaranteed.",
+        "D": "Macie classifies data at rest. It doesn't report each download."
+      }
+    },
+    {
+      "id": "d4a-032",
+      "domain": 4,
+      "topic": "OpenSearch hot-warm-cold log tiering",
+      "question": "A company indexes 2 TB of application logs per day into Amazon OpenSearch Service. Logs from the last 7 days are searched heavily. Logs from 8 to 90 days old are searched a few times a week in dashboards. Logs up to 1 year old are needed rarely, for investigations, and can take a few minutes to become searchable. The domain's hot data nodes are almost full and the cluster cost keeps rising.\n\nWhich solution is MOST cost-effective?",
+      "options": {
+        "A": "Add more hot data nodes with larger gp3 volumes and use index rollups to shrink indexes older than 7 days, keeping everything on hot storage for a full year.",
+        "B": "Take a daily manual snapshot to S3, delete indexes older than 7 days, and restore a snapshot into a new domain whenever an older log is needed.",
+        "C": "Turn on UltraWarm and cold storage, and attach an Index State Management policy that moves indexes to UltraWarm after 7 days, to cold storage after 90 days and deletes them after 365 days.",
+        "D": "Turn on UltraWarm only and keep indexes there for the full year, adding warm nodes as the data grows, so that every index from the past 12 months remains directly searchable in dashboards."
+      },
+      "correct": [
+        "C"
+      ],
+      "choose": 1,
+      "explanation": "UltraWarm stores read-only indexes on S3-backed storage at much lower cost and is still interactively searchable. Cold storage is cheaper again, and indexes are attached when needed. An ISM policy automates every transition and deletion.",
+      "whyWrong": {
+        "A": "Keeping a year of logs on hot nodes is the most expensive option.",
+        "B": "Restoring into a new domain is slow and manual, and dashboards would lose access to 8–90 day logs.",
+        "D": "This works but costs more than moving rarely used data to cold storage."
+      }
+    },
+    {
+      "id": "d4a-033",
+      "domain": 4,
+      "topic": "Firehose dynamic partitioning by tenant",
+      "question": "A SaaS platform sends JSON events from 400 tenants to one Amazon Data Firehose stream that writes to S3. Each event has a tenantId field. Analysts query the data with Athena, usually for one tenant over a few days. Today all events land under one date-based prefix, so queries scan every tenant's data. The team also wants smaller, faster-to-scan files.\n\nWhich TWO actions meet these requirements with the LEAST operational overhead? (Choose TWO.)",
+      "options": {
+        "A": "Create one Firehose stream per tenant, each with its own S3 prefix, and change the producers to choose the stream from the tenant ID.",
+        "B": "Add a Lambda function that reads from the Firehose stream and writes each event directly to an S3 key that contains the tenant ID.",
+        "C": "Turn on dynamic partitioning with inline JQ parsing of tenantId and an S3 prefix such as tenant=!{partitionKeyFromQuery:tenantId}/dt=!{timestamp:yyyy-MM-dd}/.",
+        "D": "Run a nightly S3 Batch Operations job that copies each object into tenant prefixes and deletes the originals.",
+        "E": "Turn on record format conversion to Apache Parquet using a table schema from the AWS Glue Data Catalog."
+      },
+      "correct": [
+        "C",
+        "E"
+      ],
+      "choose": 2,
+      "explanation": "Dynamic partitioning extracts keys from each record, for example with a JQ expression, and uses them in the S3 prefix. That lets Athena prune to one tenant and date range. Firehose can also convert JSON to Parquet during delivery, which cuts the data scanned.",
+      "whyWrong": {
+        "A": "400 streams and producer changes are far more to manage than one setting.",
+        "B": "Firehose doesn't hand records to an arbitrary consumer this way, and writing every event as its own S3 object is slow and costly.",
+        "D": "This is a daily batch fix that leaves recent data unpartitioned and doubles writes."
+      }
+    },
+    {
+      "id": "d4a-034",
+      "domain": 4,
+      "topic": "Firehose decompression of CloudWatch Logs",
+      "question": "A company sends application logs from CloudWatch Logs to a third-party log platform through a subscription filter and an Amazon Data Firehose stream with an HTTP endpoint destination. The platform expects one plain log line per record. Because subscription data arrives gzip-compressed and wrapped in a JSON envelope, a Lambda transformation function currently decompresses the data and extracts the messages. The team wants to remove this custom code.\n\nWhat should a DevOps engineer do?",
+      "options": {
+        "A": "Turn on decompression of CloudWatch Logs data and message extraction in the Firehose stream settings, and remove the Lambda transformation.",
+        "B": "Change the subscription filter's distribution setting from ByLogStream to Random so that CloudWatch Logs sends uncompressed records to Firehose.",
+        "C": "Set the Firehose stream's content encoding for the HTTP endpoint to GZIP so that the third-party platform decompresses and splits the records itself.",
+        "D": "Replace the subscription filter with a daily CreateExportTask to S3, which writes plain-text files, and let the platform read the files from the bucket."
+      },
+      "correct": [
+        "A"
+      ],
+      "choose": 1,
+      "explanation": "Firehose can decompress CloudWatch Logs subscription data natively and, with message extraction, deliver only the log message text. That replaces the Lambda function with a stream setting.",
+      "whyWrong": {
+        "B": "The distribution setting controls how events are spread across shards. It doesn't change compression or format.",
+        "C": "Content encoding compresses what Firehose sends. The platform would still get the CloudWatch Logs envelope, not one line per record.",
+        "D": "Daily exports are far from near real time and change how the platform receives data."
+      }
+    },
+    {
+      "id": "d4a-035",
+      "domain": 4,
+      "topic": "Kinesis enhanced fan-out for log consumers",
+      "question": "A Kinesis data stream with 20 shards carries security logs. Three consumers built with the Kinesis Client Library read it: a SIEM forwarder, a fraud detector and an archiver. After a fourth consumer was added, all consumers began to see ReadProvisionedThroughputExceeded errors and processing fell several minutes behind. Writes are well below the shard limits. Each consumer must read every record with low latency and must not slow the others down.\n\nWhat should a DevOps engineer do?",
+      "options": {
+        "A": "Double the number of shards to 40 and raise each consumer's GetRecords polling interval so they make fewer calls.",
+        "B": "Register each consumer as an enhanced fan-out consumer so that each one gets its own dedicated read throughput per shard.",
+        "C": "Put an Amazon SQS queue behind the stream for each consumer, using a Lambda function to copy every record into all four queues.",
+        "D": "Increase the stream's data retention period from 24 hours to 7 days so that slower consumers have time to catch up."
+      },
+      "correct": [
+        "B"
+      ],
+      "choose": 1,
+      "explanation": "Shared-throughput consumers split 2 MB/s of read capacity per shard. With enhanced fan-out, each registered consumer gets its own 2 MB/s per shard pushed over HTTP/2, so adding consumers doesn't slow others.",
+      "whyWrong": {
+        "A": "More shards add cost and polling less often adds latency. The consumers still share the read limit.",
+        "C": "This adds a copy layer to build and run and more latency.",
+        "D": "Longer retention lets consumers catch up later but doesn't fix the throughput problem."
+      }
+    },
+    {
+      "id": "d4a-036",
+      "domain": 4,
+      "topic": "AWS Health organizational view",
+      "question": "A company with Enterprise Support has 80 accounts in AWS Organizations. A central operations team works from a dedicated operations account. They need one place to see AWS Health events, such as scheduled maintenance and service issues, for every account in the organization. They should not need access to the management account.\n\nWhat should a DevOps engineer do?",
+      "options": {
+        "A": "Deploy an EventBridge rule for AWS Health events into each account with StackSets and forward the events to the operations account's event bus, where they are stored in a DynamoDB table and shown in a custom web page.",
+        "B": "Give the operations team a cross-account role in each of the 80 accounts and ask them to check the AWS Health Dashboard in each account every morning.",
+        "C": "Turn on AWS Trusted Advisor organizational view and give the operations account read access to the aggregated report in the management account.",
+        "D": "Turn on organizational view for AWS Health from the management account and register the operations account as a delegated administrator for AWS Health."
+      },
+      "correct": [
+        "D"
+      ],
+      "choose": 1,
+      "explanation": "Organizational view aggregates AWS Health events from all member accounts. Registering a delegated administrator lets the operations account see the organization-wide view in the AWS Health Dashboard and API without using the management account.",
+      "whyWrong": {
+        "A": "This works for notifications but builds a custom store and UI for something AWS Health already provides.",
+        "B": "Checking 80 dashboards by hand isn't one place and doesn't scale.",
+        "C": "Trusted Advisor reports best-practice checks, not AWS Health events."
+      }
+    },
+    {
+      "id": "d4a-037",
+      "domain": 4,
+      "topic": "Automating EC2 scheduled retirement events",
+      "question": "A company runs hundreds of EBS-backed EC2 instances that are not in Auto Scaling groups. Sometimes AWS Health reports that an instance is scheduled for retirement because of hardware degradation, and the team often misses the notice. The team wants these instances stopped and started automatically, which moves them to healthy hardware, as soon as the event is reported.\n\nWhich TWO actions should a DevOps engineer take? (Choose TWO.)",
+      "options": {
+        "A": "Create an Amazon EventBridge rule that matches events with source aws.health, service EC2 and eventTypeCode AWS_EC2_INSTANCE_RETIREMENT_SCHEDULED.",
+        "B": "Create a CloudWatch alarm on StatusCheckFailed_System for every instance with the EC2 recover action.",
+        "C": "Create an AWS Config rule that checks each instance's retirement status every 24 hours and marks it noncompliant.",
+        "D": "Set the rule's target to the AWS-RestartEC2Instance Systems Manager Automation runbook, passing the instance ID from the event's affected entities.",
+        "E": "Turn on the AWS Trusted Advisor EC2 retirement check and subscribe the team to the weekly Trusted Advisor email."
+      },
+      "correct": [
+        "A",
+        "D"
+      ],
+      "choose": 2,
+      "explanation": "AWS Health sends account-specific events to EventBridge. A rule on the retirement event type can start a Systems Manager Automation runbook that stops and starts the instance, which moves an EBS-backed instance to new hardware.",
+      "whyWrong": {
+        "B": "The recover action reacts after a status check fails. It doesn't act on the scheduled retirement notice.",
+        "C": "Config doesn't have retirement status as a resource property, and a daily check doesn't fix anything.",
+        "E": "A weekly email still relies on people noticing and acting."
+      }
+    },
+    {
+      "id": "d4a-038",
+      "domain": 4,
+      "topic": "Cost Anomaly Detection monitors",
+      "question": "A company has 30 linked accounts. Last month a misconfigured data job in one account ran up USD 40,000 in AWS Glue charges over a weekend, and no one noticed until the invoice arrived. Spending patterns differ a lot between accounts and services, so fixed budgets per service keep producing false alerts. Finance wants immediate alerts on unusual spend, with root cause details, for any account or service.\n\nWhat should a DevOps engineer do?",
+      "options": {
+        "A": "Create an AWS Budgets cost budget for every service in every account, with an alert at 80% of the forecast and a notification to an SNS topic.",
+        "B": "Turn on Cost Explorer hourly granularity and create a CloudWatch alarm on the EstimatedCharges billing metric for each service with a static threshold.",
+        "C": "Create AWS Cost Anomaly Detection monitors for AWS services and linked accounts, with an alert subscription that sends individual alerts to an SNS topic.",
+        "D": "Export the Cost and Usage Report to S3 every day and run an Athena query that compares each service's daily cost with the 30-day average."
+      },
+      "correct": [
+        "C"
+      ],
+      "choose": 1,
+      "explanation": "Cost Anomaly Detection uses machine learning to learn each account's and service's normal spend and flags unusual changes with root cause details. Individual alerts can be sent to SNS as soon as an anomaly is found.",
+      "whyWrong": {
+        "A": "Hundreds of budgets with fixed thresholds are hard to maintain and are the cause of the false alerts.",
+        "B": "Static thresholds on EstimatedCharges have the same false alert problem and give no root cause.",
+        "D": "This is a custom daily job that alerts late and gives no root cause analysis."
+      }
+    },
+    {
+      "id": "d4a-039",
+      "domain": 4,
+      "topic": "AWS Budgets actions in sandbox accounts",
+      "question": "A company gives each developer a sandbox account in AWS Organizations with a monthly limit of USD 1,500. When forecasted spend for the month passes the limit, the company wants new EC2 and SageMaker resources to be blocked automatically in that account, without stopping what is already running. Finance doesn't want to build or run custom code.\n\nWhich solution meets these requirements?",
+      "options": {
+        "A": "Create an AWS Budgets cost budget for each sandbox account with a budget action that automatically applies a service control policy that denies ec2:RunInstances and SageMaker create actions.",
+        "B": "Create a budget alert to an SNS topic that invokes a Lambda function, which attaches a deny SCP to the account through the AWS Organizations API and logs the change.",
+        "C": "Use AWS Cost Anomaly Detection with an alert subscription that triggers an AWS Systems Manager Automation runbook to stop all EC2 instances and SageMaker notebook instances in the account.",
+        "D": "Lower the Service Quotas for EC2 and SageMaker in every sandbox account at the start of each month so that developers can't exceed the limit."
+      },
+      "correct": [
+        "A"
+      ],
+      "choose": 1,
+      "explanation": "Budgets actions can run automatically when a threshold is passed. One action type applies an SCP to the account, which blocks new resource creation without touching resources that already run. No custom code is involved.",
+      "whyWrong": {
+        "B": "This works but is custom code, which Finance wants to avoid.",
+        "C": "Stopping running resources is the opposite of what is asked, and anomalies don't map to a fixed limit.",
+        "D": "Quotas limit resource counts, not spend, and need manual changes."
+      }
+    },
+    {
+      "id": "d4a-040",
+      "domain": 4,
+      "topic": "Managed Prometheus managed collector",
+      "question": "A company runs several Amazon EKS clusters. The team uses Prometheus metrics and PromQL dashboards and wants to move to Amazon Managed Service for Prometheus and Amazon Managed Grafana. They don't want to run, scale or patch any Prometheus server or collector agent inside the clusters.\n\nHow should a DevOps engineer collect the metrics?",
+      "options": {
+        "A": "Deploy a self-managed Prometheus server in each cluster with remote_write to the workspace, and use a Horizontal Pod Autoscaler to scale it with the number of series.",
+        "B": "Deploy the AWS Distro for OpenTelemetry collector as a DaemonSet in each cluster with a Prometheus receiver and the Prometheus remote write exporter.",
+        "C": "Turn on Container Insights in each cluster and stream the CloudWatch metrics into the Prometheus workspace with a CloudWatch metric stream.",
+        "D": "Create an Amazon Managed Service for Prometheus scraper for each cluster, which discovers and scrapes the cluster's targets without an in-cluster agent."
+      },
+      "correct": [
+        "D"
+      ],
+      "choose": 1,
+      "explanation": "The managed collector (scraper) for Amazon Managed Service for Prometheus is fully managed by AWS. It connects to the EKS cluster, discovers targets and scrapes metrics into the workspace, so there's no agent to run in the cluster.",
+      "whyWrong": {
+        "A": "A self-managed Prometheus server is exactly what the team wants to stop running.",
+        "B": "ADOT is a valid collector, but it's still an agent in the cluster that the team must run and upgrade.",
+        "C": "Metric streams don't send to Prometheus workspaces, and this loses the native Prometheus metrics."
+      }
+    },
+    {
+      "id": "d4a-041",
+      "domain": 4,
+      "topic": "Managed Prometheus alert manager receivers",
+      "question": "A team stores Prometheus alerting rules in an Amazon Managed Service for Prometheus workspace. The rules evaluate correctly and alerts show as firing, but the team's Slack channel receives nothing. The alert manager definition uses a slack_configs receiver with the channel's webhook URL.\n\nWhat should a DevOps engineer do to deliver the alerts to Slack?",
+      "options": {
+        "A": "Add a webhook_configs receiver with the Slack URL to the alert manager definition and allow outbound internet access from the workspace's VPC.",
+        "B": "Change the receiver to sns_configs pointing to an Amazon SNS topic whose access policy allows aps.amazonaws.com to publish, and forward the topic to Slack.",
+        "C": "Move the Slack webhook URL into AWS Secrets Manager and reference the secret ARN from the slack_configs receiver so the workspace can read it.",
+        "D": "Turn on alerting in the workspace's logging configuration so that the alert manager can send messages to receivers outside AWS."
+      },
+      "correct": [
+        "B"
+      ],
+      "choose": 1,
+      "explanation": "The alert manager in Amazon Managed Service for Prometheus supports Amazon SNS as its receiver. The SNS topic policy must allow the aps.amazonaws.com service to publish. From SNS you can forward to Slack, for example through Amazon Q Developer in chat applications or a Lambda function.",
+      "whyWrong": {
+        "A": "Webhook receivers aren't supported, and the workspace isn't in your VPC.",
+        "C": "slack_configs isn't a supported receiver type, wherever the URL is stored.",
+        "D": "Logging settings don't add new receiver types."
+      }
+    },
+    {
+      "id": "d4a-042",
+      "domain": 4,
+      "topic": "ADOT collector exporters for traces and metrics",
+      "question": "Services on Amazon EC2 are instrumented with the OpenTelemetry SDK and send traces and metrics over OTLP to a local AWS Distro for OpenTelemetry (ADOT) collector. The team wants the traces in AWS X-Ray and the metrics as CloudWatch metrics, using one collector configuration.\n\nHow should the collector pipelines be configured?",
+      "options": {
+        "A": "An otlp receiver, a traces pipeline that uses the awsxray exporter, and a metrics pipeline that uses the awsemf exporter.",
+        "B": "An otlp receiver and a single pipeline that sends both traces and metrics to the awsxray exporter, which creates CloudWatch metrics from the trace data.",
+        "C": "An otlp receiver, a traces pipeline that uses the awsxray exporter, and a metrics pipeline that uses the prometheusremotewrite exporter pointed at the CloudWatch metrics endpoint.",
+        "D": "An awsxray receiver for traces and a statsd receiver for metrics, both exporting to the X-Ray daemon running on the instance, which forwards metrics to CloudWatch."
+      },
+      "correct": [
+        "A"
+      ],
+      "choose": 1,
+      "explanation": "In ADOT, the awsxray exporter sends trace data to X-Ray, and the awsemf exporter turns metrics into embedded metric format logs that CloudWatch converts into metrics. Separate trace and metric pipelines can share the same OTLP receiver.",
+      "whyWrong": {
+        "B": "The X-Ray exporter only handles traces. It doesn't publish your OTLP metrics to CloudWatch.",
+        "C": "Prometheus remote write targets Prometheus-compatible stores such as Amazon Managed Service for Prometheus, not CloudWatch metrics.",
+        "D": "The X-Ray daemon only relays trace segments. It doesn't handle metrics."
+      }
+    },
+    {
+      "id": "d4a-043",
+      "domain": 4,
+      "topic": "End-to-end tracing through API Gateway and SQS",
+      "question": "An order flow works like this: Amazon API Gateway (REST API) calls Lambda function A, which sends a message to an Amazon SQS queue. Lambda function B is triggered by the queue and writes to DynamoDB. Developers want one connected view in AWS X-Ray from the API request through function B's DynamoDB call. Today, X-Ray shows nothing for API Gateway, and the trace stops at function A.\n\nWhich TWO actions should a DevOps engineer take? (Choose TWO.)",
+      "options": {
+        "A": "Add the trace ID as a custom SQS message attribute in function A and have function B call PutTraceSegments with that ID for every message it processes.",
+        "B": "Turn on X-Ray tracing for the API Gateway stage.",
+        "C": "Turn on tracing in the SQS queue settings so that the queue records its own segment in each trace.",
+        "D": "Turn on VPC Flow Logs for the Lambda functions' subnets and correlate the records with X-Ray traces by timestamp.",
+        "E": "Turn on active tracing for both Lambda functions and instrument the AWS SDK clients in both functions with the X-Ray SDK or ADOT so that SQS and DynamoDB calls are traced."
+      },
+      "correct": [
+        "B",
+        "E"
+      ],
+      "choose": 2,
+      "explanation": "API Gateway adds its own segment and passes the trace header to Lambda once stage tracing is on. Active tracing on the functions plus instrumented SDK clients records the SQS and DynamoDB calls. SQS carries the trace header in the AWSTraceHeader system attribute, so X-Ray can link function B's processing to the original trace.",
+      "whyWrong": {
+        "A": "This manual propagation isn't needed. SQS already carries the trace header for instrumented senders.",
+        "C": "SQS has no tracing setting. It propagates the header but doesn't need to be turned on.",
+        "D": "Flow logs record network connections, not application traces."
+      }
+    },
+    {
+      "id": "d4a-044",
+      "domain": 4,
+      "topic": "CloudWatch Logs field indexes",
+      "question": "Support engineers often run CloudWatch Logs Insights queries such as filter requestId = 'abc-123' across 25 log groups and the last 30 days, about 20 TB of logs. Each query takes several minutes and the scanned bytes make Logs Insights a top line on the bill. Almost every query filters on requestId or customerId with an exact match.\n\nWhich solution reduces the query time and cost with the LEAST effort?",
+      "options": {
+        "A": "Create metric filters for requestId and customerId on every log group so that Logs Insights can read the values from the metrics instead of the raw events.",
+        "B": "Move the log groups to the Infrequent Access log class so that Logs Insights queries are charged at a lower rate per GB scanned.",
+        "C": "Create a field index policy for requestId and customerId, and keep using equality filters on those fields so that queries skip log events that don't contain the value.",
+        "D": "Raise the Logs Insights concurrent query quota and use a Lambda function to split each search into 25 parallel queries, one per log group, then merge the results for the support engineer."
+      },
+      "correct": [
+        "C"
+      ],
+      "choose": 1,
+      "explanation": "Field indexes let Logs Insights skip log events that can't match an equality filter on an indexed field. Queries that filter on requestId or customerId scan much less data, so they run faster and cost less.",
+      "whyWrong": {
+        "A": "Metric filters create numeric metrics. Logs Insights doesn't use them to find matching log events.",
+        "B": "A log group's class can't be changed, and the queries would still scan the same volume.",
+        "D": "Parallel queries scan the same data, so cost stays the same, and you add custom code."
+      }
+    },
+    {
+      "id": "d4a-045",
+      "domain": 4,
+      "topic": "CloudWatch RUM for front-end errors",
+      "question": "A single-page web application is served from Amazon S3 through CloudFront. Back-end metrics look healthy, but customers in some countries report slow page loads and blank screens after clicking. The team wants page load timings, JavaScript errors and failed HTTP requests as experienced in real users' browsers, grouped by browser, device and country, without running any servers.\n\nWhat should a DevOps engineer set up?",
+      "options": {
+        "A": "Create a CloudWatch RUM app monitor and add its JavaScript snippet to the application, using an Amazon Cognito identity pool to authorize the data the browsers send.",
+        "B": "Create CloudWatch Synthetics canaries in several Regions that load the page with a headless browser every 5 minutes and record screenshots and errors.",
+        "C": "Turn on CloudFront standard logging and query the logs with Athena to find slow responses and errors grouped by viewer country.",
+        "D": "Create a CloudWatch Internet Monitor monitor for the CloudFront distribution and review the performance scores per city and ISP."
+      },
+      "correct": [
+        "A"
+      ],
+      "choose": 1,
+      "explanation": "CloudWatch RUM collects data from real user sessions in the browser: page load performance, JavaScript errors and HTTP errors, broken down by browser, device and location. The browser uses a Cognito identity pool to get permission to send the data.",
+      "whyWrong": {
+        "B": "Canaries are synthetic. They don't show what real users in each country experience on their devices.",
+        "C": "CloudFront logs show server-side responses, not browser-side JavaScript errors or page rendering times.",
+        "D": "Internet Monitor shows network health, not JavaScript errors or page load timings in the browser."
+      }
+    },
+    {
+      "id": "d4a-046",
+      "domain": 4,
+      "topic": "Transit Gateway flow logs",
+      "question": "A network team connects 50 VPCs through an AWS Transit Gateway. They need to see traffic volumes between VPC attachments and to on-premises through a VPN attachment, to plan capacity and find unexpected flows. Turning on flow logs in all 50 VPCs is hard to coordinate because the VPCs belong to different teams.\n\nWhich solution meets this requirement with the LEAST effort?",
+      "options": {
+        "A": "Turn on VPC Flow Logs for every subnet in each of the 50 VPCs with a StackSet, delivering to a central S3 bucket, and filter on traffic to the Transit Gateway attachment ENIs.",
+        "B": "Turn on Transit Gateway Network Manager and use its route analyzer to report the bytes sent between each pair of attachments.",
+        "C": "Publish the TransitGateway BytesIn and BytesOut CloudWatch metrics for each attachment to a dashboard and treat them as per-flow data.",
+        "D": "Turn on Transit Gateway Flow Logs for the transit gateway, delivering to an S3 bucket, and query them with Athena."
+      },
+      "correct": [
+        "D"
+      ],
+      "choose": 1,
+      "explanation": "Transit Gateway Flow Logs capture IP traffic through the transit gateway itself, including source and destination attachments. One configuration covers every attachment, with no changes in the 50 VPCs.",
+      "whyWrong": {
+        "A": "This needs flow logs in every VPC, which is the coordination problem the team wants to avoid.",
+        "B": "Route Analyzer checks whether routes allow a path. It doesn't report traffic volumes.",
+        "C": "Attachment metrics show totals, not which sources and destinations the flows were between."
+      }
+    },
+    {
+      "id": "d4a-047",
+      "domain": 4,
+      "topic": "Metrics Insights query alarms",
+      "question": "A company runs about 300 Amazon SQS queues, and development teams create new queues every week. Operations wants an alarm if any queue's oldest message is older than 15 minutes. Today a Lambda function creates a separate alarm whenever a queue is created, but it misses some queues and leaves alarms behind when queues are deleted.\n\nWhich solution meets the requirement with the LEAST operational overhead?",
+      "options": {
+        "A": "Create a composite alarm whose rule combines all of the existing per-queue alarms with OR, and extend the Lambda function so that it also adds each new queue's alarm to the composite rule.",
+        "B": "Create one alarm on a CloudWatch Metrics Insights query, SELECT MAX(ApproximateAgeOfOldestMessage) FROM SCHEMA(\"AWS/SQS\", QueueName), with a threshold of 900 seconds.",
+        "C": "Create an anomaly detection alarm on the account-level NumberOfMessagesSent metric so that unusual backlogs anywhere are detected.",
+        "D": "Turn on Amazon DevOps Guru for all SQS queues in the account and route its insights to the operations SNS topic."
+      },
+      "correct": [
+        "B"
+      ],
+      "choose": 1,
+      "explanation": "CloudWatch alarms can be based on a Metrics Insights SQL query. A query over all queues automatically includes new queues and drops deleted ones, so one alarm replaces hundreds and nothing has to be created or cleaned up.",
+      "whyWrong": {
+        "A": "This keeps all the per-queue alarms and the Lambda function, which is the overhead the company wants to remove.",
+        "C": "Messages sent says nothing about how long messages wait, and there's no account-level SQS metric for that.",
+        "D": "DevOps Guru finds anomalies but doesn't guarantee an alert on a specific 15-minute threshold."
+      }
+    },
+    {
+      "id": "d4a-048",
+      "domain": 4,
+      "topic": "Excluding KMS events from a trail",
+      "question": "A company's CloudTrail trail logs all management events to S3, and the logs are also sent to a SIEM that charges per GB. Analysis shows that 70% of the events are AWS KMS Decrypt and GenerateDataKey calls made by services encrypting data on the company's behalf. The security team says these events are not useful in the SIEM, but all other read and write management events must still be logged.\n\nWhat should a DevOps engineer do?",
+      "options": {
+        "A": "Change the trail's management events setting from All to Write-only, so that read-only API calls such as kms:Decrypt and kms:GenerateDataKey are no longer delivered to S3 or the SIEM.",
+        "B": "Add a KMS key policy statement that denies kms:Decrypt for CloudTrail logging, which stops the events from being recorded.",
+        "C": "Turn on the option to exclude AWS KMS events in the trail's management event settings, or use an advanced event selector with eventSource not equal to kms.amazonaws.com.",
+        "D": "Turn off management events on the trail and log only data events for the services the company uses."
+      },
+      "correct": [
+        "C"
+      ],
+      "choose": 1,
+      "explanation": "Trails can exclude AWS KMS events from management event logging, or you can do the same with an advanced event selector on eventSource. All other read and write management events are still logged.",
+      "whyWrong": {
+        "A": "Write-only drops all read events from every service, which the security team still needs.",
+        "B": "Key policies control who can use the key. They can't stop CloudTrail from recording calls, and denying Decrypt would break the services.",
+        "D": "Management events are the core audit record and must stay on."
+      }
+    },
+    {
+      "id": "d4a-049",
+      "domain": 4,
+      "topic": "OpenSearch Ingestion pipeline from S3",
+      "question": "Several AWS services and third-party tools write log files to an S3 bucket throughout the day. The company wants every new file parsed, enriched with a few fields and indexed into an Amazon OpenSearch Service domain within a few minutes of arrival. The team doesn't want to run Logstash servers or write Lambda code, and ingestion capacity should scale with volume.\n\nWhich solution meets these requirements?",
+      "options": {
+        "A": "Create an Amazon OpenSearch Ingestion pipeline with an S3 source that reads new objects through an SQS queue fed by S3 event notifications, add processors to parse and enrich the data, and set the domain as the sink.",
+        "B": "Run Logstash on an Auto Scaling group of EC2 instances spread across two Availability Zones, using the S3 input plugin with SQS notifications and the OpenSearch output plugin, scaling out on CPU utilization.",
+        "C": "Use the OpenSearch Service snapshot restore API to load the S3 bucket's log files into the domain every few minutes.",
+        "D": "Create an S3 event notification that invokes a Lambda function, which parses each file and calls the OpenSearch bulk API to index the records."
+      },
+      "correct": [
+        "A"
+      ],
+      "choose": 1,
+      "explanation": "OpenSearch Ingestion is a serverless, auto-scaling pipeline service. Its S3 source uses SQS notifications to find new objects, processors parse and enrich the data, and the pipeline writes to the domain.",
+      "whyWrong": {
+        "B": "This is running Logstash servers, which the team wants to avoid.",
+        "C": "Snapshot restore loads OpenSearch snapshots, not raw log files.",
+        "D": "This is the Lambda code the team doesn't want to write and maintain."
+      }
+    },
+    {
+      "id": "d4a-050",
+      "domain": 4,
+      "topic": "Lambda Insights setup",
+      "question": "A team runs 60 Lambda functions. Some functions time out under load, and the team suspects memory pressure or CPU limits. Standard Lambda metrics don't show memory used, CPU time or network usage per invocation. The team wants these system-level metrics in CloudWatch with prebuilt dashboards, without changing function code.\n\nWhich TWO actions should a DevOps engineer take for each function? (Choose TWO.)",
+      "options": {
+        "A": "Add the Lambda Insights extension layer to the function.",
+        "B": "Turn on X-Ray active tracing so that memory and CPU usage are recorded in each trace segment.",
+        "C": "Attach the CloudWatchLambdaInsightsExecutionRolePolicy managed policy to the function's execution role.",
+        "D": "Install the CloudWatch agent inside the function's deployment package and start it from the handler.",
+        "E": "Raise the function's memory setting to the maximum so that memory pressure can't happen, then compare duration metrics."
+      },
+      "correct": [
+        "A",
+        "C"
+      ],
+      "choose": 2,
+      "explanation": "Lambda Insights uses a Lambda extension, added as a layer, to collect system-level metrics such as memory, CPU time and network usage. The execution role needs the CloudWatchLambdaInsightsExecutionRolePolicy managed policy so the extension can write the data. No code change is needed.",
+      "whyWrong": {
+        "B": "X-Ray records timing of calls, not memory or CPU usage of the function.",
+        "D": "The CloudWatch agent isn't designed to run inside Lambda, and starting it from the handler is a code change.",
+        "E": "This hides the problem, raises cost and doesn't give the metrics the team asked for."
+      }
+    }
+  ]
+}

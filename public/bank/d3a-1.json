@@ -1,0 +1,565 @@
+{
+  "title": "Domain 3 drill A1 – 25 questions",
+  "questions": [
+    {
+      "id": "d3a-001",
+      "domain": 3,
+      "topic": "Pilot light DR strategy selection",
+      "question": "A company runs its order management system in us-east-1. It uses an Amazon Aurora MySQL cluster and an Auto Scaling group of EC2 instances behind an Application Load Balancer. All infrastructure is defined in AWS CloudFormation.\n\nA new DR policy requires the system to recover in us-west-2 with an RPO of under 1 minute and an RTO of 2 hours. Finance has asked the team to keep the monthly DR cost as low as possible while meeting these targets.\n\nWhich DR approach should the team implement?",
+      "options": {
+        "A": "Use AWS Backup to take hourly snapshots of the Aurora cluster and copy them to us-west-2. Copy the AMIs to us-west-2. During a disaster, restore the latest snapshot and deploy the CloudFormation stack in us-west-2.",
+        "B": "Run a scaled-down but fully working copy of the application in us-west-2, with a small Auto Scaling group already serving health-check traffic behind its own ALB and an Aurora Global Database secondary cluster. During a disaster, scale the group out and promote the secondary.",
+        "C": "Add an Aurora Global Database secondary cluster in us-west-2 and copy the AMIs there. Keep the web tier defined in a CloudFormation stack with the Auto Scaling group at zero instances. During a disaster, promote the secondary cluster and scale the group up.",
+        "D": "Run the full application in both Regions behind Route 53 latency-based routing, with write forwarding enabled on the Aurora Global Database secondary so that both Regions can take orders at all times."
+      },
+      "correct": [
+        "C"
+      ],
+      "choose": 1,
+      "explanation": "This is pilot light. The data layer is copied all the time, so RPO is seconds. The compute layer is defined but not running, so it costs almost nothing. An RTO of 2 hours leaves plenty of time to promote the secondary cluster and launch the web tier.",
+      "whyWrong": {
+        "A": "Hourly snapshots give an RPO of up to 1 hour, which breaks the 1-minute target.",
+        "B": "This is warm standby. It meets the targets but pays for a running fleet and ALB all the time, which is more than a 2-hour RTO needs.",
+        "D": "Multi-site active/active gives the lowest RTO but is the most expensive option. The 2-hour RTO doesn't justify it."
+      }
+    },
+    {
+      "id": "d3a-002",
+      "domain": 3,
+      "topic": "ARC routing controls for Regional failover",
+      "question": "A payments API runs active/passive in two AWS Regions. Route 53 failover records use health checks against the primary Region's ALB. During a recent partial outage the health checks flapped, and traffic moved back and forth between Regions several times, which caused duplicate transactions.\n\nThe company now wants Regional failover to happen only when an operator decides. The failover mechanism must keep working even if a Region, including us-east-1, is impaired. It must also stop an operator from accidentally turning off both Regions at once.\n\nWhich solution meets these requirements?",
+      "options": {
+        "A": "Create an Amazon Route 53 Application Recovery Controller cluster with a routing control for each Region and an assertion safety rule that keeps at least one routing control on. Attach the routing control health checks to the failover records. Operators change routing control states through the cluster's Regional endpoints.",
+        "B": "Write an AWS Lambda function that calls the Route 53 ChangeResourceRecordSets API to swap the primary and secondary failover records. Give operators an AWS Systems Manager runbook that invokes the function, with an approval step to prevent mistakes.",
+        "C": "Replace Route 53 with AWS Global Accelerator. Point one endpoint group at each Region's ALB and have operators set the traffic dial of the primary endpoint group to 0% when they decide to fail over.",
+        "D": "Increase the health check failure threshold to 10 and the request interval to 30 seconds so that short problems don't trigger failover. Add a CloudWatch alarm that notifies operators when a health check changes state."
+      },
+      "correct": [
+        "A"
+      ],
+      "choose": 1,
+      "explanation": "ARC routing controls are simple on/off switches that drive Route 53 health checks. State changes go through a cluster of five Regional endpoints, which form a highly available data plane, so you can fail over even when one Region is down. Safety rules block changes that would leave no Region serving traffic.",
+      "whyWrong": {
+        "B": "ChangeResourceRecordSets is a Route 53 control plane call that is hosted in us-east-1. AWS advises against depending on control plane actions during recovery. Nothing here stops both Regions being turned off.",
+        "C": "Changing a traffic dial is a Global Accelerator control plane call. It also means re-architecting the entry point, and it has no safety rule to stop both Regions going to 0%.",
+        "D": "Failover is still automatic, just slower. The company wants operators to decide, and the flapping can still happen."
+      }
+    },
+    {
+      "id": "d3a-003",
+      "domain": 3,
+      "topic": "Zonal autoshift with practice runs",
+      "question": "An application runs on an Auto Scaling group spread across three Availability Zones behind an Application Load Balancer. Last quarter an AWS problem in one AZ caused elevated errors for 40 minutes before the on-call engineer noticed and acted.\n\nThe company wants AWS to move traffic away from an impaired AZ automatically when AWS detects a problem there, and wants confidence that the application can serve all users from the remaining AZs.\n\nWhich TWO actions should a DevOps engineer take? (Choose TWO.)",
+      "options": {
+        "A": "Create a Route 53 health check for each AZ-specific ALB DNS name and a Route 53 failover record that removes an AZ when its health check fails.",
+        "B": "Turn on zonal autoshift for the load balancer in Amazon Route 53 Application Recovery Controller, and set up a practice run configuration with a CloudWatch outcome alarm that watches the application's health.",
+        "C": "Create an ARC readiness check for the Auto Scaling group and a CloudWatch alarm that invokes a Lambda function to suspend the AZRebalance process when the readiness check fails.",
+        "D": "Create an EventBridge rule for AWS Health events of category issue, and invoke a Lambda function that deregisters the targets in the affected AZ from the target group.",
+        "E": "Size the Auto Scaling group so that the instances in any two AZs can carry the full peak load on their own, rather than relying on scale-out after an AZ is lost."
+      },
+      "correct": [
+        "B",
+        "E"
+      ],
+      "choose": 2,
+      "explanation": "Zonal autoshift lets AWS shift traffic away from an AZ when it detects an impairment, and shift it back when the AZ recovers. To turn it on you must configure practice runs, which shift traffic away from an AZ on a schedule while an outcome alarm checks that the app stays healthy. Autoshift only works well if the other AZs already have enough capacity, so pre-scaling for static stability is the other half.",
+      "whyWrong": {
+        "A": "Clients reach the ALB through its main DNS name. Per-AZ health checks and failover records don't control how the ALB spreads traffic, and this is custom work that AWS already offers as a managed feature.",
+        "C": "Readiness checks report whether resources are ready. They don't move traffic, and suspending AZRebalance does nothing to steer users away from an AZ.",
+        "D": "AWS Health events can arrive late or be broad. This is custom code, and deregistering targets doesn't stop the ALB node in that AZ from receiving traffic."
+      }
+    },
+    {
+      "id": "d3a-004",
+      "domain": 3,
+      "topic": "Global Accelerator for UDP game traffic",
+      "question": "A gaming company runs game servers on EC2 instances behind Network Load Balancers in us-east-1 and eu-west-1. Clients talk to the servers over UDP. Several console platform partners require the company to give them a small, fixed set of IP addresses to allowlist. Players have complained that when a Region fails, recovery takes several minutes because their devices keep cached DNS answers.\n\nWhich solution meets these requirements with the LEAST operational overhead?",
+      "options": {
+        "A": "Put an Amazon CloudFront distribution in front of both NLBs with an origin group for failover, and give partners the CloudFront IP ranges from the AWS published ip-ranges.json file.",
+        "B": "Assign Elastic IP addresses to each NLB in both Regions and give partners all of them. Use Route 53 failover records with a 10-second TTL and health checks on each NLB.",
+        "C": "Use Route 53 latency-based routing with health checks on both NLBs, set the TTL to 5 seconds, and ask partners to allowlist the NLB IP addresses, updating them whenever the NLBs change.",
+        "D": "Create an AWS Global Accelerator standard accelerator with a UDP listener and an endpoint group in each Region that points to the local NLB. Give partners the accelerator's two static anycast IP addresses."
+      },
+      "correct": [
+        "D"
+      ],
+      "choose": 1,
+      "explanation": "Global Accelerator gives two static anycast IPs that never change, supports TCP and UDP, and sends traffic to the nearest healthy endpoint group. If a Region fails its health checks, traffic moves within seconds without any DNS change, so client DNS caching doesn't matter.",
+      "whyWrong": {
+        "A": "CloudFront serves HTTP and HTTPS, not arbitrary UDP game traffic. Its IP ranges are large and change over time, so they're not a small fixed allowlist.",
+        "B": "The IPs are fixed, but failover still depends on DNS. Many clients ignore low TTLs, so the slow recovery problem stays.",
+        "C": "This still depends on DNS caching, and NLB IPs without Elastic IPs can change, so the partner allowlists would need constant updates."
+      }
+    },
+    {
+      "id": "d3a-005",
+      "domain": 3,
+      "topic": "CloudFront origin group failover",
+      "question": "A media company serves video thumbnails through an Amazon CloudFront distribution. The origin is an S3 bucket in us-east-1, and S3 Cross-Region Replication copies every object to a bucket in us-west-2. During a recent S3 event in us-east-1, viewers saw errors for cache misses even though the objects were available in us-west-2.\n\nThe company wants CloudFront to use the us-west-2 bucket automatically when the primary bucket returns server errors, without adding custom code.\n\nWhat should a DevOps engineer do?",
+      "options": {
+        "A": "Add a Lambda@Edge function on the origin-request event that checks the health of the us-east-1 bucket with a HEAD request and rewrites the origin to us-west-2 when the check fails.",
+        "B": "Add the us-west-2 bucket as a second origin, create an origin group with the us-east-1 bucket as primary and the us-west-2 bucket as secondary, select 500, 502, 503 and 504 as failover status codes, and use the origin group in the cache behavior.",
+        "C": "Create Route 53 failover records for a custom origin domain name that points to the two S3 website endpoints, with health checks on each, and set the custom domain as the distribution's origin.",
+        "D": "Create a second CloudFront distribution that uses the us-west-2 bucket and add Route 53 failover records for the viewer domain that switch to the second distribution when CloudFront returns errors."
+      },
+      "correct": [
+        "B"
+      ],
+      "choose": 1,
+      "explanation": "CloudFront origin groups give built-in origin failover. When the primary origin returns one of the chosen status codes or times out, CloudFront retries the same request against the secondary origin. It needs no code and works per request.",
+      "whyWrong": {
+        "A": "This adds custom code and an extra request on every cache miss. Origin groups do the same thing natively.",
+        "C": "This switches to S3 website endpoints and depends on DNS health checks and caching, which is slower and more complex than origin groups.",
+        "D": "A second distribution doubles the configuration to manage, and DNS failover for viewers is slower than per-request origin failover."
+      }
+    },
+    {
+      "id": "d3a-006",
+      "domain": 3,
+      "topic": "NLB cross-zone load balancing",
+      "question": "A company runs a licensed TCP appliance on EC2 instances behind a Network Load Balancer that is enabled in two Availability Zones. Because of licensing limits, the company can run only five instances: four are in AZ-a and one is in AZ-b. These instances can't be moved or added to.\n\nMonitoring shows the single instance in AZ-b is overloaded and drops connections, while the four instances in AZ-a are mostly idle. Clients reach the NLB through its DNS name.\n\nWhat should a DevOps engineer do to spread connections evenly across all five instances?",
+      "options": {
+        "A": "Change the target group's load balancing algorithm to least outstanding requests so that new connections go to the instances with the fewest open requests.",
+        "B": "Turn on client IP preservation and connection termination on deregistration so that long-lived connections are rebalanced across both AZs over time.",
+        "C": "Turn on cross-zone load balancing for the NLB so that each load balancer node sends traffic to registered targets in all enabled AZs.",
+        "D": "Remove AZ-b from the NLB's enabled subnets so that all traffic goes through the NLB node in AZ-a, and keep the AZ-b instance registered as a target."
+      },
+      "correct": [
+        "C"
+      ],
+      "choose": 1,
+      "explanation": "Cross-zone load balancing is off by default on NLBs. Each NLB node gets about half of the traffic through DNS and, without cross-zone, sends it only to targets in its own AZ. Turning it on lets every node spread traffic across all five targets. Note that cross-AZ data transfer charges apply.",
+      "whyWrong": {
+        "A": "Least outstanding requests is an ALB routing algorithm. NLB target groups don't support it.",
+        "B": "These settings control source IP visibility and what happens on deregistration. They don't change how traffic is spread across AZs.",
+        "D": "Without cross-zone enabled, the AZ-a node won't send traffic to targets in an AZ that isn't enabled, and removing an AZ also removes redundancy."
+      }
+    },
+    {
+      "id": "d3a-007",
+      "domain": 3,
+      "topic": "ALB slow start for cache warm-up",
+      "question": "A Java web application runs on an Auto Scaling group behind an Application Load Balancer that uses the round robin algorithm. Each new instance needs about 3 minutes to fill its in-memory caches and finish JIT compilation. Before that, its response times are 10 times higher than normal.\n\nWhen the group scales out during a traffic spike, new instances pass health checks quickly, get a full share of requests at once, and many requests time out. The team wants new instances to receive traffic gradually without changing the application.\n\nWhich solution meets these requirements?",
+      "options": {
+        "A": "Turn on slow start mode on the target group with a duration of 180 seconds.",
+        "B": "Raise the target group's healthy threshold count and health check interval so that new instances take about 3 minutes to be marked healthy, then receive their full share of traffic.",
+        "C": "Set the Auto Scaling group's default instance warmup to 180 seconds so that new instances don't receive requests until the warmup period ends.",
+        "D": "Raise the target group's deregistration delay to 180 seconds so that connections move to new instances more slowly."
+      },
+      "correct": [
+        "A"
+      ],
+      "choose": 1,
+      "explanation": "With slow start, the ALB raises a new target's share of requests linearly over the set duration (30–900 seconds). The instance can warm its caches on a small amount of traffic first.",
+      "whyWrong": {
+        "B": "This only delays registration. After 3 minutes the instance still gets a full share at once, and it may not have warmed at all because it had no traffic.",
+        "C": "Default instance warmup stops a new instance's metrics from counting towards scaling decisions. It doesn't control when the ALB sends it requests.",
+        "D": "Deregistration delay applies to targets leaving the target group, not to new ones."
+      }
+    },
+    {
+      "id": "d3a-008",
+      "domain": 3,
+      "topic": "Deregistration delay for long-running requests",
+      "question": "An internal reporting service runs on an Auto Scaling group behind an Application Load Balancer. Some report requests take up to 10 minutes and send no data until the report is complete. The ALB idle timeout has already been raised to 900 seconds, and the reports complete when the fleet is stable.\n\nUsers report that some long reports fail, but only during scale-in events and instance refreshes. The target group uses default settings.\n\nWhich change will fix the problem with the LEAST impact on scaling?",
+      "options": {
+        "A": "Turn on scale-in protection for every instance in the Auto Scaling group, and remove it with a scheduled job each night when no reports are running.",
+        "B": "Raise the Auto Scaling group's scaling cooldown to 900 seconds so that scale-in events happen less often while reports are running.",
+        "C": "Raise the ALB idle timeout to 3600 seconds and enable HTTP keep-alive on the instances so that connections stay open during scale-in.",
+        "D": "Raise the target group's deregistration delay to about 660 seconds so that in-flight requests can finish before the Auto Scaling group terminates the instance."
+      },
+      "correct": [
+        "D"
+      ],
+      "choose": 1,
+      "explanation": "The default deregistration delay is 300 seconds. When an instance is taken out of service, the ALB stops new requests to it but lets in-flight requests run for that long. Auto Scaling waits for deregistration to finish before it terminates the instance. A delay longer than the longest request lets reports finish.",
+      "whyWrong": {
+        "A": "This stops scale-in during the day, which wastes money, and needs a custom schedule.",
+        "B": "Fewer scale-in events still cut reports off when they do happen.",
+        "C": "The idle timeout is already high enough. The connection is cut when the deregistration delay ends and the instance is terminated."
+      }
+    },
+    {
+      "id": "d3a-009",
+      "domain": 3,
+      "topic": "Termination lifecycle hook for checkpointing",
+      "question": "A video processing fleet runs on an Auto Scaling group. Each instance keeps partial work on its local instance store. When the group scales in, the work on the terminated instance is lost and must be redone, which delays customers. Saving a checkpoint to Amazon S3 takes up to 8 minutes.\n\nA DevOps engineer must make sure every instance saves its checkpoint before it is terminated, using managed AWS features where possible.\n\nWhich TWO steps should the engineer take? (Choose TWO.)",
+      "options": {
+        "A": "Add a lifecycle hook for the autoscaling:EC2_INSTANCE_TERMINATING transition with a heartbeat timeout longer than 8 minutes, and create an EventBridge rule that matches the instance-terminate lifecycle action event and starts an AWS Systems Manager Run Command document that saves the checkpoint on that instance.",
+        "B": "Change the Auto Scaling group's termination policy to OldestInstance so that the instances with the most finished work are terminated first and less work is lost.",
+        "C": "Add a shutdown script to the AMI that saves the checkpoint when the operating system receives the shutdown signal, and raise the instance's stop timeout to 10 minutes.",
+        "D": "At the end of the Run Command document, call the CompleteLifecycleAction API with the result CONTINUE so that the instance terminates as soon as the checkpoint is saved.",
+        "E": "Suspend the Terminate process on the Auto Scaling group and run a nightly Lambda function that saves checkpoints and then terminates surplus instances."
+      },
+      "correct": [
+        "A",
+        "D"
+      ],
+      "choose": 2,
+      "explanation": "A terminating lifecycle hook puts the instance in Terminating:Wait. EventBridge receives the lifecycle action event and can start an SSM Run Command on the instance. When the work is done, the script calls CompleteLifecycleAction so the instance doesn't wait for the full timeout.",
+      "whyWrong": {
+        "B": "Changing which instance is terminated doesn't stop the work on it being lost.",
+        "C": "There's no setting that gives an EC2 instance a guaranteed 10-minute shutdown window. A long upload during OS shutdown is unreliable.",
+        "E": "Suspending Terminate stops scale-in and also stops replacement of unhealthy instances. It's a custom workaround, not a managed feature."
+      }
+    },
+    {
+      "id": "d3a-010",
+      "domain": 3,
+      "topic": "Instance refresh with automatic rollback",
+      "question": "A team bakes a new AMI every week and updates the launch template of an Auto Scaling group that serves a public website. They want to roll the new AMI out across the fleet while keeping at least 90% of capacity healthy at all times.\n\nIf a CloudWatch alarm on the ALB's 5xx error rate goes into ALARM during the rollout, the rollout must stop and the group must go back to the previous launch template version automatically.\n\nWhich solution meets these requirements with the LEAST operational overhead?",
+      "options": {
+        "A": "Create a CodeDeploy in-place deployment group for the Auto Scaling group with the CodeDeployDefault.OneAtATime configuration, and enable rollback when the 5xx alarm fires.",
+        "B": "Start an instance refresh with a minimum healthy percentage of 90 and the new launch template version as the desired configuration. Turn on auto rollback and add the 5xx alarm to the alarm specification.",
+        "C": "Create a second Auto Scaling group with the new launch template, attach it to the target group, and use a Step Functions workflow that terminates old instances in batches and checks the alarm between batches.",
+        "D": "Terminate 10% of the instances at a time with a Systems Manager Automation runbook, let the group replace them from the new launch template version, and stop the runbook if the alarm fires."
+      },
+      "correct": [
+        "B"
+      ],
+      "choose": 1,
+      "explanation": "Instance refresh replaces instances in batches while respecting the minimum healthy percentage. With auto rollback and an alarm specification, it stops and rolls back to the previous launch template if any listed alarm goes into ALARM.",
+      "whyWrong": {
+        "A": "CodeDeploy in-place deployments update application code on existing instances. They don't replace instances with a new AMI.",
+        "C": "This is a custom blue/green workflow that you build and maintain. Instance refresh does it natively.",
+        "D": "Stopping the runbook doesn't roll back the instances already replaced. This is custom work with no automatic rollback."
+      }
+    },
+    {
+      "id": "d3a-011",
+      "domain": 3,
+      "topic": "Spot interruptions in a mixed instances group",
+      "question": "A stateless batch-rendering fleet runs on an Auto Scaling group with a mixed instances policy: 10% On-Demand and 90% Spot. The group uses the lowest-price allocation strategy across two instance types, c5.2xlarge and c5.4xlarge. The team sees frequent Spot interruptions, and the fleet often drops well below its desired capacity for several minutes before replacements launch.\n\nWhich TWO changes will MOST improve the fleet's availability while keeping Spot savings? (Choose TWO.)",
+      "options": {
+        "A": "Set the Spot maximum price to the On-Demand price so that rising Spot prices don't cause the instances to be interrupted.",
+        "B": "Replace the two instance types with a single larger instance type, such as c5.9xlarge, so that fewer instances are needed and fewer interruptions happen.",
+        "C": "Use attribute-based instance type selection (for example, vCPU and memory ranges) to allow many instance families and generations, and change the Spot allocation strategy to price-capacity-optimized.",
+        "D": "Raise the On-Demand base capacity to 0 and the On-Demand percentage to 0% so that more of the budget can be used to run extra Spot instances as a buffer.",
+        "E": "Turn on Capacity Rebalancing so that the group starts a replacement Spot instance when EC2 sends a rebalance recommendation for an instance at elevated risk of interruption."
+      },
+      "correct": [
+        "C",
+        "E"
+      ],
+      "choose": 2,
+      "explanation": "Interruptions are driven by spare capacity, not price. Many instance types and the price-capacity-optimized strategy let the group launch from deep, low-price pools that are less likely to be reclaimed. Capacity Rebalancing launches a replacement before the instance is interrupted, so the fleet doesn't fall below desired capacity.",
+      "whyWrong": {
+        "A": "Spot instances aren't interrupted because of your maximum price in normal conditions. They're reclaimed when EC2 needs the capacity back, so a higher max price doesn't help.",
+        "B": "One instance type means one or two Spot pools per AZ, which raises the chance of interruptions and capacity shortages.",
+        "D": "This removes the On-Demand floor, so the fleet has no guaranteed capacity at all and availability gets worse."
+      }
+    },
+    {
+      "id": "d3a-012",
+      "domain": 3,
+      "topic": "Predictive scaling for recurring daily peaks",
+      "question": "A trading analytics application runs on an Auto Scaling group that uses target tracking on CPU utilization. Every weekday, traffic jumps sharply when markets open. New instances take about 9 minutes to boot and load reference data before they can serve requests, so users see high latency for the first 15 minutes of each trading day.\n\nThe daily pattern is consistent, but the exact load changes from week to week and drifts with the seasons. The team wants capacity in place before the open without having to maintain schedules.\n\nWhat should a DevOps engineer do?",
+      "options": {
+        "A": "Add a predictive scaling policy in forecast and scale mode, keep the target tracking policy, and set the scheduling buffer time so that instances launch about 10 minutes before the forecast demand.",
+        "B": "Add scheduled actions that raise the minimum capacity 15 minutes before market open each weekday and lower it after the close, and review the values every month as traffic changes.",
+        "C": "Replace target tracking with a step scaling policy that adds 50% capacity whenever CPU goes above 40% for one minute, so that the group reacts sooner to the opening spike.",
+        "D": "Lower the target tracking CPU target from 60% to 30% so that the group always has spare capacity, and reduce the default instance warmup to 60 seconds."
+      },
+      "correct": [
+        "A"
+      ],
+      "choose": 1,
+      "explanation": "Predictive scaling learns daily and weekly patterns from past metrics and launches capacity ahead of forecast demand. The scheduling buffer time launches instances early to cover long boot times. Keeping target tracking handles anything the forecast misses.",
+      "whyWrong": {
+        "B": "Scheduled actions work but need manual updates as the load changes, which the team wants to avoid.",
+        "C": "Step scaling is still reactive. Instances still take 9 minutes to be ready after the spike starts.",
+        "D": "A low target runs extra instances all day, which costs more. A short warmup doesn't make instances ready any sooner."
+      }
+    },
+    {
+      "id": "d3a-013",
+      "domain": 3,
+      "topic": "Scaling on ALB request count per target",
+      "question": "A REST API runs on an Auto Scaling group behind an Application Load Balancer. Most requests wait on calls to downstream services, so CPU stays below 25% even when the fleet is overloaded. The group uses a target tracking policy on average CPU at 50%, which never triggers. During peaks, latency rises sharply and requests time out.\n\nLoad testing shows each instance can serve about 400 requests per minute with good latency.\n\nWhich scaling change is MOST appropriate?",
+      "options": {
+        "A": "Keep CPU as the metric but change to a step scaling policy that adds two instances at 20% CPU and four instances at 25% CPU.",
+        "B": "Create a step scaling policy on the ALB TargetResponseTime metric that adds instances when average latency goes above 1 second and removes them when it falls below 200 ms.",
+        "C": "Replace the CPU policy with a target tracking policy on the ALBRequestCountPerTarget metric with a target value of about 400.",
+        "D": "Create a target tracking policy on the ALB HTTPCode_Target_5XX_Count metric so that the group adds capacity whenever errors start to appear."
+      },
+      "correct": [
+        "C"
+      ],
+      "choose": 1,
+      "explanation": "Target tracking works best with a metric that drops in proportion as you add capacity. Requests per target does exactly that, and the load test gives a clear target value.",
+      "whyWrong": {
+        "A": "CPU doesn't reflect load for this I/O-bound app. Thresholds near idle CPU would scale on noise and still miss real overload.",
+        "B": "Latency doesn't fall in direct proportion to capacity and can rise for reasons more instances won't fix, such as a slow downstream service. Scaling on it is less stable.",
+        "D": "Errors are a lagging signal, they appear only after users are already affected, and they don't scale with capacity."
+      }
+    },
+    {
+      "id": "d3a-014",
+      "domain": 3,
+      "topic": "Scale-in protection for long-running jobs",
+      "question": "A fleet of EC2 instances in an Auto Scaling group pulls jobs from an Amazon SQS queue. Each job takes 1–3 hours and can't be resumed if interrupted. The group scales on queue backlog per instance. When the backlog drops, scale-in often terminates instances that are in the middle of a job, and the job has to start over.\n\nThe team wants scale-in to remove only idle instances, without stopping scale-in completely.\n\nWhat should a DevOps engineer do?",
+      "options": {
+        "A": "Change the Auto Scaling group's termination policy to NewestInstance, because newer instances are more likely to have just started a job and lose less work.",
+        "B": "Suspend the Terminate process during business hours and resume it with a scheduled Lambda function at night when the queue is usually empty.",
+        "C": "Set the scale-in cooldown to 3 hours so that the group waits for running jobs to finish before it removes any instance.",
+        "D": "Have the worker call SetInstanceProtection to turn on scale-in protection for its own instance when it starts a job, and turn it off when the job finishes."
+      },
+      "correct": [
+        "D"
+      ],
+      "choose": 1,
+      "explanation": "Instances with scale-in protection are skipped when the group scales in. If each worker protects itself only while busy, scale-in removes idle instances only. AWS recommends this pattern for queue-based workers.",
+      "whyWrong": {
+        "A": "A termination policy picks which instance to remove, but it doesn't know whether that instance is busy.",
+        "B": "This stops scale-in for most of the day, which wastes money, and also stops unhealthy instance replacement.",
+        "C": "A cooldown only spaces out scaling activities. When scale-in does happen, the group still doesn't know which instances are busy, so jobs are still cut off."
+      }
+    },
+    {
+      "id": "d3a-015",
+      "domain": 3,
+      "topic": "Auto Scaling instance maintenance policy",
+      "question": "An Auto Scaling group runs exactly the number of instances needed for peak traffic, and the business can't tolerate any drop in capacity. When an instance fails its ELB health check, the group terminates it first and then launches a replacement, so the fleet runs short for several minutes. The same happens during instance refreshes.\n\nThe team wants the group to always launch and warm up a replacement before it terminates an instance, for both health replacements and instance refreshes.\n\nWhich solution meets these requirements?",
+      "options": {
+        "A": "Raise the desired capacity by one instance permanently so that the fleet still has enough capacity while one instance is being replaced.",
+        "B": "Set an instance maintenance policy on the group with a minimum healthy percentage of 100% and a maximum healthy percentage of 110%.",
+        "C": "Suspend the ReplaceUnhealthy process and use an EventBridge rule on health check failures to start a Lambda function that launches a new instance before it terminates the old one.",
+        "D": "Add a warm pool of stopped instances so that a replacement can start quickly from the pool when an instance is terminated."
+      },
+      "correct": [
+        "B"
+      ],
+      "choose": 1,
+      "explanation": "An instance maintenance policy sets healthy capacity bounds for health replacements, instance refreshes and other replacements. A minimum of 100% forces the group to launch a new instance (up to the maximum) before it terminates the old one.",
+      "whyWrong": {
+        "A": "It costs more all the time, and the group still terminates before launching.",
+        "C": "This is custom code that copies a built-in feature, and it's easy to get wrong.",
+        "D": "A warm pool makes replacements start faster, but the group still terminates first, so there is still a short drop in capacity."
+      }
+    },
+    {
+      "id": "d3a-016",
+      "domain": 3,
+      "topic": "DynamoDB PITR restore settings",
+      "question": "A faulty deployment corrupted items in a provisioned-mode DynamoDB table at 14:05. The table has point-in-time recovery turned on. It also has auto scaling policies, a global secondary index, a DynamoDB stream that triggers a Lambda function, and tags used for cost allocation. A DevOps engineer restores the table to 14:04 into a new table and plans to point the application at it.\n\nWhich TWO actions must the engineer take on the restored table before it fully replaces the original? (Choose TWO.)",
+      "options": {
+        "A": "Re-create the global secondary index, because a point-in-time restore copies only the base table's items and key schema.",
+        "B": "Set up the auto scaling policies on the restored table again.",
+        "C": "Turn on DynamoDB Streams on the restored table and create a new event source mapping for the Lambda function.",
+        "D": "Re-define the partition key and sort key, because restored tables come back with a default key schema that must be changed.",
+        "E": "Pick a new KMS key for the restored table, because a restored table can't use the encryption key of the source table."
+      },
+      "correct": [
+        "B",
+        "C"
+      ],
+      "choose": 2,
+      "explanation": "A restore brings back the data, key schema, provisioned capacity and indexes. Some settings must be set up again by hand, including auto scaling policies, IAM policies, CloudWatch alarms, tags, stream settings, TTL settings and point-in-time recovery itself. The Lambda trigger also needs a new event source mapping because the new table has a new stream.",
+      "whyWrong": {
+        "A": "Global and local secondary indexes are restored by default. You can choose to leave out global secondary indexes, but you don't need to rebuild them.",
+        "D": "A restored table keeps the same key schema as the source table.",
+        "E": "During a restore you can choose the encryption settings, including the same key type the source used."
+      }
+    },
+    {
+      "id": "d3a-017",
+      "domain": 3,
+      "topic": "DynamoDB on-demand capacity for unpredictable traffic",
+      "question": "A startup runs a new mobile game backend on a DynamoDB table in provisioned mode with auto scaling. Traffic is very hard to predict. It sits near zero for hours, then rises sharply within a minute when a streamer features the game. The peaks stay below twice the highest traffic the table has seen before.\n\nDuring these spikes the table throttles requests for several minutes until auto scaling catches up. At quiet times the team pays for capacity it doesn't use. The team wants to remove the throttling and reduce wasted spend with the LEAST operational effort.\n\nWhat should a DevOps engineer do?",
+      "options": {
+        "A": "Keep provisioned mode but raise the auto scaling minimum capacity to the expected peak, and lower the target utilization to 20% so that the table has headroom.",
+        "B": "Put DynamoDB Accelerator (DAX) in front of the table to absorb the spikes, and keep provisioned mode with auto scaling for the writes.",
+        "C": "Switch the table to on-demand capacity mode.",
+        "D": "Add an SQS queue in front of the table and a Lambda function that writes items at a steady rate that matches the provisioned capacity."
+      },
+      "correct": [
+        "C"
+      ],
+      "choose": 1,
+      "explanation": "On-demand mode serves traffic up to twice the previous peak right away, with no capacity planning, and you pay only for the requests you make. It suits spiky, unpredictable workloads that sit idle a lot.",
+      "whyWrong": {
+        "A": "This stops throttling but pays for peak capacity all the time, which is the waste the team wants to cut.",
+        "B": "DAX only helps reads. Write spikes still throttle, and DAX adds a cluster to run and pay for.",
+        "D": "Writes are delayed and the app has to handle eventual writes. That's a large design change for a capacity setting problem."
+      }
+    },
+    {
+      "id": "d3a-018",
+      "domain": 3,
+      "topic": "DynamoDB Accelerator for hot read keys",
+      "question": "An e-commerce site stores its product catalog in a DynamoDB table. During flash sales, millions of users read the same few hundred product items. The table throttles reads on those items even though the table's overall capacity is well above total demand. Product pages must load quickly, and data that is a few seconds stale is acceptable. The application uses the AWS SDK for Java with eventually consistent GetItem and Query calls.\n\nWhich solution will fix the throttling with the LEAST change to the application?",
+      "options": {
+        "A": "Create a DynamoDB Accelerator (DAX) cluster in the application's VPC and switch the application to the DAX client, which uses the same API calls.",
+        "B": "Create an ElastiCache for Redis OSS cluster and change the application to check the cache first, load items from DynamoDB on a miss, and set a short TTL on each key.",
+        "C": "Raise the table's provisioned read capacity to 10 times the peak demand during flash sales, and lower it again with scheduled scaling afterwards.",
+        "D": "Turn on DynamoDB global tables in a second Region and route half of the read traffic to the replica table in that Region."
+      },
+      "correct": [
+        "A"
+      ],
+      "choose": 1,
+      "explanation": "DAX is an in-memory, write-through cache built for DynamoDB. It serves repeated eventually consistent reads of hot items in microseconds. The DAX client is API compatible with the DynamoDB client, so code changes are small.",
+      "whyWrong": {
+        "B": "This also works, but the app must be changed to manage cache logic and invalidation, which is more work than switching clients.",
+        "C": "Hot keys are limited per partition, so more table capacity may not help, and paying for 10 times capacity is wasteful.",
+        "D": "This adds a second Region and routing logic, and hot items would still be hot in each replica."
+      }
+    },
+    {
+      "id": "d3a-019",
+      "domain": 3,
+      "topic": "ElastiCache Multi-AZ automatic failover",
+      "question": "An application keeps user sessions in an Amazon ElastiCache for Redis OSS cluster with cluster mode disabled. The cluster has a single node. Last week the node failed, every user was logged out, and the application returned errors for 20 minutes until a new node was ready.\n\nThe company wants node or AZ failures to be handled automatically in under a minute, with as little data loss as possible and no application changes beyond configuration.\n\nWhat should a DevOps engineer do?",
+      "options": {
+        "A": "Turn on daily automatic backups and write a Lambda function that restores the latest backup to a new cluster and updates the application's endpoint when the node fails.",
+        "B": "Create an ElastiCache Global Datastore with a secondary cluster in another Region, and point the application at the secondary cluster when the primary node fails.",
+        "C": "Point the application at the node endpoint of the primary node instead of the primary endpoint, so that it reconnects faster when a replacement node starts.",
+        "D": "Add read replicas in other Availability Zones, turn on Multi-AZ with automatic failover, and have the application connect to the primary endpoint."
+      },
+      "correct": [
+        "D"
+      ],
+      "choose": 1,
+      "explanation": "With replicas in other AZs and Multi-AZ turned on, ElastiCache promotes a replica if the primary fails. The primary endpoint DNS name moves to the new primary, so the app reconnects without code changes. Replication is asynchronous, so loss is limited to the last few writes.",
+      "whyWrong": {
+        "A": "A restore takes many minutes, and up to a day of sessions would be lost.",
+        "B": "Global Datastore is for cross-Region DR and reads. It doesn't add in-Region high availability on its own, and switching Regions is manual.",
+        "C": "A node endpoint always points to one node, so failover can't redirect it. This makes recovery worse."
+      }
+    },
+    {
+      "id": "d3a-020",
+      "domain": 3,
+      "topic": "ElastiCache Global Datastore",
+      "question": "A global news site runs in us-east-1 and ap-southeast-1. Its article cache is an ElastiCache for Redis OSS replication group in us-east-1. Users in Asia see slow page loads because the app servers in ap-southeast-1 read the cache across the Pacific. The company also wants the cache to be usable in ap-southeast-1 quickly if us-east-1 fails.\n\nWrites happen only in us-east-1. Data that is less than a second old is acceptable in Asia.\n\nWhich solution meets these requirements with the LEAST operational overhead?",
+      "options": {
+        "A": "Take hourly snapshots of the us-east-1 cluster, copy them to ap-southeast-1, and restore them into a cluster that the app servers in Asia read from.",
+        "B": "Create an ElastiCache Global Datastore with the us-east-1 cluster as primary and a secondary cluster in ap-southeast-1. Have the Asian app servers read locally, and promote the secondary if us-east-1 fails.",
+        "C": "Change the application to write every cache update to both Regions' clusters, and have each Region's app servers read from their local cluster.",
+        "D": "Move the article cache into a DynamoDB global table with DAX clusters in both Regions, and change the application to use the DAX client."
+      },
+      "correct": [
+        "B"
+      ],
+      "choose": 1,
+      "explanation": "Global Datastore copies data from a primary cluster to up to two secondary Regions, usually with under a second of lag. Secondaries serve local reads and can be promoted to primary during a Regional failure.",
+      "whyWrong": {
+        "A": "Hourly snapshots leave the Asian cache up to an hour out of date and need ongoing copy and restore work.",
+        "C": "Dual writes need code changes and can leave the two caches out of sync when one write fails.",
+        "D": "This is a large re-architecture of the caching layer, which is far more work than adding a secondary Region."
+      }
+    },
+    {
+      "id": "d3a-021",
+      "domain": 3,
+      "topic": "Aurora replica promotion tiers",
+      "question": "An Aurora PostgreSQL cluster has a db.r6g.4xlarge writer, two db.r6g.4xlarge readers that serve application reads, and one db.r6g.large reader used only for nightly reports. All readers use the default promotion tier.\n\nDuring a recent failover, Aurora promoted the small reporting reader to writer. It couldn't handle the production write load and the application was degraded until the team failed over again by hand.\n\nHow should the team make sure a large reader is always chosen in a failover?",
+      "options": {
+        "A": "Set the promotion tier of the two large readers to 0 and the promotion tier of the reporting reader to 15.",
+        "B": "Create a custom endpoint that includes only the two large readers, and point the application's reader connections at it so that Aurora fails over to those instances.",
+        "C": "Move the reporting reader into a different Availability Zone from the writer so that Aurora prefers the large readers, which share the writer's subnet group.",
+        "D": "Put Amazon RDS Proxy in front of the cluster and set the proxy's target group to include only the two large readers as failover targets."
+      },
+      "correct": [
+        "A"
+      ],
+      "choose": 1,
+      "explanation": "Aurora promotes the reader with the lowest promotion tier number (0 is highest priority). If several readers share a tier, it picks the largest. Putting the large readers in tier 0 and the small one in tier 15 makes the result predictable.",
+      "whyWrong": {
+        "B": "Custom endpoints only group readers for connections. They have no effect on which instance is promoted.",
+        "C": "AZ placement doesn't decide promotion order. Promotion tiers and instance size do.",
+        "D": "RDS Proxy follows the cluster's writer. It doesn't choose which reader Aurora promotes."
+      }
+    },
+    {
+      "id": "d3a-022",
+      "domain": 3,
+      "topic": "RDS Proxy to shorten failover disruption",
+      "question": "A serverless order API uses AWS Lambda functions written in Node.js that connect directly to an Aurora MySQL cluster's writer endpoint. During failover tests, the API returns errors for more than a minute. Logs show connections still going to the old writer because of cached DNS answers, followed by a flood of new connections that hit max_connections.\n\nThe team wants failovers to be as short and smooth as possible without rewriting the data access layer.\n\nWhat should a DevOps engineer do?",
+      "options": {
+        "A": "Set the DNS cache TTL in the Lambda runtime to 0 seconds through an environment variable, and raise max_connections on the cluster parameter group to handle the reconnect storm.",
+        "B": "Convert the cluster to an Aurora Global Database with a secondary cluster in another Region, and use the global writer endpoint so that failover is handled across Regions.",
+        "C": "Raise the Lambda functions' reserved concurrency so that there are more execution environments available to retry failed queries during failover.",
+        "D": "Create an Amazon RDS Proxy for the cluster, store the database credentials in Secrets Manager, and point the Lambda functions at the proxy endpoint."
+      },
+      "correct": [
+        "D"
+      ],
+      "choose": 1,
+      "explanation": "RDS Proxy keeps client connections open during failover and sends them to the new writer as soon as it's ready, without relying on DNS. It also pools connections, so Lambda scale-out doesn't flood the database.",
+      "whyWrong": {
+        "A": "Client DNS settings help a little but don't stop the reconnect storm, and raising max_connections uses more database memory.",
+        "B": "A global database adds cross-Region DR. It doesn't change in-Region failover behavior for these clients.",
+        "C": "More concurrency means even more connections during failover, which makes the problem worse."
+      }
+    },
+    {
+      "id": "d3a-023",
+      "domain": 3,
+      "topic": "Aurora Serverless v2 readers in a provisioned cluster",
+      "question": "An Aurora PostgreSQL cluster has a provisioned writer and two large provisioned readers. Read traffic from analysts is very uneven: it is near zero most of the day and then jumps to five times normal for short, unplanned bursts. The readers are oversized for most of the day, but when they are smaller, queries slow badly during bursts.\n\nThe team wants read capacity to follow demand within seconds without changing the writer, and wants reader capacity to scale independently of the writer's size.\n\nWhat should a DevOps engineer do?",
+      "options": {
+        "A": "Use Aurora Auto Scaling on the provisioned readers with a target of 60% CPU, a minimum of one replica and a maximum of eight, so that new readers are added when bursts start.",
+        "B": "Create a new Aurora cluster that runs entirely on Aurora Serverless v1 with automatic pause, and replicate data to it with a logical replication slot for the analysts.",
+        "C": "Replace the provisioned readers with Aurora Serverless v2 readers in the same cluster, set suitable minimum and maximum ACUs, and put them in promotion tier 2 or higher.",
+        "D": "Create RDS for PostgreSQL read replicas from the Aurora cluster using native streaming replication, and put a Network Load Balancer in front of them for the analysts."
+      },
+      "correct": [
+        "C"
+      ],
+      "choose": 1,
+      "explanation": "A cluster can mix provisioned and Serverless v2 instances. Serverless v2 readers change capacity in small steps within seconds. Readers in promotion tiers 0 and 1 scale to match the writer, while tiers 2–15 scale on their own load.",
+      "whyWrong": {
+        "A": "Adding a provisioned reader takes many minutes, so short bursts are over before new capacity arrives.",
+        "B": "Aurora Serverless v1 has reached end of life, and a separate cluster with logical replication adds complexity.",
+        "D": "You can't create RDS for PostgreSQL read replicas from an Aurora cluster this way, and it adds an NLB to manage."
+      }
+    },
+    {
+      "id": "d3a-024",
+      "domain": 3,
+      "topic": "Promoting a cross-Region RDS read replica",
+      "question": "A company runs Amazon RDS for MySQL in us-east-1 and keeps a cross-Region read replica in us-west-2 for DR. The application connects to the database through a Route 53 private hosted zone record, db.internal.example.com, which is a CNAME to the primary instance endpoint.\n\nDuring a DR exercise, the team promotes the us-west-2 replica to a standalone instance. Afterwards they want the application to use it, and they want to be able to return to us-east-1 later.\n\nWhich TWO statements describe what the team must do? (Choose TWO.)",
+      "options": {
+        "A": "Update the db.internal.example.com CNAME to point to the promoted instance's endpoint, because promotion doesn't change any DNS records the application uses.",
+        "B": "Nothing must be done to fail back. When us-east-1 is available again, the promoted instance automatically becomes a replica of the original primary.",
+        "C": "Reboot the promoted instance with failover so that its endpoint is updated to the original primary instance's endpoint name.",
+        "D": "To fail back, create a new cross-Region read replica in us-east-1 from the promoted instance, let it catch up, and then promote it during a planned window.",
+        "E": "Re-run the promotion command against the original primary in us-east-1 so that it rejoins the replication chain as a replica of the promoted instance."
+      },
+      "correct": [
+        "A",
+        "D"
+      ],
+      "choose": 2,
+      "explanation": "Promotion is one way. The replica becomes a standalone instance with its own endpoint and stops replicating. The app must be pointed at it, here by changing the CNAME. To go back, you build a new replica in the original Region from the new primary and promote it later.",
+      "whyWrong": {
+        "B": "A promoted replica never rejoins its old source. Replication doesn't restart automatically.",
+        "C": "A reboot with failover applies to Multi-AZ instances. It doesn't change an instance's endpoint name.",
+        "E": "You can't turn an existing primary into a replica of another instance. You create a new replica instead."
+      }
+    },
+    {
+      "id": "d3a-025",
+      "domain": 3,
+      "topic": "EFS replication for Regional DR",
+      "question": "A content management system runs on EC2 instances in us-east-1 and stores uploaded files on an Amazon EFS Regional file system. The DR plan requires the files to be available in us-west-2 with an RPO of about 15 minutes. During a DR event, the application in us-west-2 must be able to write to the file system.\n\nWhich solution meets these requirements with the LEAST operational overhead?",
+      "options": {
+        "A": "Create an AWS DataSync task that copies the file system to an EFS file system in us-west-2, and schedule the task to run every 15 minutes.",
+        "B": "Turn on EFS replication to a destination file system in us-west-2. During a DR event, delete the replication configuration so that the destination becomes writable, and mount it from the DR instances.",
+        "C": "Create an AWS Backup plan for the file system that takes a backup every 15 minutes and copies it to us-west-2, and restore the latest copy during a DR event.",
+        "D": "Run a cron job on one EC2 instance that uses rsync every 15 minutes to copy changed files to an EFS file system in us-west-2 over VPC peering."
+      },
+      "correct": [
+        "B"
+      ],
+      "choose": 1,
+      "explanation": "EFS replication keeps a copy in another Region and is designed for an RPO of 15 minutes for most file systems. The destination is read-only while replication is on. Deleting the replication configuration makes it writable for failover.",
+      "whyWrong": {
+        "A": "DataSync schedules can run at most once an hour, so a 15-minute schedule isn't possible, and you have to manage the task.",
+        "C": "AWS Backup's shortest backup frequency is one hour, and restoring a large file system during a DR event takes a long time.",
+        "D": "This is a custom script on a single instance, which is fragile and needs ongoing work."
+      }
+    }
+  ]
+}

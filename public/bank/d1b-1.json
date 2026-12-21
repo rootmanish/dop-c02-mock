@@ -1,0 +1,510 @@
+{
+  "title": "Domain 1 drill B1 – 25 questions",
+  "questions": [
+    {
+      "id": "d1b-001",
+      "domain": 1,
+      "topic": "ApplicationStop runs the previous revision's script",
+      "question": "A team deploys a Java service to 30 Amazon EC2 instances with AWS CodeDeploy using in-place deployments. Revision v14 was deployed successfully, but its ApplicationStop script had a bug: it exits with a non-zero code when the JVM is already stopped. The team fixed the script in revision v15.\n\nThe v15 deployment now fails on every instance during the ApplicationStop event with the same error as before. The team must get v15 deployed today with the LEAST effort.\n\nWhat should the team do?",
+      "options": {
+        "A": "Restart the CodeDeploy agent on every instance with AWS Systems Manager Run Command so the agent clears its cached copy of the old scripts, then retry the v15 deployment.",
+        "B": "Redeploy v15 once with the option to ignore ApplicationStop failures turned on. After that succeeds, v15 becomes the last successful revision and its fixed script runs on later deployments.",
+        "C": "Remove the ApplicationStop section from the v15 appspec.yml and move the stop logic into the BeforeInstall hook, then start a new deployment of the changed revision.",
+        "D": "Change the deployment configuration to CodeDeployDefault.OneAtATime so the deployment stops after the first failed instance, then fix that instance by hand and continue."
+      },
+      "correct": ["B"],
+      "choose": 1,
+      "explanation": "ApplicationStop runs before the new revision is downloaded, so CodeDeploy runs the ApplicationStop script from the last successfully deployed revision (v14). The fixed v15 script can't run until v15 itself has been deployed once. The documented way out is to redeploy with ignore ApplicationStop failures (--ignore-application-stop-failures), which lets v15 become the last good revision.",
+      "whyWrong": {
+        "A": "Restarting the agent doesn't change which revision's script runs. CodeDeploy still uses the v14 appspec and scripts for ApplicationStop.",
+        "C": "The ApplicationStop step that fails comes from the v14 appspec, not v15. Removing it from v15 doesn't stop the old script from running this time.",
+        "D": "The deployment configuration only controls how many instances are updated at once. The same old script still fails on every instance."
+      }
+    },
+    {
+      "id": "d1b-002",
+      "domain": 1,
+      "topic": "Installing the CodeDeploy agent fleet-wide",
+      "question": "A company has about 400 Amazon EC2 instances that were launched from many different AMIs over several years. All instances are managed nodes in AWS Systems Manager. The company is moving deployments to AWS CodeDeploy, but many instances do not have the CodeDeploy agent, and those that do run old agent versions.\n\nThe company wants the agent installed on every instance, including instances launched later, and kept up to date with the LEAST operational overhead.\n\nWhich solution meets these requirements?",
+      "options": {
+        "A": "Add the agent install script to the user data of every launch template, and create a new launch template version whenever AWS releases a new agent version.",
+        "B": "Build a new golden AMI that includes the latest agent with EC2 Image Builder, and replace every existing instance with an instance launched from that AMI.",
+        "C": "Create a Systems Manager State Manager association that runs the AWS-ConfigureAWSPackage document for the AWSCodeDeployAgent package on a schedule, targeting all instances.",
+        "D": "Create a cron job on each instance that downloads the install script from the regional CodeDeploy resource bucket every night and runs it with the auto option."
+      },
+      "correct": ["C"],
+      "choose": 1,
+      "explanation": "Systems Manager can install and update the CodeDeploy agent through the AWSCodeDeployAgent Distributor package. A State Manager association with AWS-ConfigureAWSPackage applies it to current and future managed nodes and re-runs on a schedule to keep the version current. This is the method CodeDeploy itself offers when you create a deployment group.",
+      "whyWrong": {
+        "A": "User data only runs at first launch. It does nothing for the existing 400 instances and won't keep the agent updated.",
+        "B": "Replacing every instance is a large, disruptive project, and the agent still goes stale until the next AMI rebuild and replacement.",
+        "D": "You would have to put the cron job on every instance first, which is the same problem you're trying to solve, and you'd own the scripts."
+      }
+    },
+    {
+      "id": "d1b-003",
+      "domain": 1,
+      "topic": "Minimum healthy hosts in a custom deployment configuration",
+      "question": "An application runs on 12 Amazon EC2 instances behind an Application Load Balancer. AWS CodeDeploy performs in-place deployments. Capacity testing shows that the application needs at least 9 healthy instances to serve peak traffic, and deployments can happen at peak times. The current configuration, CodeDeployDefault.OneAtATime, makes each release take more than an hour.\n\nThe team wants deployments to finish as fast as possible without dropping below the required capacity.\n\nWhat should the team do?",
+      "options": {
+        "A": "Keep CodeDeployDefault.OneAtATime and reduce the hook timeouts in appspec.yml so each instance finishes faster.",
+        "B": "Switch to CodeDeployDefault.HalfAtATime and add a scheduled scaling action that doubles the Auto Scaling group before each deployment starts.",
+        "C": "Switch to CodeDeployDefault.AllAtOnce and turn on slow start on the target group so new instances receive traffic gradually.",
+        "D": "Create a custom deployment configuration with a minimum healthy hosts value of 75% (FLEET_PERCENT) and use it for the deployment group."
+      },
+      "correct": ["D"],
+      "choose": 1,
+      "explanation": "Minimum healthy hosts sets how many instances must stay healthy during an in-place deployment. With 12 instances and 75%, CodeDeploy keeps 9 healthy and updates up to 3 at a time, which is the fastest rate that still meets the capacity rule. A HOST_COUNT of 9 would do the same.",
+      "whyWrong": {
+        "A": "Hook timeouts are upper limits, not the time scripts take. One instance at a time stays slow.",
+        "B": "HalfAtATime only keeps 50% healthy. Relying on a pre-deployment scale-out adds cost and moving parts, and a scale-out during the deployment can complicate it.",
+        "C": "AllAtOnce takes every instance out of service at the same time. Slow start doesn't help when there is no healthy capacity left."
+      }
+    },
+    {
+      "id": "d1b-004",
+      "domain": 1,
+      "topic": "Keeping the original fleet after an EC2 blue/green deployment",
+      "question": "A web application runs on Amazon EC2 instances in an Auto Scaling group behind an Application Load Balancer. The team wants AWS CodeDeploy to release new versions onto fresh instances so that a bad configuration on an old instance can never affect a release. After traffic moves to the new instances, the old instances must stay available for one hour so the team can quickly move traffic back. After that, the old instances must be removed to avoid cost.\n\nWhich deployment group configuration meets these requirements?",
+      "options": {
+        "A": "A blue/green deployment group that automatically copies the Auto Scaling group, reroutes traffic immediately, and terminates the original instances 60 minutes after the reroute.",
+        "B": "An in-place deployment group with the load balancer turned on and CodeDeployDefault.OneAtATime, plus an Auto Scaling lifecycle hook that waits 60 minutes before terminating instances.",
+        "C": "A blue/green deployment group that uses manually provisioned instances found by tag, with the option to keep the original instances running after the deployment.",
+        "D": "Two Auto Scaling groups behind two load balancers, with Amazon Route 53 weighted records changed by a Lambda function and the old group scaled to zero after an hour."
+      },
+      "correct": ["A"],
+      "choose": 1,
+      "explanation": "EC2 blue/green in CodeDeploy can copy the existing Auto Scaling group to create the replacement fleet, register it with the load balancer, and then terminate the original fleet after a wait time you choose (up to 2 days). During that wait the original instances are still there, so traffic can be moved back.",
+      "whyWrong": {
+        "B": "In-place updates the same instances, so old configuration stays. A lifecycle hook doesn't create a separate fleet to fall back to.",
+        "C": "Manually provisioned replacement instances must be created by you, and keeping the originals forever doesn't meet the cost rule.",
+        "D": "This is a custom blue/green system. DNS caching makes the switch slow and imprecise, and you maintain all the glue."
+      }
+    },
+    {
+      "id": "d1b-005",
+      "domain": 1,
+      "topic": "Instances launched in the middle of a CodeDeploy deployment",
+      "question": "An Auto Scaling group is the target of an AWS CodeDeploy in-place deployment group. Deployments take about 40 minutes. The operations team notices that instances launched by a scale-out while a deployment is running come up with the previous application version. Some of them keep running the old version for days until the next release.\n\nWhich change will make sure these instances end up on the new version with the LEAST effort?",
+      "options": {
+        "A": "Suspend the AZRebalance process on the Auto Scaling group so that no instances are launched while a deployment is running.",
+        "B": "Set the deployment group's outdated instances strategy to UPDATE so CodeDeploy starts a follow-on deployment to the instances that missed the new revision.",
+        "C": "Add an Auto Scaling launch lifecycle hook that invokes an AWS Lambda function, which calls CreateDeployment for each new instance with the newest revision in Amazon S3.",
+        "D": "Before each deployment, set the Auto Scaling group's maximum size equal to its desired capacity, and reset it with an EventBridge rule when the deployment finishes."
+      },
+      "correct": ["B"],
+      "choose": 1,
+      "explanation": "When a scale-out happens during a deployment, CodeDeploy gives the new instances the last successfully deployed revision. The deployment group's outdated instances strategy, when set to UPDATE, makes CodeDeploy automatically run a follow-on deployment to bring those instances to the new revision. It is a single setting.",
+      "whyWrong": {
+        "A": "AZRebalance is only one process. Normal scale-outs from scaling policies still launch instances.",
+        "C": "CodeDeploy already hooks into the Auto Scaling group. A custom Lambda deployment trigger duplicates that and can clash with it.",
+        "D": "Blocking scale-out during a deployment risks running out of capacity under load, and it needs custom automation."
+      }
+    },
+    {
+      "id": "d1b-006",
+      "domain": 1,
+      "topic": "AppSpec file_exists_behavior",
+      "question": "A company launches new Amazon EC2 instances from an AMI whose user data writes a placeholder page to /var/www/html/index.html. The application is then installed with AWS CodeDeploy, and its appspec.yml copies the application files, including index.html, to /var/www/html.\n\nThe first deployment to every new instance fails during the Install event because a file already exists at the destination. The team wants the deployed file to replace the placeholder, without changing the AMI and with the LEAST effort.\n\nWhat should the team do?",
+      "options": {
+        "A": "Add a permissions section to appspec.yml that gives the cdagent user write access to /var/www/html so the agent can replace the file.",
+        "B": "Add an ApplicationStop hook script that deletes /var/www/html/index.html so the directory is empty before files are copied.",
+        "C": "Set file_exists_behavior to OVERWRITE in appspec.yml so existing files at the destination are replaced by the revision's files.",
+        "D": "Change the deployment group from in-place to blue/green so every deployment goes to brand-new instances without existing files."
+      },
+      "correct": ["C"],
+      "choose": 1,
+      "explanation": "By default CodeDeploy fails the deployment if a file it wants to copy already exists and wasn't put there by an earlier deployment (DISALLOW). Setting file_exists_behavior to OVERWRITE in the AppSpec file (or on the deployment) replaces those files. RETAIN would keep the placeholder instead.",
+      "whyWrong": {
+        "A": "The error is about an existing file, not file permissions. The agent normally runs as root.",
+        "B": "ApplicationStop doesn't run on the first deployment to an instance, because there is no previous revision. That's exactly when the error happens.",
+        "D": "Blue/green instances come from the same AMI, so they get the same placeholder file and fail the same way."
+      }
+    },
+    {
+      "id": "d1b-007",
+      "domain": 1,
+      "topic": "CodeDeploy tag groups with AND logic",
+      "question": "A company tags its Amazon EC2 instances with Environment (prod, test) and Tier (web, worker). A new AWS CodeDeploy deployment group must deploy only to instances that have both Environment=prod and Tier=web. An earlier deployment group, set up with both tags in one tag group, accidentally deployed web code to production worker instances and to test web instances.\n\nHow should the new deployment group be set up?",
+      "options": {
+        "A": "Create two tag groups in the deployment group: one with Environment=prod and one with Tier=web, so an instance must match both groups.",
+        "B": "Create one tag group that lists Environment=prod and Tier=web, and turn on the option that requires all tags in the group to match.",
+        "C": "Create one tag group with a single key-only filter on Environment, and set the deployment configuration to deploy only to web instances.",
+        "D": "Add a new tag DeployTarget=prod-web to the right instances by hand and keep the existing single tag group with both original tags."
+      },
+      "correct": ["A"],
+      "choose": 1,
+      "explanation": "Within one tag group, CodeDeploy uses OR logic: an instance that matches any of the tags is included. Across tag groups (up to three), it uses AND logic: an instance must match at least one tag in every group. Two groups with one tag each give Environment=prod AND Tier=web.",
+      "whyWrong": {
+        "B": "There is no 'match all tags' option inside a tag group. A single group always means OR.",
+        "C": "A deployment configuration controls speed and health rules, not which instances are targeted.",
+        "D": "Keeping the old two-tag group still matches anything with either tag, so the new tag doesn't help. Manual tagging also drifts over time."
+      }
+    },
+    {
+      "id": "d1b-008",
+      "domain": 1,
+      "topic": "Registering on-premises servers without long-term keys",
+      "question": "A company wants to use AWS CodeDeploy to deploy to 60 on-premises Linux servers in its data center. The security team does not allow long-term IAM access keys on servers. Deployments must target only the servers that run the billing application, and new billing servers will be added over time.\n\nWhich TWO actions should a DevOps engineer take? (Choose TWO.)",
+      "options": {
+        "A": "Create an IAM user for each server, register each server with the IAM user ARN, and store the user's access keys in the CodeDeploy on-premises configuration file.",
+        "B": "Register each server with an IAM session ARN, and use AWS STS on the server to refresh the role's temporary credentials in the file the CodeDeploy agent reads.",
+        "C": "Tag the registered on-premises instances (for example App=billing) and use on-premises instance tag filters in the deployment group.",
+        "D": "Install the Systems Manager agent with a hybrid activation and enter the resulting mi- managed node IDs as EC2 instance targets in the deployment group.",
+        "E": "Put the on-premises servers in an Auto Scaling group with a custom launch template so the deployment group can target them by Auto Scaling group name."
+      },
+      "correct": ["B", "C"],
+      "choose": 2,
+      "explanation": "CodeDeploy supports registering on-premises instances with an IAM session ARN. The server uses AWS STS to get temporary role credentials and refreshes them in the credentials file named in codedeploy.onpremises.yml, so no long-term keys are stored. Deployment groups find on-premises instances through on-premises tag filters, so tagging new billing servers adds them automatically.",
+      "whyWrong": {
+        "A": "IAM user registration works, but it means long-term access keys on every server, which the security team forbids.",
+        "D": "Systems Manager managed node IDs aren't CodeDeploy targets. On-premises servers must be registered with CodeDeploy and found by on-premises tags.",
+        "E": "Auto Scaling groups manage Amazon EC2 instances only. On-premises servers can't be members."
+      }
+    },
+    {
+      "id": "d1b-009",
+      "domain": 1,
+      "topic": "Event source mappings that bypass a Lambda alias",
+      "question": "An AWS Lambda function processes messages from an Amazon SQS queue. The function is deployed with AWS SAM using AutoPublishAlias: live and a Canary10Percent15Minutes deployment preference. A separate CloudFormation stack, owned by another team, creates the SQS event source mapping and references the function's unqualified ARN.\n\nDuring the last release, a bug in the new code affected all messages from the first minute, even though AWS CodeDeploy reported that only 10% of traffic was on the new version.\n\nWhat is the cause, and what is the fix?",
+      "options": {
+        "A": "SQS event source mappings don't support weighted aliases. Move the deployment preference to AllAtOnce and add a PreTraffic hook that tests the new version first.",
+        "B": "The unqualified ARN invokes $LATEST, which already has the new code. Change the event source mapping to use the ARN of the live alias.",
+        "C": "The canary percentage applies per batch of messages, not per message. Reduce the batch size of the event source mapping to 1 so the 10% weight is respected.",
+        "D": "CodeDeploy shifts only synchronous invocations. Put an Amazon API Gateway endpoint between SQS and the function so traffic shifting applies."
+      },
+      "correct": ["B"],
+      "choose": 1,
+      "explanation": "Traffic shifting happens on the alias. An event source mapping that uses the unqualified function ARN invokes $LATEST, which SAM updates with the new code straight away, so the alias weights are bypassed. Pointing the mapping at the alias ARN (function:live) puts the SQS traffic under the canary.",
+      "whyWrong": {
+        "A": "Event source mappings can target a weighted alias. Removing the canary throws away the protection instead of fixing the target.",
+        "C": "Batch size has nothing to do with this. The mapping isn't using the alias at all.",
+        "D": "Alias weights apply to asynchronous and event source invocations too, as long as the alias is the target. API Gateway adds cost and isn't needed."
+      }
+    },
+    {
+      "id": "d1b-010",
+      "domain": 1,
+      "topic": "Choosing a SAM deployment preference type",
+      "question": "A team deploys a payments AWS Lambda function with AWS SAM. The product owner sets these rules for each release:\n\n- traffic must move to the new version in equal steps of the same size,\n- the whole shift must finish in about 10 minutes,\n- CloudWatch alarms must be able to stop and roll back the release at any step.\n\nWhich DeploymentPreference Type should the team use?",
+      "options": {
+        "A": "Canary10Percent10Minutes, with the CloudWatch alarms listed under Alarms in the deployment preference.",
+        "B": "AllAtOnce, with the CloudWatch alarms listed under Alarms and a PostTraffic hook that runs the checks.",
+        "C": "Linear10PercentEvery1Minute, with the CloudWatch alarms listed under Alarms in the deployment preference.",
+        "D": "Linear10PercentEvery10Minutes, with the CloudWatch alarms listed under Alarms in the deployment preference."
+      },
+      "correct": ["C"],
+      "choose": 1,
+      "explanation": "Linear10PercentEvery1Minute adds 10% of traffic every minute, so the shift happens in equal steps and is complete after about 10 minutes. Alarms on the deployment preference are watched during the shift and trigger an automatic rollback.",
+      "whyWrong": {
+        "A": "A canary moves 10% first and then the remaining 90% in one jump. The steps aren't equal.",
+        "B": "AllAtOnce moves all traffic in one step, so there are no gradual steps for the alarms to stop.",
+        "D": "This uses equal steps, but it takes about 100 minutes, not 10."
+      }
+    },
+    {
+      "id": "d1b-011",
+      "domain": 1,
+      "topic": "Lambda layer version pinning",
+      "question": "A company has 40 AWS Lambda functions that share a logging library packaged as a Lambda layer. A security fix was added to the library, and the platform team published it as version 9 of the layer. A week later, a scan shows that every function still loads the vulnerable library. The functions are deployed through AWS CloudFormation templates that reference the layer.\n\nWhat should the DevOps engineer do so that functions pick up layer updates in a controlled way?",
+      "options": {
+        "A": "Store the current layer version ARN in an SSM parameter, reference it from each template, and redeploy the function stacks through the pipeline whenever the layer is published.",
+        "B": "Change the templates to reference the layer by its ARN without a version number so each function always loads the newest published version automatically.",
+        "C": "Delete layer versions 1 through 8 so that the functions can no longer load them and fall back to the newest version on their next cold start.",
+        "D": "Publish a new version of each function. Publishing a function version re-resolves its layers to their newest versions at that moment."
+      },
+      "correct": ["A"],
+      "choose": 1,
+      "explanation": "Functions reference a specific layer version ARN, and layer versions are immutable. A new layer version is only used after each function's configuration is updated to the new ARN. Keeping the ARN in one SSM parameter that the templates read, and redeploying the stacks, rolls the change out through the normal pipeline with tests and rollback.",
+      "whyWrong": {
+        "B": "A function must reference a layer version ARN. There is no 'latest' layer reference.",
+        "C": "Deleting a layer version doesn't affect functions that already use it. They keep a copy, and nothing falls back to a newer version.",
+        "D": "Publishing a function version snapshots the current configuration, including the old layer ARN. It doesn't look for newer layers."
+      }
+    },
+    {
+      "id": "d1b-012",
+      "domain": 1,
+      "topic": "Updating container image Lambda functions",
+      "question": "A machine learning team packages an AWS Lambda function as a 3 GB container image stored in Amazon ECR. Their pipeline builds the image and pushes it with the tag prod, overwriting the previous prod tag. After several releases, the team finds that the function is still running the code from the first release, even though ECR shows the new image under the prod tag.\n\nWhat should the team change?",
+      "options": {
+        "A": "Turn on enhanced scanning in Amazon ECR so that Lambda is notified when an image under an existing tag is replaced.",
+        "B": "Add a pipeline step that publishes a new Lambda version after each push, so the published version picks up the new prod image.",
+        "C": "Set reserved concurrency to 0 and back after each push so that all execution environments are recycled and pull the new image.",
+        "D": "Add a pipeline step that calls UpdateFunctionCode with the new image URI, ideally by digest, after each push, and use immutable tags."
+      },
+      "correct": ["D"],
+      "choose": 1,
+      "explanation": "When you set or update a container image function, Lambda resolves the tag to an image digest and keeps using that digest. Pushing a new image under the same tag doesn't change the function. The pipeline must call UpdateFunctionCode (or redeploy the template) with the new image URI. Using a digest or unique tags makes every release traceable.",
+      "whyWrong": {
+        "A": "ECR scanning finds vulnerabilities. It doesn't notify Lambda or change which image the function uses.",
+        "B": "Publishing a version snapshots the current code, which is still the old digest.",
+        "C": "New execution environments still use the stored digest, so they load the old image again."
+      }
+    },
+    {
+      "id": "d1b-013",
+      "domain": 1,
+      "topic": "Provisioned concurrency on a Lambda alias",
+      "question": "A latency-sensitive AWS Lambda function is invoked through an alias named prod. To remove cold starts, an engineer configured provisioned concurrency of 200 on version 7 of the function. The pipeline later published version 8 and pointed the prod alias at it. Right after the release, p99 latency rose sharply and the ProvisionedConcurrencySpilloverInvocations metric shows no data for the alias.\n\nWhat should the engineer do so that provisioned concurrency follows every future release automatically?",
+      "options": {
+        "A": "Configure provisioned concurrency on $LATEST, and have the pipeline invoke $LATEST through the prod alias so the warm environments are always current.",
+        "B": "Configure provisioned concurrency on the prod alias instead of on a version number, so it applies to whatever version the alias points to.",
+        "C": "Add a pipeline step that copies the provisioned concurrency setting from the old version to the new version after the alias is moved.",
+        "D": "Replace provisioned concurrency with reserved concurrency of 200 on the function, which keeps 200 execution environments warm for every version."
+      },
+      "correct": ["B"],
+      "choose": 1,
+      "explanation": "Provisioned concurrency is attached to a specific version or alias. When it is on version 7, moving the alias to version 8 leaves the new version with no warm environments. Putting it on the alias means Lambda keeps the environments allocated to whatever version the alias points to, so each release gets warm capacity without extra steps.",
+      "whyWrong": {
+        "A": "You can't configure provisioned concurrency on $LATEST, and an alias can't point to $LATEST when provisioned concurrency is in use.",
+        "C": "Copying after the alias moves means traffic hits cold environments first. It also adds custom steps the alias setting already handles.",
+        "D": "Reserved concurrency only caps and reserves capacity. It doesn't keep any environments initialized."
+      }
+    },
+    {
+      "id": "d1b-014",
+      "domain": 1,
+      "topic": "Platform hooks and nginx config on Beanstalk Amazon Linux 2023",
+      "question": "A Node.js application runs on an AWS Elastic Beanstalk environment that uses an Amazon Linux 2023 platform. The team needs two changes in its source bundle:\n\n- the nginx reverse proxy must allow request bodies up to 50 MB,\n- a script must warm an in-memory cache each time the new application version is running on an instance.\n\nWhich TWO changes meet these requirements? (Choose TWO.)",
+      "options": {
+        "A": "Add a file at .ebextensions/nginx/conf.d/body.conf that sets client_max_body_size 50M; so the platform includes it in the nginx configuration.",
+        "B": "Add a file at .platform/nginx/conf.d/body.conf that sets client_max_body_size 50M; so the platform includes it in the nginx configuration.",
+        "C": "Add a container_commands entry in an .ebextensions config file that runs the cache warm-up script with leader_only set to false.",
+        "D": "Add an executable cache warm-up script under .platform/hooks/predeploy/ so it runs on each instance during every deployment.",
+        "E": "Add an executable cache warm-up script under .platform/hooks/postdeploy/ so it runs on each instance after the application is deployed."
+      },
+      "correct": ["B", "E"],
+      "choose": 2,
+      "explanation": "On Amazon Linux 2 and 2023 platforms, reverse proxy configuration goes in the .platform/nginx directory, and files in .platform/nginx/conf.d are included automatically. Scripts in .platform/hooks/postdeploy run after the application and proxy have been set up, so the new version is in place when the warm-up runs.",
+      "whyWrong": {
+        "A": "The .ebextensions/nginx path was used on the older Amazon Linux AMI platforms. Current platforms read proxy config from .platform/nginx.",
+        "C": "container_commands run before the new version is moved into place and started, so the cache would warm the wrong state.",
+        "D": "predeploy hooks run after the bundle is extracted but before the application and proxy are set up, so the app isn't running yet."
+      }
+    },
+    {
+      "id": "d1b-015",
+      "domain": 1,
+      "topic": "Moving Beanstalk to a new platform branch",
+      "question": "A company runs a production web application on AWS Elastic Beanstalk on a Python 3.9 platform branch that is being retired. The application must move to the Python 3.12 platform branch. The database is an Amazon RDS instance created outside Elastic Beanstalk. Users must see no downtime, and the team must be able to go back to the old version within minutes if errors appear after the move.\n\nWhich approach meets these requirements?",
+      "options": {
+        "A": "Create a second environment on the Python 3.12 branch with the same application version and settings, test it, then swap the environment CNAMEs. Keep the old environment until the new one is proven.",
+        "B": "Change the platform version of the existing environment to the Python 3.12 branch from the console, using the rolling with additional batch deployment policy to keep capacity.",
+        "C": "Turn on managed platform updates with the update level set to minor and patch so Elastic Beanstalk moves the environment to the new branch in the next maintenance window.",
+        "D": "Rebuild the existing environment after changing its solution stack to Python 3.12 in a saved configuration, so all resources are recreated on the new branch."
+      },
+      "correct": ["A"],
+      "choose": 1,
+      "explanation": "Moving between platform branches can include breaking changes, so the recommended path is a blue/green deployment: run the new branch in a separate environment, test it, and swap CNAMEs. Because the RDS database lives outside both environments, both can use it. Swapping the CNAMEs back is a quick rollback.",
+      "whyWrong": {
+        "B": "Updating the environment in place risks downtime if the new branch breaks the app, and going back means another full update, not a quick switch.",
+        "C": "Managed platform updates only apply minor and patch versions within the same platform branch. They never change branches.",
+        "D": "Rebuilding terminates and recreates all resources in the environment, which causes downtime and offers no quick way back."
+      }
+    },
+    {
+      "id": "d1b-016",
+      "domain": 1,
+      "topic": "Beanstalk managed platform update levels",
+      "question": "A company has 25 AWS Elastic Beanstalk environments. The security team wants operating system and runtime security patches applied every week without anyone starting the update. The application team does not want new minor platform versions applied automatically, because they have changed library versions in the past. Capacity must not drop while updates are applied.\n\nWhich solution meets these requirements with the LEAST operational overhead?",
+      "options": {
+        "A": "Turn on managed platform updates with the update level set to minor and patch, and set a weekly maintenance window outside business hours.",
+        "B": "Create an Amazon EventBridge scheduled rule that runs a Lambda function each week to call UpdateEnvironment with the newest platform ARN on the same branch.",
+        "C": "Schedule a weekly rebuild of each environment with AWS Systems Manager Automation, so instances are recreated from the newest platform AMI.",
+        "D": "Turn on managed platform updates with the update level set to patch, and set a weekly maintenance window outside business hours."
+      },
+      "correct": ["D"],
+      "choose": 1,
+      "explanation": "Managed platform updates apply new platform versions automatically during a weekly maintenance window. The patch level applies only patch versions, which contain security fixes, and leaves minor versions for the team to apply. Elastic Beanstalk applies managed updates as immutable updates, so capacity doesn't drop.",
+      "whyWrong": {
+        "A": "Minor and patch would also apply new minor versions automatically, which the application team doesn't want.",
+        "B": "The newest platform ARN may be a new minor version, and you'd maintain custom code across 25 environments.",
+        "C": "Rebuilding an environment terminates and recreates everything, which causes downtime and doesn't control version levels."
+      }
+    },
+    {
+      "id": "d1b-017",
+      "domain": 1,
+      "topic": "Periodic tasks in a Beanstalk worker environment",
+      "question": "A company runs background jobs in an AWS Elastic Beanstalk worker environment that reads from an Amazon SQS queue. The company needs a new job that rebuilds a search index every night at 02:00 UTC. The job is an HTTP endpoint in the same worker application. The job must run once per night even when the environment scales to several instances, and the team wants the LEAST operational overhead.\n\nWhat should the team do?",
+      "options": {
+        "A": "Add a cron entry with an .ebextensions files block on every instance, and use a DynamoDB lock table so only one instance runs the job each night.",
+        "B": "Add a cron.yaml file at the root of the source bundle that defines the job's schedule and the URL path to post to.",
+        "C": "Create an Amazon EventBridge Scheduler schedule that invokes a Lambda function, which calls the worker endpoint through the environment's load balancer.",
+        "D": "Create a separate single-instance web server environment that runs only the nightly job with a cron entry configured in .ebextensions."
+      },
+      "correct": ["B"],
+      "choose": 1,
+      "explanation": "Worker environments support periodic tasks through a cron.yaml file in the source bundle. Elastic Beanstalk elects a leader instance that puts a message on the queue at each scheduled time, and the SQS daemon posts it to the given URL path on one instance. The job runs once, no matter how many instances there are.",
+      "whyWrong": {
+        "A": "This builds a custom distributed lock for something the platform already does.",
+        "C": "Worker environments don't have a public load balancer, and this adds a Lambda function and scheduler to maintain.",
+        "D": "A second environment adds cost and management, and a single instance is a single point of failure."
+      }
+    },
+    {
+      "id": "d1b-018",
+      "domain": 1,
+      "topic": "Beanstalk saved configurations",
+      "question": "A team uses blue/green deployments on AWS Elastic Beanstalk. For each major release they create a new environment and swap CNAMEs. The current environment has more than 60 option settings changed through the console over two years, including instance types, scaling triggers, health reporting, and environment properties. New environments often miss some of these settings, which has caused two incidents.\n\nWhich approach will make new environments match the current one with the LEAST effort?",
+      "options": {
+        "A": "Export the environment's resources with the CloudFormation IaC generator and deploy the generated template as the new environment.",
+        "B": "Write every option setting into .ebextensions config files in the application source, and create new environments from the latest application version.",
+        "C": "Save the current environment's configuration as a saved configuration, and create each new environment from that saved configuration.",
+        "D": "Clone the environment from the console for each release, then edit the platform version and environment properties by hand before swapping."
+      },
+      "correct": ["C"],
+      "choose": 1,
+      "explanation": "A saved configuration captures an environment's option settings and platform. You can create a new environment from it in the console, with the EB CLI (eb create --cfg), or through the API, so every new environment starts with the same settings. It can also be stored and versioned.",
+      "whyWrong": {
+        "A": "Elastic Beanstalk manages its own CloudFormation stack. Deploying a copy of the generated resources outside Elastic Beanstalk creates resources that Elastic Beanstalk doesn't manage.",
+        "B": "This works over time, but writing 60 settings by hand is error prone and far more effort than saving the configuration.",
+        "D": "Cloning copies settings once, but the manual edits each release are exactly where settings were missed before."
+      }
+    },
+    {
+      "id": "d1b-019",
+      "domain": 1,
+      "topic": "EKS access entries for a CodeBuild Helm deployment",
+      "question": "A pipeline uses an AWS CodeBuild project to run helm upgrade against an Amazon EKS cluster. The cluster's authentication mode is API. The helm command fails with an error saying the server has asked the client to provide credentials. The security team wants the build to change resources only in the payments namespace and does not want any long-term credentials stored.\n\nWhich TWO actions should the DevOps engineer take? (Choose TWO.)",
+      "options": {
+        "A": "Create an EKS access entry for the CodeBuild service role and associate the AmazonEKSEditPolicy access policy scoped to the payments namespace.",
+        "B": "Add the CodeBuild service role to the aws-auth ConfigMap and map it to the system:masters group so it can deploy to any namespace.",
+        "C": "Create an IAM user for the pipeline, store its access keys in AWS Secrets Manager, and export them as environment variables in the buildspec.",
+        "D": "In the buildspec, run aws eks update-kubeconfig for the cluster before helm runs, so kubectl and Helm authenticate as the CodeBuild service role.",
+        "E": "Create an IAM role for service accounts (IRSA) in the payments namespace and set it as the CodeBuild project's service role."
+      },
+      "correct": ["A", "D"],
+      "choose": 2,
+      "explanation": "With the API authentication mode, IAM principals get cluster access through access entries. An access entry for the CodeBuild role with AmazonEKSEditPolicy scoped to one namespace gives only the needed rights. The build also needs a kubeconfig; aws eks update-kubeconfig writes one that gets tokens from the build's temporary role credentials, so nothing long-term is stored.",
+      "whyWrong": {
+        "B": "The aws-auth ConfigMap isn't used when the cluster is in API mode, and system:masters gives full cluster admin, which breaks the namespace rule.",
+        "C": "IAM user access keys are long-term credentials, which the security team forbids.",
+        "E": "IRSA gives pods running in the cluster an IAM role. It doesn't give an outside caller like CodeBuild access to the Kubernetes API."
+      }
+    },
+    {
+      "id": "d1b-020",
+      "domain": 1,
+      "topic": "EKS Pod Identity for pipeline-deployed workloads",
+      "question": "A platform team runs 15 Amazon EKS clusters across several accounts. A pipeline deploys the same order service to every cluster. The service's pods need to read from one Amazon DynamoDB table. Today each cluster uses IAM roles for service accounts (IRSA), and every new cluster requires the team to edit the IAM role's trust policy to add the cluster's OIDC provider. The role's trust policy is close to its size limit.\n\nWhich solution removes this work with the LEAST operational overhead?",
+      "options": {
+        "A": "Store an access key for an IAM user in AWS Secrets Manager, and have the pods read it at startup with the Secrets Store CSI driver.",
+        "B": "Attach the DynamoDB permissions to the node group instance role in each cluster so that all pods on the nodes can read the table.",
+        "C": "Create a separate IAM role for each cluster with its own OIDC trust policy, and have the pipeline pick the right role ARN for each cluster's service account annotation.",
+        "D": "Install the EKS Pod Identity Agent add-on and create a pod identity association for the service account in each cluster, using one role that trusts pods.eks.amazonaws.com."
+      },
+      "correct": ["D"],
+      "choose": 1,
+      "explanation": "EKS Pod Identity uses one service principal, pods.eks.amazonaws.com, in the role's trust policy, so the same role works in any cluster without OIDC provider entries. The pipeline (or IaC) creates a pod identity association for the service account in each cluster. It also supports session tags for finer access control.",
+      "whyWrong": {
+        "A": "Long-term keys in pods are less secure and need rotation.",
+        "B": "Every pod on those nodes would get table access. That breaks least privilege.",
+        "C": "This avoids the size limit but multiplies the number of roles and trust policies you have to maintain."
+      }
+    },
+    {
+      "id": "d1b-021",
+      "domain": 1,
+      "topic": "Amplify Hosting feature branch and pull request previews",
+      "question": "A front-end team hosts a React single-page application on AWS Amplify Hosting, connected to a GitHub repository. The team wants the following with no extra pipelines to maintain:\n\n- every branch named feature/* gets its own deployed URL automatically, and the deployment is removed when the branch is deleted,\n- every pull request to main gets a temporary preview URL that is removed when the pull request is closed or merged.\n\nWhich TWO settings should the team turn on? (Choose TWO.)",
+      "options": {
+        "A": "Create one Amplify app per feature branch with an AWS CDK script that runs on every push, and delete the app when the branch is merged.",
+        "B": "Add an Amazon CloudFront distribution with one origin per branch, and use CloudFront Functions to route requests by a path prefix for each branch.",
+        "C": "Turn on branch auto-detection with the pattern feature/*, and turn on branch auto disconnection.",
+        "D": "Add a subdomain for each feature branch under the custom domain, and turn on automatic subdomain creation for the main branch only.",
+        "E": "Turn on pull request previews for the main branch in the app's previews settings."
+      },
+      "correct": ["C", "E"],
+      "choose": 2,
+      "explanation": "Amplify Hosting can detect new branches that match a pattern and connect them automatically, each with its own URL. Auto disconnection removes the branch deployment when the branch is deleted in the repository. Pull request previews deploy each pull request to a unique URL and remove it when the pull request is closed or merged.",
+      "whyWrong": {
+        "A": "This rebuilds by hand what Amplify branch detection already does, which adds a pipeline to maintain.",
+        "B": "A custom CloudFront routing layer is extra infrastructure and doesn't build or remove branch deployments.",
+        "D": "Subdomains only map URLs to branches that are already connected. They don't create or remove branch or pull request deployments."
+      }
+    },
+    {
+      "id": "d1b-022",
+      "domain": 1,
+      "topic": "CDK Pipelines self-mutation",
+      "question": "A team builds its delivery pipeline with the AWS CDK Pipelines construct. When they add a new stage, such as a load-test stage, they run cdk deploy from a laptop to update the pipeline stack before the change can take effect. Laptop deployments have caused drift and failed audits. The team wants pipeline changes to go through the same Git review and release flow as application changes.\n\nWhat should the team do?",
+      "options": {
+        "A": "Add a CodeBuild step at the end of the pipeline that runs cdk deploy on the pipeline stack with AdministratorAccess after all stages succeed.",
+        "B": "Move the pipeline definition into a separate AWS CloudFormation template stored in Amazon S3 and update it with a scheduled AWS Lambda function.",
+        "C": "Leave self-mutation turned on (the default), deploy the pipeline once, and then push pipeline changes to the repository so the pipeline's UpdatePipeline step updates the pipeline itself.",
+        "D": "Turn off self-mutation and add a manual approval action before a CloudFormation deploy action that updates the pipeline stack from the synthesized template."
+      },
+      "correct": ["C"],
+      "choose": 1,
+      "explanation": "CDK Pipelines pipelines are self-mutating. After the first manual deploy, each run synthesizes the app and the UpdatePipeline step updates the pipeline stack before any application stage runs. If the pipeline changed, it restarts with the new structure. Pipeline changes then go through Git like any other change.",
+      "whyWrong": {
+        "A": "Updating the pipeline at the end means new stages only apply on the next run, and a broad admin role is a security risk. Self-mutation already exists.",
+        "B": "This moves the pipeline out of the CDK app and adds a custom scheduler, which is more drift, not less.",
+        "D": "This rebuilds what self-mutation already does, with an extra manual step."
+      }
+    },
+    {
+      "id": "d1b-023",
+      "domain": 1,
+      "topic": "CDK Pipelines waves for parallel Regions",
+      "question": "A company deploys a CDK application to production in three AWS Regions through a CDK Pipelines pipeline. Each Region is a separate Stage, and the pipeline deploys them one after another, which takes 75 minutes. The company wants the three Regions to deploy at the same time after one approval, and the pipeline to continue only if all three succeed.\n\nWhat should the DevOps engineer do?",
+      "options": {
+        "A": "Create a wave in the pipeline, add the three Regional stages to the wave, and add a ManualApprovalStep as a pre step of the wave.",
+        "B": "Create three separate CDK Pipelines pipelines, one per Region, and start them at the same time from an Amazon EventBridge rule after approval.",
+        "C": "Put the stacks for all three Regions into a single Stage and set the concurrency property of each stack to 3 so CloudFormation runs them in parallel.",
+        "D": "Turn on the publishAssetsInParallel option on the pipeline so all three Regional stages start deploying at the same time."
+      },
+      "correct": ["A"],
+      "choose": 1,
+      "explanation": "In CDK Pipelines, stages added to a wave deploy in parallel. Steps added as pre or post on the wave run once before or after all its stages. The next part of the pipeline waits until every stage in the wave succeeds.",
+      "whyWrong": {
+        "B": "Three pipelines triple the maintenance and lose the single place that confirms all Regions succeeded.",
+        "C": "There is no stack concurrency property like that. A Stage's stacks are ordered by their dependencies.",
+        "D": "publishAssetsInParallel controls how asset publishing actions are grouped. It doesn't run stages in parallel."
+      }
+    },
+    {
+      "id": "d1b-024",
+      "domain": 1,
+      "topic": "CDK bootstrap trust for cross-account pipelines",
+      "question": "A company keeps its CDK Pipelines pipeline in a tooling account (111111111111). The pipeline must deploy application stacks to a production account (222222222222). The first run of the production stage fails because the pipeline can't assume the deployment roles in the production account, and later it fails because the production account can't read the pipeline's artifacts.\n\nWhich TWO actions are needed to fix these failures? (Choose TWO.)",
+      "options": {
+        "A": "Create an IAM user in the production account, store its access keys in AWS Secrets Manager in the tooling account, and reference the secret in the pipeline.",
+        "B": "Bootstrap the tooling account with the --trust 222222222222 option so the production account can pull pipeline artifacts.",
+        "C": "Bootstrap the production account with cdk bootstrap and the --trust 111111111111 option, along with the CloudFormation execution policies to use.",
+        "D": "Remove the env property from the production stage so that the stacks deploy into whichever account runs the pipeline.",
+        "E": "Set crossAccountKeys to true on the pipeline so its artifact bucket is encrypted with a customer managed AWS KMS key that other accounts can be granted."
+      },
+      "correct": ["C", "E"],
+      "choose": 2,
+      "explanation": "The target account must be bootstrapped with --trust pointing at the tooling account so the pipeline can assume its deploy, file-publishing and lookup roles. The pipeline also needs crossAccountKeys: true so the artifact bucket uses a customer managed KMS key whose policy can allow the target account to decrypt artifacts.",
+      "whyWrong": {
+        "A": "CDK Pipelines uses bootstrap roles, not stored user keys. Long-term keys are less secure.",
+        "B": "Trust goes the other way: the account being deployed into must trust the pipeline's account.",
+        "D": "Without env the stacks would deploy into the tooling account, not production."
+      }
+    },
+    {
+      "id": "d1b-025",
+      "domain": 1,
+      "topic": "SAM pipeline bootstrap",
+      "question": "A team builds a serverless application with AWS SAM. They want a two-stage CI/CD pipeline (dev and prod accounts) with the AWS resources each stage needs: deployment roles, an artifact bucket, and an image repository for container functions. They want to avoid writing the IAM roles and the pipeline configuration by hand.\n\nWhich approach requires the LEAST effort?",
+      "options": {
+        "A": "Run sam deploy --guided once in each account to create the stacks, then write a buildspec that repeats the saved samconfig.toml settings for each stage.",
+        "B": "Run sam pipeline init without bootstrapping, then create the IAM roles, buckets and repositories in each account with separate CloudFormation templates.",
+        "C": "Write an AWS CDK Pipelines app that wraps the SAM template with CfnInclude and deploy it from the tooling account into both accounts.",
+        "D": "Run sam pipeline bootstrap for each stage to create its roles, bucket and repository, then run sam pipeline init to generate the pipeline configuration."
+      },
+      "correct": ["D"],
+      "choose": 1,
+      "explanation": "sam pipeline bootstrap creates the AWS resources a stage needs, such as the pipeline execution and CloudFormation execution roles, an artifact bucket and an optional ECR repository. sam pipeline init then generates a pipeline configuration for the chosen CI/CD system, such as CodePipeline, GitHub Actions or GitLab. (sam pipeline init --bootstrap runs both in one guided flow.)",
+      "whyWrong": {
+        "A": "This gives you stacks but no pipeline, roles or stage setup. You'd still write the pipeline by hand.",
+        "B": "Skipping bootstrap means you build the roles and buckets yourself, which is the work the team wants to avoid.",
+        "C": "Rewriting the delivery setup in CDK is far more effort than using the SAM CLI's built-in pipeline commands."
+      }
+    }
+  ]
+}

@@ -1,0 +1,565 @@
+{
+  "title": "Domain 5 drill A1 – 25 questions",
+  "questions": [
+    {
+      "id": "d5a-001",
+      "domain": 5,
+      "topic": "EventBridge wildcard and numeric matching",
+      "question": "A data team turned on Amazon EventBridge notifications for an Amazon S3 bucket. Partners upload files to many prefixes. A processing workflow must start only when a non-empty CSV file lands under the incoming/ prefix. Today an EventBridge rule matches every Object Created event, and the workflow wastes time rejecting zero-byte files, .tmp files and files in other prefixes.\n\nWhich event pattern change meets the requirement with the LEAST operational overhead?",
+      "options": {
+        "A": "Keep source aws.s3 and detail-type Object Created, and add two filters: detail.object.key with a wildcard matcher of incoming/*.csv, and detail.object.size with a numeric matcher of greater than 0.",
+        "B": "Keep source aws.s3 and detail-type Object Created, and set detail.object.key to an array that holds a prefix matcher for incoming/ and a suffix matcher for .csv, plus a numeric matcher of greater than 0 on detail.object.size.",
+        "C": "Replace the EventBridge rule with an S3 event notification that uses a prefix filter of incoming/ and a suffix filter of .csv, send it to a Lambda function that checks the object size, and have the function call PutEvents on a custom bus that starts the workflow.",
+        "D": "Keep the rule matching every Object Created event, and add an input transformer to the target that passes only events whose key ends in .csv and whose size is above zero."
+      },
+      "correct": [
+        "A"
+      ],
+      "choose": 1,
+      "explanation": "EventBridge content filtering supports wildcard matching on strings and numeric comparisons. A wildcard of incoming/*.csv requires both the prefix and the suffix on the same key. A numeric matcher on detail.object.size drops zero-byte files. All filtering happens in the rule, so no code is needed.",
+      "whyWrong": {
+        "B": "Several matchers in one array are ORed. A key would match if it started with incoming/ or ended with .csv, so .tmp files under incoming/ still get through.",
+        "C": "It works, but you add a Lambda function and a second bus to do filtering that the EventBridge rule can do by itself.",
+        "D": "An input transformer only reshapes the event that is sent. It cannot decide whether an event is delivered."
+      }
+    },
+    {
+      "id": "d5a-002",
+      "domain": 5,
+      "topic": "EventBridge input transformer for readable alerts",
+      "question": "An EventBridge rule sends AWS CodePipeline Pipeline Execution State Change events with a state of FAILED to an Amazon SNS topic. The release managers who subscribe by email complain that the messages are long raw JSON documents. They want a one-line message such as: Pipeline payments-api failed in account 111122223333 (execution 4f2a...).\n\nWhich solution meets this requirement with the LEAST operational overhead?",
+      "options": {
+        "A": "Write a Lambda function that parses the event, builds the sentence, and publishes it to the SNS topic. Change the rule target from the SNS topic to the Lambda function.",
+        "B": "Configure an input transformer on the rule's SNS target. Map the pipeline name, account and execution ID with an input paths map, and build the sentence in the input template.",
+        "C": "Add a subscription filter policy on each email subscription that selects the pipeline, account and execution ID attributes, so SNS sends only those fields to the email endpoints.",
+        "D": "Turn on raw message delivery for the email subscriptions so that SNS removes the JSON envelope and sends only the event fields that the release managers need to read."
+      },
+      "correct": [
+        "B"
+      ],
+      "choose": 1,
+      "explanation": "An input transformer lets a rule pull values from the event with JSON paths and insert them into a text template. The target receives only the formatted text, so the email is readable with no extra code.",
+      "whyWrong": {
+        "A": "It works, but it adds a function to build, deploy and monitor for something the rule can do natively.",
+        "C": "Filter policies decide whether a message is delivered. They do not remove or reformat fields in the message.",
+        "D": "Raw message delivery applies to Amazon SQS, Amazon Data Firehose and HTTP/S endpoints, not email. It also would not turn the event into a sentence."
+      }
+    },
+    {
+      "id": "d5a-003",
+      "domain": 5,
+      "topic": "EventBridge archive replay to selected rules",
+      "question": "A company publishes order events to a custom EventBridge event bus. An archive on the bus keeps all events for 30 days. Two rules use the bus: an order-fulfillment rule that targets a Lambda function and an analytics rule that targets Amazon Data Firehose. A bug in the fulfillment function silently dropped orders for 6 hours yesterday, but it returned success to EventBridge. The bug is now fixed. Analytics processed all events correctly and must not receive duplicates.\n\nWhat should a DevOps engineer do to reprocess the missed orders?",
+      "options": {
+        "A": "Start a replay from the archive for the 6-hour window and send it to all rules on the bus, then ask the analytics team to remove duplicate records afterward.",
+        "B": "Add an Amazon SQS dead-letter queue to the fulfillment rule's target, wait for the dropped events to arrive in the queue, and redrive the queue to the Lambda function.",
+        "C": "Start a replay from the archive for the 6-hour window and set the replay destination to the event bus with only the order-fulfillment rule's ARN in the rule filter list.",
+        "D": "Create a new archive on the bus with an event pattern that matches only order events, then start a replay from the new archive for the 6-hour window from yesterday."
+      },
+      "correct": [
+        "C"
+      ],
+      "choose": 1,
+      "explanation": "A replay sends archived events from a chosen time window back to the bus. You can limit a replay to specific rules on that bus, so only the fixed fulfillment function gets the events and the analytics rule does not see duplicates.",
+      "whyWrong": {
+        "A": "Replaying to every rule sends duplicates to analytics, which the requirement forbids.",
+        "B": "A dead-letter queue only catches events that EventBridge could not deliver. These events were delivered, so the queue stays empty.",
+        "D": "A new archive only captures events from the time it is created. It holds nothing from yesterday."
+      }
+    },
+    {
+      "id": "d5a-004",
+      "domain": 5,
+      "topic": "EventBridge Pipes with enrichment",
+      "question": "A monitoring vendor writes alert messages to an Amazon SQS queue. Only alerts with a severity of HIGH or CRITICAL need action. For each of those alerts, the company must look up the owning team from an internal REST API that is exposed through Amazon API Gateway, and then start an AWS Step Functions incident workflow with the alert and the owner details. The team wants to write and maintain as little code as possible.\n\nWhich solution meets these requirements?",
+      "options": {
+        "A": "Create a Lambda function with an SQS event source mapping. In the function, drop low-severity alerts, call the API Gateway endpoint, and call StartExecution on the state machine with the merged result.",
+        "B": "Create an EventBridge rule with the SQS queue as the event source and a pattern that matches HIGH and CRITICAL alerts, and add the API Gateway endpoint and the state machine as two targets of the rule.",
+        "C": "Subscribe the queue to an Amazon SNS topic with a filter policy on severity, and subscribe the API Gateway endpoint to the topic so that it can start the state machine after the lookup finishes.",
+        "D": "Create an EventBridge pipe with the SQS queue as the source, a filter on the severity field, the API Gateway endpoint as the enrichment step, and the state machine as the target."
+      },
+      "correct": [
+        "D"
+      ],
+      "choose": 1,
+      "explanation": "EventBridge Pipes connects a source such as SQS to a target with optional filtering and enrichment. The enrichment step can call an API Gateway endpoint and its response is passed to the target. Filtered-out messages are removed from the queue without any code.",
+      "whyWrong": {
+        "A": "It works, but you write and maintain polling, filtering, enrichment and error handling code that Pipes provides as configuration.",
+        "B": "An SQS queue cannot be the source of an EventBridge rule. Two separate targets would also not pass the API response into the workflow.",
+        "C": "A queue cannot publish to an SNS topic, and sending the message to the API through SNS does not merge the lookup result into the workflow input."
+      }
+    },
+    {
+      "id": "d5a-005",
+      "domain": 5,
+      "topic": "EventBridge Scheduler one-time schedules",
+      "question": "A SaaS company lets each customer book a maintenance window. The platform must invoke a Lambda function exactly at the start of each booked window, in the customer's local time zone, including daylight saving changes. There can be up to 2 million future bookings at once. Each booking runs only once, and nothing should be left behind after it runs.\n\nWhich solution meets these requirements with the LEAST operational overhead?",
+      "options": {
+        "A": "Create an EventBridge Scheduler one-time schedule per booking with an at() expression, the customer's time zone, the Lambda function as the target, and the action after completion set to DELETE.",
+        "B": "Create an EventBridge rule per booking on the default event bus with a cron expression for the booking time, and have the Lambda function delete its own rule after the maintenance task finishes.",
+        "C": "Store each booking in an Amazon DynamoDB table with a TTL attribute set to the start time, and invoke the Lambda function from the table's stream when the expired item is removed.",
+        "D": "Start an AWS Step Functions Standard workflow per booking that uses a Wait state with a timestamp for the start time, followed by a task that invokes the Lambda function."
+      },
+      "correct": [
+        "A"
+      ],
+      "choose": 1,
+      "explanation": "EventBridge Scheduler is built for very large numbers of schedules. It supports one-time at() expressions, IANA time zones with daylight saving, and can delete a schedule automatically after it runs.",
+      "whyWrong": {
+        "B": "Rules on an event bus have a low default quota per bus and cron expressions are in UTC, so time zone handling is on you.",
+        "C": "TTL deletes items on a best-effort basis, often well after the expiry time, so the timing would not be exact.",
+        "D": "It works, but millions of long-running executions cost more and are harder to manage than native one-time schedules."
+      }
+    },
+    {
+      "id": "d5a-006",
+      "domain": 5,
+      "topic": "EventBridge API destinations with rate limits",
+      "question": "A company wants every CloudWatch alarm state change to ALARM to open a ticket in a third-party IT service management SaaS product. The vendor's REST API uses the OAuth client credentials flow and rejects callers that send more than 10 requests per second. During large outages hundreds of alarms change state within a minute. The company wants to avoid writing custom code.\n\nWhich solution meets these requirements?",
+      "options": {
+        "A": "Subscribe the vendor's HTTPS endpoint to an SNS topic that the alarms notify, and set a delivery policy throttle of 10 messages per second on the subscription.",
+        "B": "Create an EventBridge connection that uses OAuth client credentials, an API destination for the vendor endpoint with an invocation rate limit of 10 per second, and a rule that targets it.",
+        "C": "Create a Lambda function that gets an OAuth token from AWS Secrets Manager and calls the vendor API, set its reserved concurrency to 10, and target it from an EventBridge rule for alarm state changes.",
+        "D": "Start an AWS Step Functions workflow from an EventBridge rule for each alarm, and use an HTTP Task state with an EventBridge connection to call the vendor API and create the ticket."
+      },
+      "correct": [
+        "B"
+      ],
+      "choose": 1,
+      "explanation": "API destinations call HTTP endpoints directly from EventBridge. The connection handles OAuth client credentials, including getting and refreshing tokens. The invocation rate limit holds events and delivers them at the rate the vendor allows, with retries.",
+      "whyWrong": {
+        "A": "SNS HTTPS subscriptions cannot perform the OAuth client credentials flow to obtain a token.",
+        "C": "This is custom code. Reserved concurrency limits parallel executions, not requests per second, so the vendor limit could still be exceeded.",
+        "D": "The HTTP task handles OAuth, but nothing limits the overall call rate, and you run a workflow per alarm for a single API call."
+      }
+    },
+    {
+      "id": "d5a-007",
+      "domain": 5,
+      "topic": "EventBridge target dead-letter queue setup",
+      "question": "An EventBridge rule sends security events to a Lambda function. During a faulty deployment the function was deleted and recreated without the resource-based policy that allows EventBridge to invoke it. For 2 hours every event was lost, and nobody noticed. The team wants events that EventBridge cannot deliver to the target to be kept for later inspection and reprocessing.\n\nWhich actions should a DevOps engineer take? (Choose TWO.)",
+      "options": {
+        "A": "Configure an on-failure destination on the Lambda function that sends failed asynchronous invocation records to an Amazon SQS queue for later reprocessing.",
+        "B": "Create an Amazon SQS queue and configure it as the dead-letter queue on the rule's Lambda target.",
+        "C": "Increase the target's retry policy to the maximum of 185 attempts and 24 hours of event age so that EventBridge keeps trying until the permission problem is fixed.",
+        "D": "Add a queue policy that allows the events.amazonaws.com service principal to send messages, with a condition on the rule's ARN.",
+        "E": "Create an archive on the event bus with an event pattern that matches only events that failed delivery to a target, and replay it when the function is fixed."
+      },
+      "correct": [
+        "B",
+        "D"
+      ],
+      "choose": 2,
+      "explanation": "A dead-letter queue on a rule target receives events that EventBridge could not deliver, including events that fail with errors such as missing permissions. EventBridge needs a queue policy that lets it send messages to the queue, scoped to the rule's ARN.",
+      "whyWrong": {
+        "A": "Lambda destinations apply only after Lambda accepts an asynchronous invocation. Here EventBridge was denied before Lambda accepted anything.",
+        "C": "EventBridge does not retry errors such as a missing permission or a missing resource, so a longer retry policy would not help.",
+        "E": "An archive pattern filters on event content, not on delivery results. There is no way to archive only failed deliveries."
+      }
+    },
+    {
+      "id": "d5a-008",
+      "domain": 5,
+      "topic": "EventBridge schema discovery and code bindings",
+      "question": "Ten teams publish custom events to a shared EventBridge event bus. Consumers often break after producers add or rename fields, and developers hand-write classes for events by reading samples from logs. The platform team wants an up-to-date, versioned description of each event type and strongly typed classes for Java, Python and TypeScript consumers, with minimal effort from the producer teams.\n\nWhich solution meets these requirements?",
+      "options": {
+        "A": "Require each producer team to publish a JSON Schema file for every event to a shared Amazon S3 bucket, and run a nightly AWS CodeBuild project that generates classes from the files.",
+        "B": "Add a CloudWatch Logs target to a catch-all rule on the bus, and use CloudWatch Logs Insights to show the fields that appear in each event type so developers can update their classes.",
+        "C": "Turn on schema discovery for the event bus, and have developers download code bindings for each discovered schema from the EventBridge schema registry.",
+        "D": "Store an event definition in AWS AppConfig for each event type, and validate every PutEvents call against it with a Lambda authorizer in front of the bus."
+      },
+      "correct": [
+        "C"
+      ],
+      "choose": 1,
+      "explanation": "Schema discovery reads events on the bus, infers their schemas, adds them to the discovered-schemas registry and creates a new version when the structure changes. You can download code bindings for Java, Python, TypeScript and Go from any schema.",
+      "whyWrong": {
+        "A": "It relies on every producer team keeping files current, which is the manual effort the company wants to avoid.",
+        "B": "Logs Insights can show fields, but it gives no versioned schema and no generated classes.",
+        "D": "Lambda authorizers belong to API Gateway, not EventBridge, and AppConfig does not generate code."
+      }
+    },
+    {
+      "id": "d5a-009",
+      "domain": 5,
+      "topic": "SNS FIFO topic fan-out ordering",
+      "question": "A brokerage platform emits trade status updates. For each account, updates must reach three downstream services in the exact order they were produced, and a retried publish must not create a duplicate within a few minutes. Each downstream service reads from its own queue and scales independently. Updates for different accounts can be processed in parallel.\n\nWhich design meets these requirements?",
+      "options": {
+        "A": "Publish to an Amazon SNS standard topic, subscribe three Amazon SQS FIFO queues, and set a message group ID of the account ID on each published message.",
+        "B": "Send updates to an EventBridge custom bus with three rules that target Amazon SQS FIFO queues, using the account ID as the message group ID in each target.",
+        "C": "Write updates to an Amazon Kinesis data stream with the account ID as the partition key, and have each downstream service poll the stream with its own Lambda event source mapping.",
+        "D": "Publish to an Amazon SNS FIFO topic with the account ID as the message group ID and a deduplication ID, and subscribe three Amazon SQS FIFO queues to the topic."
+      },
+      "correct": [
+        "D"
+      ],
+      "choose": 1,
+      "explanation": "SNS FIFO topics keep order within a message group and drop duplicates that share a deduplication ID within the 5-minute window. Fanning out to SQS FIFO queues keeps that order for each consumer, while different account groups are processed in parallel.",
+      "whyWrong": {
+        "A": "An SQS FIFO queue cannot subscribe to an SNS standard topic, and a standard topic does not keep order.",
+        "B": "EventBridge does not guarantee event order, so updates could reach the FIFO queues out of order.",
+        "C": "Kinesis keeps order per shard but has no built-in deduplication, so retried writes create duplicates."
+      }
+    },
+    {
+      "id": "d5a-010",
+      "domain": 5,
+      "topic": "SNS filter policy on message body",
+      "question": "An operations team publishes monitoring events to an Amazon SNS topic from a vendor agent. The agent writes a JSON message body that includes a severity field, but it cannot set SNS message attributes. A paging Lambda function subscribed to the topic must receive only events with a severity of critical. Other subscribers must keep receiving every event.\n\nWhich solution meets these requirements with the LEAST operational overhead?",
+      "options": {
+        "A": "Set a filter policy on the Lambda subscription that matches severity equal to critical, and set the subscription's filter policy scope to MessageBody.",
+        "B": "Set a filter policy on the topic that matches severity equal to critical, and leave the filter policy scope at the default of MessageAttributes so all subscribers are covered.",
+        "C": "Keep the subscription unfiltered and add a check at the start of the Lambda function that returns early when the severity field in the message is anything other than critical.",
+        "D": "Put a Lambda function between the agent and the topic that copies the severity field into a message attribute, then set an attribute-based filter policy on the paging subscription."
+      },
+      "correct": [
+        "A"
+      ],
+      "choose": 1,
+      "explanation": "SNS filter policies can apply to the message body when the subscription's FilterPolicyScope is MessageBody. The paging subscription then gets only critical events, and other subscriptions without a policy still get everything.",
+      "whyWrong": {
+        "B": "Filter policies are set on subscriptions, not topics, and attribute scope would find no severity attribute.",
+        "C": "The function still runs, and is billed, for every event. Filtering in SNS avoids that.",
+        "D": "It works, but it adds a function in the publish path for something SNS can filter natively."
+      }
+    },
+    {
+      "id": "d5a-011",
+      "domain": 5,
+      "topic": "SNS HTTPS delivery policy and subscription DLQ",
+      "question": "An Amazon SNS topic delivers incident notifications to an HTTPS webhook on an on-premises ticketing server. The server is offline for planned patching for up to 45 minutes each month. With the default settings, notifications sent during patching are lost after a few retries. The team wants SNS to keep retrying for longer with increasing gaps, and to keep any notification that still cannot be delivered so that it can be replayed.\n\nWhich actions should a DevOps engineer take? (Choose TWO.)",
+      "options": {
+        "A": "Set a custom delivery policy on the HTTPS subscription with more retries, an exponential backoff function, and a total retry period of close to one hour.",
+        "B": "Turn on raw message delivery for the HTTPS subscription so the endpoint receives a smaller payload that it can accept more quickly after the server comes back online.",
+        "C": "Set the topic's delivery policy for the Amazon SQS protocol to 100 retries, so that every subscription on the topic inherits the longer retry window.",
+        "D": "Turn on delivery status logging for the HTTPS protocol, and use the CloudWatch Logs entries to rebuild and republish the failed notifications by hand.",
+        "E": "Configure a redrive policy on the HTTPS subscription that points to an Amazon SQS dead-letter queue."
+      },
+      "correct": [
+        "A",
+        "E"
+      ],
+      "choose": 2,
+      "explanation": "Only HTTP and HTTPS subscriptions support a custom delivery policy. You can raise the number of retries and use a backoff function, up to a total of one hour. A subscription redrive policy sends messages that still fail to an SQS dead-letter queue so they are not lost.",
+      "whyWrong": {
+        "B": "Raw delivery changes the payload format. It does not change retries or keep failed messages.",
+        "C": "SQS delivery retries are not customizable, and this setting would not apply to the HTTPS subscription.",
+        "D": "Status logs only show success or failure. They do not keep the message, and rebuilding messages by hand is slow and error-prone."
+      }
+    },
+    {
+      "id": "d5a-012",
+      "domain": 5,
+      "topic": "SQS dead-letter queue redrive to source",
+      "question": "A payment worker reads from an Amazon SQS standard queue with a redrive policy and a maxReceiveCount of 5. A bad configuration push caused 40,000 messages to fail and move to the dead-letter queue. The configuration is now fixed. The team wants all of those messages processed by the normal worker again as quickly as possible, without writing code.\n\nWhat should a DevOps engineer do?",
+      "options": {
+        "A": "Swap the queues by updating the worker's configuration to read from the dead-letter queue until it is empty, then point the worker back at the source queue.",
+        "B": "Start a dead-letter queue redrive, using the console or the StartMessageMoveTask API, to move the messages from the dead-letter queue back to the source queue.",
+        "C": "Increase maxReceiveCount on the source queue to 50, which tells Amazon SQS to return messages that are already in the dead-letter queue to the source queue.",
+        "D": "Purge the dead-letter queue and replay the payment requests from the upstream system's logs for the time window when the bad configuration was active."
+      },
+      "correct": [
+        "B"
+      ],
+      "choose": 1,
+      "explanation": "SQS has a built-in redrive that moves messages from a dead-letter queue back to their source queue, or to another queue. You can start it from the console or with StartMessageMoveTask and set a move rate.",
+      "whyWrong": {
+        "A": "It works, but it needs a configuration change and a second deployment, and new messages on the source queue wait in the meantime.",
+        "C": "maxReceiveCount only affects future moves to the dead-letter queue. It does not bring messages back.",
+        "D": "Purging deletes the messages, and replaying from logs is manual and risky for payments."
+      }
+    },
+    {
+      "id": "d5a-013",
+      "domain": 5,
+      "topic": "SQS visibility timeout for Lambda consumers",
+      "question": "A Lambda function processes image jobs from an Amazon SQS standard queue through an event source mapping. The function timeout is 5 minutes, and most jobs take 2 to 4 minutes. The queue's visibility timeout is 60 seconds. Users report that many images are processed two or three times, and CloudWatch shows no function errors.\n\nWhat should a DevOps engineer change to stop the duplicate processing?",
+      "options": {
+        "A": "Reduce the event source mapping batch size to 1 so that each invocation finishes its single message before the visibility timeout expires.",
+        "B": "Convert the queue to an Amazon SQS FIFO queue with content-based deduplication so that the same message cannot be delivered to the function twice.",
+        "C": "Set the queue's visibility timeout to at least six times the function timeout, for example 30 minutes.",
+        "D": "Lower the function timeout to 60 seconds so that it matches the queue's visibility timeout, and let failed jobs retry from the queue until they finish."
+      },
+      "correct": [
+        "C"
+      ],
+      "choose": 1,
+      "explanation": "When the visibility timeout is shorter than processing time, a message becomes visible again while it is still being worked on, and another invocation picks it up. AWS recommends a queue visibility timeout of at least six times the function timeout for Lambda consumers.",
+      "whyWrong": {
+        "A": "A single job still takes 2 to 4 minutes, longer than the 60-second timeout.",
+        "B": "FIFO deduplication only stops duplicate sends. A message whose visibility timeout expires is still delivered again.",
+        "D": "Jobs that need 2 to 4 minutes would always time out and never finish."
+      }
+    },
+    {
+      "id": "d5a-014",
+      "domain": 5,
+      "topic": "SQS long polling to cut empty receives",
+      "question": "A fleet of 200 containers polls several Amazon SQS queues in a tight loop. Traffic is bursty, and most of the time the queues are empty. The monthly SQS bill is dominated by ReceiveMessage calls, and CloudWatch shows that NumberOfEmptyReceives is far higher than NumberOfMessagesReceived. Latency for messages that do arrive must stay low.\n\nWhich change is the MOST cost-effective way to fix this?",
+      "options": {
+        "A": "Configure each queue as a delay queue with a 20-second delivery delay so that messages are released in batches and the workers make fewer calls to receive them.",
+        "B": "Add a fixed 20-second sleep in the workers after every empty response before they call ReceiveMessage again, and keep short polling enabled on the queues.",
+        "C": "Raise MaxNumberOfMessages to 10 on every ReceiveMessage call so that each call returns more messages when the queues are busy and fewer calls are needed overall.",
+        "D": "Enable long polling by setting ReceiveMessageWaitTimeSeconds to 20 on the queues, or WaitTimeSeconds on each ReceiveMessage call."
+      },
+      "correct": [
+        "D"
+      ],
+      "choose": 1,
+      "explanation": "Long polling keeps a ReceiveMessage call open for up to 20 seconds and returns as soon as a message arrives. Empty responses drop sharply, which cuts cost, and messages are still picked up with little delay.",
+      "whyWrong": {
+        "A": "A delay queue holds every message back, which adds latency and does nothing about empty receives.",
+        "B": "Sleeping cuts the number of calls, but a message that arrives during the sleep waits up to 20 seconds.",
+        "C": "This helps only when there are messages. Most calls are empty, so the count barely changes."
+      }
+    },
+    {
+      "id": "d5a-015",
+      "domain": 5,
+      "topic": "ECS Exec for live container troubleshooting",
+      "question": "An Amazon ECS service on AWS Fargate intermittently returns wrong data, and the team cannot reproduce it outside production. A DevOps engineer wants to open an interactive shell in a running container to inspect files and run diagnostic commands. Security policy forbids opening inbound ports or adding SSH to the image. When the engineer runs aws ecs execute-command, it fails with an error that the execute command was not enabled for the task.\n\nWhich actions should the engineer take? (Choose TWO.)",
+      "options": {
+        "A": "Add an inbound rule on the task's security group for TCP port 443 from the engineer's IP address, so that the Session Manager client can connect to the container.",
+        "B": "Install the SSM Agent in the container image and register each task as a hybrid managed node with a Systems Manager activation code and activation ID.",
+        "C": "Update the service with enableExecuteCommand set to true and force a new deployment so that new tasks start with ECS Exec turned on.",
+        "D": "Switch the service to the EC2 launch type, because ECS Exec only works on container instances that run the SSM Agent on the host operating system.",
+        "E": "Give the task IAM role the ssmmessages permissions that ECS Exec needs to open control and data channels."
+      },
+      "correct": [
+        "C",
+        "E"
+      ],
+      "choose": 2,
+      "explanation": "ECS Exec uses Session Manager to open a shell without inbound ports. It must be turned on for the service or task, and it only applies to tasks started after the change, so a new deployment is needed. The task role needs the ssmmessages CreateControlChannel, CreateDataChannel, OpenControlChannel and OpenDataChannel permissions.",
+      "whyWrong": {
+        "A": "ECS Exec uses outbound connections to Systems Manager. No inbound rule is needed, and the policy forbids one.",
+        "B": "ECS injects the agent it needs into the task. Hybrid activations are for servers outside AWS.",
+        "D": "ECS Exec supports Fargate as well as EC2."
+      }
+    },
+    {
+      "id": "d5a-016",
+      "domain": 5,
+      "topic": "SQS per-message delay with message timers",
+      "question": "A retry service puts failed webhook deliveries back on an Amazon SQS standard queue. Each message must become visible after its own backoff interval: 10 seconds after the first failure, 60 seconds after the second, and 5 minutes after the third. Messages are independent, and order does not matter.\n\nWhich approach meets this requirement with the LEAST effort?",
+      "options": {
+        "A": "Set DelaySeconds on each SendMessage call to that message's backoff interval.",
+        "B": "Set the queue's DelaySeconds attribute to 5 minutes, which is the largest of the three backoff intervals, so that every retry waits long enough.",
+        "C": "Move retries to an Amazon SQS FIFO queue and set a per-message DelaySeconds value on each message, using the webhook ID as the message group ID.",
+        "D": "Have the consumer receive each retry immediately and call ChangeMessageVisibility with the backoff interval, so the message is hidden until it is due."
+      },
+      "correct": [
+        "A"
+      ],
+      "choose": 1,
+      "explanation": "Message timers let a producer set DelaySeconds, up to 15 minutes, on an individual message in a standard queue. Each retry can have its own interval without any consumer logic.",
+      "whyWrong": {
+        "B": "A queue-level delay applies the same value to every message, so the first retries would wait far too long.",
+        "C": "FIFO queues do not support per-message delays. Only a queue-level delay is allowed.",
+        "D": "It works, but every message is received twice, which costs more and adds consumer code."
+      }
+    },
+    {
+      "id": "d5a-017",
+      "domain": 5,
+      "topic": "Kinesis poison record isolation in Lambda",
+      "question": "A Lambda function reads from an Amazon Kinesis data stream with a batch size of 500. Last night one malformed record made every invocation for its shard fail. Lambda retried the same batch for hours and that shard made no progress, while other shards were fine. The team wants a bad record to stop blocking its shard, good records around it to still be processed, and failed records to be kept for analysis.\n\nWhich event source mapping settings should a DevOps engineer configure? (Choose TWO.)",
+      "options": {
+        "A": "Turn on BisectBatchOnFunctionError.",
+        "B": "Raise the data stream's retention period to 7 days so that records are not lost while Lambda keeps retrying the batch that contains the malformed record.",
+        "C": "Set MaximumRetryAttempts to a small number and add an on-failure destination that sends details of the failed records to an Amazon SQS queue.",
+        "D": "Raise the batch size to 10,000 records so that the shard catches up faster after the failing batch is finally skipped or expires from the stream.",
+        "E": "Configure a dead-letter queue on the Lambda function itself, so that failed batches from the stream are moved there after the asynchronous retry attempts run out."
+      },
+      "correct": [
+        "A",
+        "C"
+      ],
+      "choose": 2,
+      "explanation": "Bisect on error splits a failing batch in half and retries each half, which narrows the failure down to the bad record while good records succeed. Limiting retries and adding an on-failure destination means the bad record is recorded in SQS and the shard moves on.",
+      "whyWrong": {
+        "B": "Longer retention only means the shard stays blocked for longer.",
+        "D": "A larger batch makes the failing batch bigger and does not skip the bad record.",
+        "E": "A function dead-letter queue only applies to asynchronous invocations. Stream event source mappings use their own on-failure destination."
+      }
+    },
+    {
+      "id": "d5a-018",
+      "domain": 5,
+      "topic": "SQS partial batch responses in Lambda",
+      "question": "A Lambda function processes Amazon SQS messages in batches of 10. When one message in a batch fails validation, the function throws an exception, and all 10 messages return to the queue. The nine good messages are processed again, which creates duplicate shipments. The team wants only failed messages to be retried, with the smallest change.\n\nWhat should a DevOps engineer do?",
+      "options": {
+        "A": "Set the batch size to 1 on the event source mapping so that each invocation processes only one message, and a failure can only ever return that single message.",
+        "B": "Add ReportBatchItemFailures to the event source mapping's function response types, and return the IDs of failed messages in batchItemFailures.",
+        "C": "Lower the maxReceiveCount on the source queue's redrive policy to 1 so that any message that fails once moves straight to the dead-letter queue instead.",
+        "D": "Have the function call DeleteMessage for each successful message during processing, and then throw an exception at the end if any message in the batch failed."
+      },
+      "correct": [
+        "B"
+      ],
+      "choose": 1,
+      "explanation": "With partial batch responses, the function returns the message IDs that failed. Lambda deletes the successful messages and only the failed ones become visible again for retry.",
+      "whyWrong": {
+        "A": "It stops the duplicates, but it lowers throughput and raises invocation cost.",
+        "C": "Good messages in a failed batch would also be received again and could end up in the dead-letter queue. Duplicates still happen.",
+        "D": "It can work, but it needs extra SQS permissions and custom delete logic that the built-in feature already handles."
+      }
+    },
+    {
+      "id": "d5a-019",
+      "domain": 5,
+      "topic": "Step Functions targeted retries and catchers",
+      "question": "A Step Functions task calls a Lambda function that validates orders. The state has one Retrier with ErrorEquals set to States.ALL, 6 attempts and exponential backoff, and one Catcher for States.ALL that goes to a NotifyFailure state. When the function throws a custom ValidationError, the order is retried for several minutes and then reaches NotifyFailure. The business wants invalid orders to go to a RejectOrder state at once, and only Lambda service errors and throttling to be retried.\n\nHow should the state be changed?",
+      "options": {
+        "A": "Add ValidationError to the existing Retrier's ErrorEquals with MaxAttempts set to 0, and keep the single States.ALL Catcher that goes to NotifyFailure.",
+        "B": "Add a Catcher for ValidationError to RejectOrder after the existing States.ALL Catcher, and reduce the States.ALL Retrier to 2 attempts with a shorter backoff interval.",
+        "C": "Retry only the Lambda service and throttling errors. Add a ValidationError Catcher to RejectOrder, followed by a States.ALL Catcher to NotifyFailure.",
+        "D": "Remove the Retrier and Catchers, and have the Lambda function return a status field that a Choice state after the task uses to route to RejectOrder or NotifyFailure."
+      },
+      "correct": [
+        "C"
+      ],
+      "choose": 1,
+      "explanation": "Retriers and Catchers are matched by error name. Retry only transient errors such as Lambda.ServiceException and Lambda.TooManyRequestsException. Catchers are checked in order, so the specific ValidationError Catcher comes first and States.ALL must be last.",
+      "whyWrong": {
+        "A": "ValidationError would still go to NotifyFailure, not RejectOrder.",
+        "B": "States.ALL must be the last Catcher, and the order is wrong anyway, because it would match ValidationError first.",
+        "D": "This drops automatic retries for transient Lambda errors, and unexpected exceptions would fail the execution."
+      }
+    },
+    {
+      "id": "d5a-020",
+      "domain": 5,
+      "topic": "Step Functions Distributed Map for bulk remediation",
+      "question": "After a malware incident, a security team must rescan 40 million existing objects in an Amazon S3 bucket. An S3 Inventory report already lists every object. Each object goes through a short workflow: a scan step, then quarantine and tagging steps if it is infected, each with its own retries. The job must run up to 1,000 objects in parallel and should keep going unless more than 1 percent of objects fail.\n\nWhich solution meets these requirements with the LEAST operational overhead?",
+      "options": {
+        "A": "Use an Inline Map state that reads the inventory CSV file into the execution input and runs the scan, quarantine and tag steps for each object with MaxConcurrency set to 1,000.",
+        "B": "Configure S3 event notifications for the bucket that start an Express workflow for each object, and run the scan, quarantine and tag steps inside that workflow.",
+        "C": "Load every object key into an Amazon SQS queue with a script, and run an Auto Scaling group of EC2 workers that pull keys and run the scan, quarantine and tag steps.",
+        "D": "Use a Distributed Map state with an ItemReader for the S3 Inventory manifest, MaxConcurrency of 1,000, a tolerated failure percentage of 1, and a child workflow for each object."
+      },
+      "correct": [
+        "D"
+      ],
+      "choose": 1,
+      "explanation": "Distributed Map reads items straight from S3, including S3 Inventory manifests, and runs a child workflow per item at high concurrency. A tolerated failure percentage lets the job continue through a small number of failures, and results can be written to S3.",
+      "whyWrong": {
+        "A": "Inline Map is limited by the execution payload size and history, and supports far less parallelism. It cannot handle 40 million items.",
+        "B": "Event notifications fire only for new objects. They would not cover the 40 million existing ones.",
+        "C": "It works, but you build and run your own queue loader, worker fleet, retries and failure tracking."
+      }
+    },
+    {
+      "id": "d5a-021",
+      "domain": 5,
+      "topic": "Express workflows for high-volume event handling",
+      "question": "An IoT platform needs a workflow that normalizes device alarm events, enriches them from Amazon DynamoDB, and publishes them to an EventBridge bus. The platform receives about 3,000 events per second at peak. Each workflow finishes in under 2 seconds. Downstream consumers are idempotent, so occasional duplicate runs are acceptable. Nobody needs to view execution history beyond what is logged.\n\nWhich Step Functions configuration is the MOST cost-effective?",
+      "options": {
+        "A": "Use asynchronous Express workflows, started for each event, with logging to CloudWatch Logs.",
+        "B": "Use Standard workflows, started for each event, because they run exactly once and keep a full execution history that can be viewed in the console for 90 days.",
+        "C": "Use a single long-running Standard workflow that receives events through task tokens and loops forever, processing one event in each iteration of the loop.",
+        "D": "Use a Standard workflow with a Distributed Map state that processes all of the events received during each minute as one batch of items from Amazon S3."
+      },
+      "correct": [
+        "A"
+      ],
+      "choose": 1,
+      "explanation": "Express workflows are built for high-volume, short-lived event processing. They are billed by executions, duration and memory, and they support far higher start rates than Standard. Asynchronous Express runs at-least-once, which is fine because consumers are idempotent.",
+      "whyWrong": {
+        "B": "Standard is billed per state transition, which is far more expensive at 3,000 events per second, and the exactly-once guarantee is not needed.",
+        "C": "A single execution has a history event limit and would fail. It also serializes the work.",
+        "D": "Batching to S3 adds up to a minute of delay and an extra staging step for no benefit."
+      }
+    },
+    {
+      "id": "d5a-022",
+      "domain": 5,
+      "topic": "Incident Manager response plan automation",
+      "question": "A company wants a consistent response when the CloudWatch alarm for checkout errors goes into ALARM. The response must automatically open an incident with a defined impact level, engage the on-call engineer, open a shared Slack channel for responders, and run an SSM Automation runbook that collects diagnostics. Responders must be able to see a timeline of what happened and run a post-incident analysis.\n\nWhich solution meets these requirements?",
+      "options": {
+        "A": "Configure the alarm to create an OpsCenter OpsItem with a high severity, and associate an SSM Automation runbook with the OpsItem so that responders can run it from the OpsItem page.",
+        "B": "Create an AWS Systems Manager Incident Manager response plan with the impact, the on-call escalation, a chat channel and the runbook, and make it the target of the alarm.",
+        "C": "Send the alarm to an Amazon SNS topic that pages the on-call engineer by SMS, and add a Lambda function subscriber that posts to Slack and starts the SSM Automation runbook.",
+        "D": "Create an AWS Health event rule in EventBridge that matches the checkout alarm, and target the SSM Automation runbook and an Amazon Q Developer in chat applications channel."
+      },
+      "correct": [
+        "B"
+      ],
+      "choose": 1,
+      "explanation": "An Incident Manager response plan defines the incident title and impact, the contacts or escalation plan to engage, the chat channel, and runbooks to run. A CloudWatch alarm or EventBridge rule can start it. Incident Manager records a timeline and supports post-incident analysis.",
+      "whyWrong": {
+        "A": "OpsItems track operational issues, but they do not engage on-call contacts, open a chat channel, or provide an incident timeline and analysis.",
+        "C": "It pages and starts the runbook, but you build the workflow yourself and get no incident record, timeline or analysis.",
+        "D": "AWS Health events describe AWS service issues. They do not carry your CloudWatch alarm state."
+      }
+    },
+    {
+      "id": "d5a-023",
+      "domain": 5,
+      "topic": "Incident Manager on-call schedules and escalation",
+      "question": "A team of four engineers shares on-call duty for an Incident Manager response plan. The duty must rotate weekly without anyone editing the plan. If the on-call engineer does not acknowledge an engagement within 10 minutes, the engineering manager must be engaged. Today the response plan engages a fixed list of individual contacts.\n\nWhich actions should a DevOps engineer take? (Choose TWO.)",
+      "options": {
+        "A": "Add an engagement plan to each engineer's contact that pages them first and then pages the manager's phone number after 10 minutes if they do not acknowledge.",
+        "B": "Create an on-call schedule in Incident Manager with a weekly rotation that includes the four engineers.",
+        "C": "Create four CloudWatch alarms with the same metric, each one with its own SNS topic, and turn on each alarm's action in turn during that engineer's week on duty.",
+        "D": "Create an escalation plan with a first stage that engages the on-call schedule and a second stage, after 10 minutes, that engages the manager, and use it in the response plan.",
+        "E": "Configure an OpsCenter OpsItem rule that reassigns any unacknowledged OpsItem to the engineering manager after 10 minutes have passed without an update."
+      },
+      "correct": [
+        "B",
+        "D"
+      ],
+      "choose": 2,
+      "explanation": "On-call schedules in Incident Manager rotate contacts automatically. An escalation plan engages contacts or schedules in stages with a set duration, and it stops escalating once someone acknowledges. Pointing the response plan at the escalation plan covers both requirements.",
+      "whyWrong": {
+        "A": "A contact's engagement plan only lists that person's own contact channels. It does not rotate duty and is not meant for escalating to someone else.",
+        "C": "This is a manual rotation, and alarms cannot wait for an acknowledgement before escalating.",
+        "E": "OpsCenter has no rule that reassigns OpsItems based on acknowledgement time."
+      }
+    },
+    {
+      "id": "d5a-024",
+      "domain": 5,
+      "topic": "OpsCenter OpsItem deduplication from EventBridge",
+      "question": "An EventBridge rule creates an AWS Systems Manager OpsCenter OpsItem whenever an Amazon EC2 instance in an Auto Scaling group fails a status check. During one bad deployment, the same instances failed checks repeatedly, and OpsCenter filled with hundreds of near-identical OpsItems. Operators want one open OpsItem per instance and failure type, while keeping the automatic creation.\n\nWhat should a DevOps engineer do?",
+      "options": {
+        "A": "Add a CloudWatch alarm between the event and OpsCenter, with 5 evaluation periods, so that only failures that last 5 minutes or longer create an OpsItem.",
+        "B": "Replace the EventBridge rule with an AWS Config rule that creates OpsItems for noncompliant instances, because AWS Config never reports the same resource twice.",
+        "C": "Use an input transformer on the OpsItem target that sets the /aws/dedup operational data with a dedup string built from the instance ID and the check type.",
+        "D": "Schedule a Lambda function to run every 5 minutes that finds OpsItems with the same title and closes all except the oldest one for each title that it finds."
+      },
+      "correct": [
+        "C"
+      ],
+      "choose": 1,
+      "explanation": "OpsCenter supports deduplication through a dedup string in the /aws/dedup operational data key. If an open OpsItem already has the same dedup string, OpsCenter does not create a new one. An input transformer can build the string from event fields.",
+      "whyWrong": {
+        "A": "It reduces noise, but repeated long failures still create new OpsItems, and short real failures are missed.",
+        "B": "AWS Config reports compliance changes, and a resource that flips between states produces repeated results. This also changes the trigger.",
+        "D": "It cleans up after the fact with custom code instead of preventing duplicates."
+      }
+    },
+    {
+      "id": "d5a-025",
+      "domain": 5,
+      "topic": "SSM Automation approval step with multiple approvers",
+      "question": "A DevOps team built an AWS Systems Manager Automation runbook that restores a production database from a snapshot and swaps the application's connection string. Policy says that before the restore begins, at least two of the three database leads must approve, and they must be notified when approval is needed. After approval the runbook must continue without further manual steps.\n\nWhich design meets these requirements?",
+      "options": {
+        "A": "Run the runbook from a Change Manager template with a single approver level, and run the restore steps manually after the change request is approved by one lead.",
+        "B": "Have the runbook send an email to the three leads with aws:executeScript, then use an aws:sleep step for 1 hour so they can cancel the execution if they do not agree with the restore.",
+        "C": "Split the runbook into two parts, and ask a database lead to start the second part from the console after another lead confirms in a chat channel that the restore is approved.",
+        "D": "Add an aws:approve step before the restore steps, list the three leads' IAM roles as Approvers, set MinRequiredApprovals to 2, and set NotificationArn to an SNS topic they subscribe to."
+      },
+      "correct": [
+        "D"
+      ],
+      "choose": 1,
+      "explanation": "The aws:approve action pauses an Automation execution until the required number of listed approvers approve, or anyone rejects. It can notify approvers through an SNS topic, and the runbook continues automatically once approved.",
+      "whyWrong": {
+        "A": "One approver level with one approval does not meet the two-approval rule, and running the steps by hand breaks the automation.",
+        "B": "Silence is not approval. The restore would run after an hour even if nobody looked.",
+        "C": "This is a manual process with no enforced two-person approval or audit trail."
+      }
+    }
+  ]
+}

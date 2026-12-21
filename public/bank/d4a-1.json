@@ -1,0 +1,563 @@
+{
+  "title": "Domain 4 drill A1 – 25 questions",
+  "questions": [
+    {
+      "id": "d4a-001",
+      "domain": 4,
+      "topic": "Logs Insights percentile query",
+      "question": "An API running on Amazon ECS writes one JSON log line per request to a CloudWatch Logs log group. Each line contains the fields route, status and latencyMs. During an incident review, a DevOps engineer must find the five routes with the highest 99th percentile latency for successful requests (status 200) over the last 24 hours. The result must have one row per route.\n\nWhich CloudWatch Logs Insights query returns this result?",
+      "options": {
+        "A": "filter status = 200 | stats pct(latencyMs, 99) as p99 by route | sort p99 desc | limit 5",
+        "B": "filter status = 200 | stats max(latencyMs) as slowest, count(*) as requests by route | sort slowest desc | limit 5",
+        "C": "fields @timestamp, route, latencyMs | filter status = 200 | sort latencyMs desc | limit 5",
+        "D": "stats pct(latencyMs, 99) as p99 by route | filter status = 200 | sort p99 desc | limit 5"
+      },
+      "correct": [
+        "A"
+      ],
+      "choose": 1,
+      "explanation": "Filter first, then aggregate. pct(latencyMs, 99) grouped by route gives one 99th percentile value per route. Sorting by that alias and limiting to 5 returns the five slowest routes.",
+      "whyWrong": {
+        "B": "max() returns the single slowest request per route. One outlier would rank a route high even if its p99 is fine.",
+        "C": "This returns the five slowest individual log events, not one aggregated row per route.",
+        "D": "After stats, only the aggregated fields (route and p99) exist. The later filter on status can't work, so the 200 filter is never applied correctly."
+      }
+    },
+    {
+      "id": "d4a-002",
+      "domain": 4,
+      "topic": "CloudWatch Logs Infrequent Access log class",
+      "question": "A company sends two kinds of logs to Amazon CloudWatch Logs:\n\n- Application logs. Metric filters on these logs drive CloudWatch alarms for error counts.\n- Compliance debug logs, about 4 TB each month. They are only queried a few times a year with CloudWatch Logs Insights during audits.\n\nBoth currently go to Standard log groups. The company wants to cut ingestion cost as much as possible without losing any current capability.\n\nWhich TWO actions should a DevOps engineer take? (Choose TWO.)",
+      "options": {
+        "A": "Create a new log group with the Infrequent Access log class and send the compliance debug logs to it.",
+        "B": "Change the log class of the existing compliance log group from Standard to Infrequent Access with the PutLogGroupClass API.",
+        "C": "Move the application logs to an Infrequent Access log group as well and keep the existing metric filters attached.",
+        "D": "Keep the application logs in a Standard log group so the metric filters and alarms continue to work.",
+        "E": "Turn off ingestion for the compliance logs and instead write them to the instance store, then copy them to Amazon S3 Glacier Deep Archive once a year before the audit."
+      },
+      "correct": [
+        "A",
+        "D"
+      ],
+      "choose": 2,
+      "explanation": "The Infrequent Access log class has a lower ingestion price and still supports Logs Insights queries, which is all the compliance logs need. It does not support metric filters, so the application logs must stay in a Standard log group. The log class is set when a log group is created and can't be changed later.",
+      "whyWrong": {
+        "B": "A log group's class can't be changed after creation. You must create a new log group and point the logs at it.",
+        "C": "Infrequent Access log groups don't support metric filters, so the error alarms would stop working.",
+        "E": "Instance store is lost when an instance stops or fails, and the logs could not be queried with Logs Insights. This loses a capability the company needs."
+      }
+    },
+    {
+      "id": "d4a-003",
+      "domain": 4,
+      "topic": "CloudWatch Logs data protection policies",
+      "question": "A healthcare company's application logs sometimes contain email addresses and US Social Security numbers. Developers query these log groups every day in CloudWatch Logs Insights. A security review requires that:\n\n- sensitive values are hidden from developers by default,\n- a small security team can still see the original values during investigations,\n- the company gets a record of how often sensitive data appears.\n\nThe application code can't be changed this quarter. Which solution meets these requirements with the LEAST operational overhead?",
+      "options": {
+        "A": "Add a subscription filter that sends every log event to an AWS Lambda function, which redacts the values with regular expressions and writes the cleaned events to a second log group that developers use.",
+        "B": "Create a data protection policy on the log groups with the EmailAddress and Ssn managed data identifiers and an audit destination. Grant the logs:Unmask permission only to the security team's IAM role.",
+        "C": "Encrypt the log groups with a customer managed AWS KMS key and allow only the security team's role to use kms:Decrypt in the key policy.",
+        "D": "Turn on Amazon Macie for the account and configure it to scan the CloudWatch Logs log groups daily and mask any sensitive data it finds."
+      },
+      "correct": [
+        "B"
+      ],
+      "choose": 1,
+      "explanation": "A CloudWatch Logs data protection policy uses managed data identifiers to detect and mask sensitive data as it is ingested. Masked values are shown to everyone except principals with logs:Unmask. Audit findings can go to CloudWatch Logs, S3 or Firehose to show how often the data appears.",
+      "whyWrong": {
+        "A": "This works but you build and run a redaction pipeline, pay for duplicate storage, and still keep the raw data in the first log group.",
+        "C": "KMS encryption of a log group is transparent to anyone allowed to read the logs. It doesn't hide individual values from developers, and denying decrypt would block them from all logs.",
+        "D": "Macie scans Amazon S3 data. It doesn't scan or mask CloudWatch Logs log groups."
+      }
+    },
+    {
+      "id": "d4a-004",
+      "domain": 4,
+      "topic": "Metric filter dimensions",
+      "question": "A payments service writes JSON log lines such as {\"event\":\"charge\",\"result\":\"declined\",\"provider\":\"stripe\",\"region\":\"eu\"} to a CloudWatch Logs log group. There are 4 providers and 3 regions. The operations team wants a single CloudWatch metric for declined charges that they can graph and alarm on per provider, without creating one metric filter per provider. Requests must not be sampled.\n\nWhat should a DevOps engineer do?",
+      "options": {
+        "A": "Create a CloudWatch Logs Insights query that counts declined charges by provider, add it to a dashboard, and create a CloudWatch alarm that references the saved query.",
+        "B": "Create one metric filter per provider and Region pair, 12 filters in total, each publishing a separately named metric with a metric value of 1.",
+        "C": "Create one metric filter with the pattern { $.result = \"declined\" }, a metric value of 1, and a dimension named Provider mapped to $.provider.",
+        "D": "Turn on CloudWatch Contributor Insights for the log group with a rule keyed on provider, then alarm on the rule's UniqueContributors metric for each provider."
+      },
+      "correct": [
+        "C"
+      ],
+      "choose": 1,
+      "explanation": "Metric filters on JSON or space-delimited logs can publish up to three dimensions taken from log fields. One filter with a Provider dimension publishes a metric per provider value, which you can graph and alarm on individually.",
+      "whyWrong": {
+        "A": "A saved Logs Insights query is not a metric. Standard CloudWatch alarms can't be created on a saved query.",
+        "B": "This works but needs 12 filters to maintain, which the team explicitly wants to avoid.",
+        "D": "UniqueContributors counts how many distinct contributors there are, not how many declines each provider had."
+      }
+    },
+    {
+      "id": "d4a-005",
+      "domain": 4,
+      "topic": "CloudWatch Logs Live Tail",
+      "question": "A DevOps engineer is rolling out a new version of a Lambda-based order service during a maintenance window. They want to watch log events from three related log groups as they arrive, filtered to lines containing the new release's request IDs or the word ERROR, so they can stop the rollout within seconds if something looks wrong. They want to avoid building anything that needs to be cleaned up afterward.\n\nWhich approach should the engineer use?",
+      "options": {
+        "A": "Run a CloudWatch Logs Insights query on the three log groups with a 5-minute time range and refresh it by hand every few seconds.",
+        "B": "Create a subscription filter on each log group that sends matching events to an Amazon Kinesis data stream, and read the stream with a small consumer script in a terminal.",
+        "C": "Export the three log groups to Amazon S3 with CreateExportTask every minute and search the exported objects with Amazon Athena.",
+        "D": "Start a CloudWatch Logs Live Tail session across the three log groups with a filter pattern for the request IDs and ERROR."
+      },
+      "correct": [
+        "D"
+      ],
+      "choose": 1,
+      "explanation": "Live Tail streams new log events from up to several log groups in near real time with optional filter patterns and highlighting. It's an interactive session, so nothing remains to clean up when it ends.",
+      "whyWrong": {
+        "A": "Re-running queries by hand is slow and can miss events between runs. Logs Insights isn't designed for live streaming.",
+        "B": "It would work, but it creates infrastructure that must be built, paid for and removed later.",
+        "C": "Export tasks can take up to hours, only one runs at a time per account, and this is nowhere near real time."
+      }
+    },
+    {
+      "id": "d4a-006",
+      "domain": 4,
+      "topic": "Long-term log archival from CloudWatch Logs",
+      "question": "A financial company stores application logs in CloudWatch Logs with retention set to Never Expire. The log groups now hold 300 TB and storage cost is rising every month. Regulations require that logs stay searchable in CloudWatch for 90 days and that all logs are kept for 7 years at the lowest possible cost. Older logs are almost never read. New logs must be archived continuously without manual work.\n\nWhich TWO actions should a DevOps engineer take? (Choose TWO.)",
+      "options": {
+        "A": "Set the retention policy of each log group to 90 days, after first exporting the existing older data to Amazon S3.",
+        "B": "Schedule a daily CreateExportTask for every log group with Amazon EventBridge Scheduler and a Lambda function that loops through the groups and waits for each task to finish.",
+        "C": "Add a subscription filter on each log group that sends events to an Amazon Data Firehose stream delivering to an S3 bucket with a lifecycle rule that moves objects to S3 Glacier Deep Archive.",
+        "D": "Change the log groups to the Infrequent Access log class so that storage is billed at the archive rate after 90 days.",
+        "E": "Keep the Never Expire retention and turn on CloudWatch Logs automatic tiering, which moves events older than 90 days to an archive tier."
+      },
+      "correct": [
+        "A",
+        "C"
+      ],
+      "choose": 2,
+      "explanation": "A subscription filter to Firehose continuously copies new events into S3, and an S3 lifecycle rule moves them to Glacier Deep Archive for cheap 7-year storage. A 90-day retention policy then keeps CloudWatch storage small while meeting the searchable window. Export the historical data once before shortening retention, so nothing is lost.",
+      "whyWrong": {
+        "B": "Export tasks run one at a time per account and can be slow. A custom daily scheduler is more work and less reliable than a streaming subscription.",
+        "D": "A log group's class can't be changed after creation, and Infrequent Access lowers ingestion price, not storage to archive rates.",
+        "E": "CloudWatch Logs has no automatic archive tier. Never Expire keeps storage cost growing."
+      }
+    },
+    {
+      "id": "d4a-007",
+      "domain": 4,
+      "topic": "KMS key policy for CloudWatch Logs encryption",
+      "question": "A security team requires that every CloudWatch Logs log group in a workload account is encrypted with a customer managed AWS KMS key in the same Region. A DevOps engineer creates the key and runs aws logs associate-kms-key for an existing log group. The command fails with an AccessDeniedException that says the key is not allowed to be used.\n\nWhat should the engineer do to fix the problem while following least privilege?",
+      "options": {
+        "A": "Attach an IAM policy to the engineer's role that allows kms:Encrypt, kms:Decrypt and kms:GenerateDataKey* on the key, and run the command again.",
+        "B": "Create a grant on the key for the AWSServiceRoleForCloudWatchLogs service-linked role, giving it kms:Encrypt, kms:Decrypt and kms:GenerateDataKey* on all keys in the account so that future log groups are covered as well.",
+        "C": "Replace the customer managed key with the AWS managed key aws/logs, which CloudWatch Logs is already allowed to use.",
+        "D": "Add a key policy statement that allows the logs.<region>.amazonaws.com service principal to use the key, with a condition on kms:EncryptionContext:aws:logs:arn that matches the log group ARN."
+      },
+      "correct": [
+        "D"
+      ],
+      "choose": 1,
+      "explanation": "CloudWatch Logs uses the key on your behalf, so the key policy must allow the Regional CloudWatch Logs service principal. Scoping the statement with the aws:logs:arn encryption context limits the key to the intended log groups.",
+      "whyWrong": {
+        "A": "The caller's own KMS permissions don't help. The service principal itself must be allowed in the key policy.",
+        "B": "CloudWatch Logs doesn't use a service-linked role for log group encryption, and a grant on all keys is far wider than needed.",
+        "C": "There is no aws/logs AWS managed key that you associate with a log group, and the requirement is a customer managed key."
+      }
+    },
+    {
+      "id": "d4a-008",
+      "domain": 4,
+      "topic": "CloudWatch Logs anomaly detection",
+      "question": "A platform team runs about 40 microservices. Each writes free-text logs to its own CloudWatch Logs log group. Incidents are often preceded by new kinds of log messages that nobody had seen before, such as a new exception type or a sudden change in the frequency of an existing message. The team doesn't know in advance which patterns to look for and doesn't want to write and maintain metric filters for each service.\n\nWhich solution meets these requirements with the LEAST effort?",
+      "options": {
+        "A": "Turn on CloudWatch Logs anomaly detection for the log groups so that unusual log patterns are learned and surfaced automatically.",
+        "B": "Create a metric filter with the pattern ERROR on each log group and an anomaly detection alarm on each resulting metric.",
+        "C": "Stream all log groups to Amazon OpenSearch Service with a subscription filter and build a custom anomaly detection job on each index pattern.",
+        "D": "Schedule a Lambda function that runs the Logs Insights pattern command each hour and compares the output with the previous run, storing results in Amazon DynamoDB."
+      },
+      "correct": [
+        "A"
+      ],
+      "choose": 1,
+      "explanation": "CloudWatch Logs anomaly detection uses machine learning to learn the normal log patterns of a log group. It then surfaces anomalies such as new patterns or unusual changes in frequency, with no rules to write.",
+      "whyWrong": {
+        "B": "This only catches lines with the word ERROR and needs a filter per log group. New message types without that word are missed.",
+        "C": "This adds a cluster to run and a job per index to build and tune, which is far more effort.",
+        "D": "It's a custom-built version of a managed feature that you would have to maintain."
+      }
+    },
+    {
+      "id": "d4a-009",
+      "domain": 4,
+      "topic": "Anomaly detection alarm bands",
+      "question": "An online retailer's checkout traffic has a strong daily and weekly pattern: about 200 requests per minute at night and up to 9,000 per minute on weekday evenings. A static CloudWatch alarm on RequestCount below 500 fires every night, while a sudden 60% drop during busy hours goes unnoticed. The team wants an alarm that learns the normal pattern and fires when traffic is unusually low for that time of day.\n\nWhat should a DevOps engineer configure?",
+      "options": {
+        "A": "Two static alarms, one for night hours and one for day hours, switched on and off by EventBridge Scheduler rules that call EnableAlarmActions and DisableAlarmActions.",
+        "B": "A CloudWatch alarm based on an anomaly detection model for RequestCount, with the threshold set to the lower side of the band so it alarms only when the value is below the band.",
+        "C": "A metric math alarm that compares RequestCount with RATE(RequestCount) and fires when the rate becomes negative for 3 datapoints.",
+        "D": "A CloudWatch alarm based on an anomaly detection model for RequestCount that alarms when the value is outside the band on either side."
+      },
+      "correct": [
+        "B"
+      ],
+      "choose": 1,
+      "explanation": "An anomaly detection alarm uses a model trained on the metric's history, including daily and weekly seasonality. Choosing the 'lower than the band' comparison fires only on unusually low traffic for that time, which is what the team wants.",
+      "whyWrong": {
+        "A": "Fixed thresholds per time block still don't follow the real pattern and need ongoing tuning and scheduling.",
+        "C": "A negative rate just means traffic is falling, which happens every evening. It doesn't compare with what is normal.",
+        "D": "Alarming on both sides would also fire on unusually high traffic, such as a sale, which the team didn't ask for."
+      }
+    },
+    {
+      "id": "d4a-010",
+      "domain": 4,
+      "topic": "Metric math error-rate alarm",
+      "question": "An Application Load Balancer fronts a web service. Traffic varies from 50 to 50,000 requests per minute. An alarm on HTTPCode_Target_5XX_Count greater than 100 fires during busy periods even when only 0.2% of requests fail, and misses quiet periods when half of requests fail. The team wants to alarm when more than 5% of requests return a 5xx error.\n\nWhat should a DevOps engineer do?",
+      "options": {
+        "A": "Create an alarm on the ALB's TargetResponseTime metric using the p99 statistic and set the threshold to the response time that matches a 5% failure rate.",
+        "B": "Publish a custom metric from each target with the PutMetricData API that reports the percentage of failed requests every minute, and alarm on the Average of that metric across all targets.",
+        "C": "Create an alarm on a metric math expression 100 * m1 / m2, where m1 is HTTPCode_Target_5XX_Count and m2 is RequestCount, both with the Sum statistic, and set the threshold to 5.",
+        "D": "Create an anomaly detection alarm on HTTPCode_Target_5XX_Count so that the threshold rises automatically with traffic."
+      },
+      "correct": [
+        "C"
+      ],
+      "choose": 1,
+      "explanation": "CloudWatch alarms can evaluate a metric math expression. Dividing the 5xx count by the request count gives an error percentage that doesn't depend on traffic volume.",
+      "whyWrong": {
+        "A": "Latency and error rate are different things. Fast failures would not raise p99 latency.",
+        "B": "This adds code on every target and still misses errors the ALB itself counts. Metric math does it with existing metrics.",
+        "D": "The band follows the normal count of errors, not their share of traffic. A 50% failure rate at low traffic could still be inside the band."
+      }
+    },
+    {
+      "id": "d4a-011",
+      "domain": 4,
+      "topic": "Alarm missing data treatment for heartbeats",
+      "question": "A nightly ETL job on Amazon EC2 publishes a custom metric JobSucceeded with a value of 1 when it finishes. The alarm uses a 1-day period with the condition JobSucceeded < 1. Last week the instance crashed before the job finished, no datapoint was published, and the alarm stayed in the OK state. The team wants to be paged when the job doesn't report success.\n\nWhich change fixes this?",
+      "options": {
+        "A": "Set the alarm's missing data treatment to notBreaching so that gaps are evaluated against the threshold.",
+        "B": "Set the alarm's missing data treatment to breaching so that a missing datapoint is treated as a failure.",
+        "C": "Change the alarm period from 1 day to 1 minute and require 1 of 1440 datapoints to be breaching.",
+        "D": "Set the alarm's missing data treatment to ignore so that the alarm reevaluates the last known datapoint."
+      },
+      "correct": [
+        "B"
+      ],
+      "choose": 1,
+      "explanation": "With treat missing data as breaching, a period with no datapoint counts as breaching the threshold. A job that never reports success then puts the alarm into ALARM, which is the heartbeat pattern the team needs.",
+      "whyWrong": {
+        "A": "notBreaching treats missing data as good, so the alarm would stay OK, which is the current problem.",
+        "C": "With no datapoints at all, the shorter period doesn't help. The alarm still has nothing to evaluate.",
+        "D": "ignore keeps the current alarm state. It would stay OK after a missed run."
+      }
+    },
+    {
+      "id": "d4a-012",
+      "domain": 4,
+      "topic": "M out of N datapoints to alarm",
+      "question": "A CloudWatch alarm on an Auto Scaling group's average CPUUtilization uses a 1-minute period, 1 evaluation period and a threshold of 80%. Short CPU spikes during garbage collection put the alarm into ALARM several times a day, then it returns to OK a minute later, paging the on-call engineer each time. The team only wants to be paged when CPU is high for most of a 5-minute window, even if one minute in the middle dips below the threshold.\n\nWhich alarm configuration should a DevOps engineer use?",
+      "options": {
+        "A": "Period 5 minutes, statistic Maximum, 1 evaluation period and 1 datapoint to alarm.",
+        "B": "Period 1 minute, 5 evaluation periods and 5 datapoints to alarm, so all five minutes must breach.",
+        "C": "Period 1 minute, 5 evaluation periods and 4 datapoints to alarm.",
+        "D": "Period 1 minute, 1 evaluation period, with a composite alarm that requires the CPU alarm and a memory alarm to be in ALARM together."
+      },
+      "correct": [
+        "C"
+      ],
+      "choose": 1,
+      "explanation": "M out of N alarms ('4 out of 5') go into ALARM when M of the last N datapoints breach. Short spikes don't trigger it, and a single dip in a sustained high period doesn't stop it.",
+      "whyWrong": {
+        "A": "Maximum over 5 minutes would still catch a single short spike, so the noise remains.",
+        "B": "5 of 5 needs every minute to breach. One dip below 80% in the middle would prevent the alarm, which the team doesn't want.",
+        "D": "Adding a memory condition changes what the alarm means and doesn't address the short CPU spikes."
+      }
+    },
+    {
+      "id": "d4a-013",
+      "domain": 4,
+      "topic": "High-resolution custom metrics",
+      "question": "A trading platform's matching engine runs on EC2 instances. When its internal order queue depth stays above 5,000 for more than 20 seconds, orders start timing out. The team currently publishes QueueDepth as a standard-resolution custom metric every minute, and the alarm often fires only after customers complain. The team wants to be alerted within about 30 seconds of the problem starting.\n\nWhat should a DevOps engineer do?",
+      "options": {
+        "A": "Keep the standard-resolution metric but turn on detailed monitoring for the instances so the metric is stored at 1-minute granularity.",
+        "B": "Publish QueueDepth as a high-resolution metric with StorageResolution set to 1, every second, and create an alarm with a 10-second period that needs 2 of 2 datapoints to breach.",
+        "C": "Publish QueueDepth every second as a standard-resolution metric and create an alarm with a 1-minute period using the Maximum statistic.",
+        "D": "Write QueueDepth to a CloudWatch Logs log group every second, create a metric filter that extracts the value with a 10-second aggregation period, and alarm on the filter metric with 2 of 2 datapoints."
+      },
+      "correct": [
+        "B"
+      ],
+      "choose": 1,
+      "explanation": "High-resolution custom metrics are stored at 1-second resolution, and alarms on them can use 10-second or 30-second periods. Two 10-second breaching periods alert in about 20 seconds.",
+      "whyWrong": {
+        "A": "Detailed monitoring applies to EC2's built-in metrics, not to custom metrics, and 1 minute is still too slow.",
+        "C": "Standard-resolution data is aggregated to 1 minute, so the alarm can't react faster than a minute.",
+        "D": "Metric filters publish standard-resolution metrics. They have no 10-second aggregation period, so the alarm can't react that fast."
+      }
+    },
+    {
+      "id": "d4a-014",
+      "domain": 4,
+      "topic": "Sharing CloudWatch dashboards outside AWS",
+      "question": "A managed service provider runs workloads for a retail customer in the provider's AWS account. The customer's operations staff want to view one CloudWatch dashboard that shows the health of their workload. The staff do not have AWS accounts or IAM users, and the provider doesn't want to create IAM users for them. Access must be limited to named people, not anyone with a link.\n\nWhich solution meets these requirements?",
+      "options": {
+        "A": "Share the dashboard publicly and send the link only to the customer's staff by email.",
+        "B": "Create IAM users with the CloudWatchReadOnlyAccess policy for each staff member and require MFA.",
+        "C": "Take a screenshot of the dashboard every 5 minutes with a Lambda function using GetMetricWidgetImage and post it to an S3 static website.",
+        "D": "Share the dashboard with the staff members' email addresses, which creates users in an Amazon Cognito user pool that CloudWatch uses to sign them in."
+      },
+      "correct": [
+        "D"
+      ],
+      "choose": 1,
+      "explanation": "CloudWatch dashboard sharing can target specific email addresses. CloudWatch sets up an Amazon Cognito user pool, and each person signs in with their own password to view the dashboard. They need no AWS account or IAM user.",
+      "whyWrong": {
+        "A": "A public dashboard can be opened by anyone who has the link, which breaks the named-people requirement.",
+        "B": "The provider explicitly doesn't want to create IAM users for external staff.",
+        "C": "This is a custom solution with no access control on the website and no interactive dashboard."
+      }
+    },
+    {
+      "id": "d4a-015",
+      "domain": 4,
+      "topic": "Container Insights enhanced observability for EKS",
+      "question": "A company runs 12 Amazon EKS clusters. The SRE team needs pod-level and container-level CPU and memory metrics, control plane metrics, and curated dashboards that let them drill down from cluster to namespace to pod to container. Today each cluster runs a different self-managed Prometheus and Fluent Bit setup that the team must patch. The team wants a standard, AWS-managed way to install the collectors on each cluster.\n\nWhat should a DevOps engineer do?",
+      "options": {
+        "A": "Install the Amazon CloudWatch Observability EKS add-on on each cluster to turn on Container Insights with enhanced observability.",
+        "B": "Turn on EKS control plane logging for the api, audit and scheduler log types, and build Logs Insights queries for pod CPU and memory usage.",
+        "C": "Deploy the CloudWatch agent as a sidecar container in every pod with a configuration that collects procstat metrics for the main process.",
+        "D": "Turn on Amazon GuardDuty EKS Runtime Monitoring, which installs an agent that reports container CPU and memory metrics to CloudWatch."
+      },
+      "correct": [
+        "A"
+      ],
+      "choose": 1,
+      "explanation": "The Amazon CloudWatch Observability EKS add-on installs and manages the CloudWatch agent and Fluent Bit. It turns on Container Insights with enhanced observability, which gives detailed metrics down to the container level, control plane metrics and curated drill-down dashboards.",
+      "whyWrong": {
+        "B": "Control plane logs are about API server activity. They don't contain pod or container resource metrics.",
+        "C": "Sidecars in every pod are heavy and don't give cluster-wide curated dashboards.",
+        "D": "GuardDuty Runtime Monitoring is a threat detection feature, not a performance metrics tool."
+      }
+    },
+    {
+      "id": "d4a-016",
+      "domain": 4,
+      "topic": "Application Signals service level objectives",
+      "question": "A company runs Java microservices on Amazon EKS. Leadership wants each service to have a service level objective: 99.5% of requests to the checkout API must succeed and complete in under 400 ms, measured over a rolling 28 days. Teams want to be alerted when the error budget is being used up too quickly, and they want a service map with no manual instrumentation code.\n\nWhich TWO actions meet these requirements with the LEAST effort? (Choose TWO.)",
+      "options": {
+        "A": "Turn on CloudWatch Application Signals for the cluster through the CloudWatch Observability add-on so that the Java services are automatically instrumented.",
+        "B": "Add the AWS X-Ray SDK for Java to each service and annotate every request with its latency, then build a CloudWatch dashboard from X-Ray Insights.",
+        "C": "Create Application Signals SLOs for the checkout operation's latency and availability, and create burn rate alarms on them.",
+        "D": "Create a CloudWatch Synthetics canary that calls the checkout API every minute, and alarm when its success percentage drops below 99.5.",
+        "E": "Export X-Ray traces to Amazon S3 each day and calculate SLO compliance with a scheduled Athena query that writes results to a dashboard."
+      },
+      "correct": [
+        "A",
+        "C"
+      ],
+      "choose": 2,
+      "explanation": "Application Signals auto-instruments supported languages such as Java on EKS and builds service maps and standard metrics (latency, errors, faults) per operation. You can define SLOs on those metrics over a rolling period and create burn rate alarms that fire when the error budget is used too fast.",
+      "whyWrong": {
+        "B": "This needs code changes in every service, and X-Ray Insights doesn't manage SLOs or error budgets.",
+        "D": "A canary measures synthetic calls, not real user requests, and has no error budget tracking.",
+        "E": "This is a custom batch process that reports a day late and has no burn rate alerting."
+      }
+    },
+    {
+      "id": "d4a-017",
+      "domain": 4,
+      "topic": "CloudWatch Internet Monitor",
+      "question": "A video streaming company serves customers worldwide through Amazon CloudFront and an Application Load Balancer in a VPC. Customer support often receives complaints from one country or one ISP at a time, and the team can't tell whether the cause is their application or a problem on the internet path. They want AWS to show them which cities and ISPs are affected and to suggest whether the issue is in AWS or outside it, with no agents to install.\n\nWhich service should a DevOps engineer set up?",
+      "options": {
+        "A": "Amazon CloudWatch Network Monitor with probes from the VPC subnets to the customers' public IP addresses.",
+        "B": "Amazon CloudWatch Internet Monitor with a monitor that includes the CloudFront distribution and the VPC.",
+        "C": "VPC Flow Logs on the ALB's network interfaces, analyzed with Athena to group connections by source country.",
+        "D": "CloudWatch RUM with the web client added to the player page, grouped by the browser's reported country."
+      },
+      "correct": [
+        "B"
+      ],
+      "choose": 1,
+      "explanation": "Internet Monitor uses AWS's own view of internet traffic to measure availability and performance for your VPCs, CloudFront distributions and other resources. It reports health events by city and ISP (ASN) and shows whether the problem is likely in AWS or elsewhere.",
+      "whyWrong": {
+        "A": "Network Monitor probes specific destinations, typically on-premises networks over hybrid links. It isn't meant for millions of internet users.",
+        "C": "Flow logs show connections, not ISP-level performance or where a problem lies.",
+        "D": "RUM gives client-side metrics but needs code on the page, and it doesn't tell you whether an ISP or AWS is at fault."
+      }
+    },
+    {
+      "id": "d4a-018",
+      "domain": 4,
+      "topic": "CloudWatch Network Monitor for hybrid links",
+      "question": "A company connects its on-premises data center to a VPC through AWS Direct Connect. Several times a month an application on Amazon EC2 has slow database calls to an on-premises server, and the network team has no data on packet loss or latency at those times. The company wants continuous packet loss and round-trip time metrics for this path in CloudWatch, and an indication of whether AWS's network was at fault. It doesn't want to install or run any agents.\n\nWhat should a DevOps engineer do?",
+      "options": {
+        "A": "Install the CloudWatch agent on the EC2 instances and add a custom script that runs ping every minute and publishes the results with PutMetricData.",
+        "B": "Turn on VPC Flow Logs for the subnet and create a metric filter that counts REJECT records as packet loss.",
+        "C": "Create a CloudWatch Internet Monitor monitor for the VPC and add the on-premises server's IP address as a monitored city network.",
+        "D": "Create a CloudWatch Network Monitor monitor with probes from the VPC subnet to the on-premises server's IP address using TCP on the database port."
+      },
+      "correct": [
+        "D"
+      ],
+      "choose": 1,
+      "explanation": "CloudWatch Network Monitor is agentless. It sends ICMP or TCP probes from AWS subnets to on-premises IP addresses and publishes packet loss and round-trip time metrics to CloudWatch. It also gives a network health indicator that shows whether the AWS network had a problem.",
+      "whyWrong": {
+        "A": "This means running and maintaining a custom agent script, which the company wants to avoid.",
+        "B": "REJECT records show traffic blocked by security groups or network ACLs, not packet loss on the link.",
+        "C": "Internet Monitor measures internet traffic to your users. It doesn't monitor private hybrid links to a specific server."
+      }
+    },
+    {
+      "id": "d4a-019",
+      "domain": 4,
+      "topic": "X-Ray centralized sampling rules",
+      "question": "A company's services are instrumented with the AWS Distro for OpenTelemetry and send traces to AWS X-Ray using the default sampling rule (1 request per second plus 5% of the rest). The team is debugging intermittent failures on POST /checkout, which receives only a few requests per minute, and they need every one of those requests traced for the next two weeks. Other paths must stay at the default rate to control cost. The services must not be redeployed.\n\nWhat should a DevOps engineer do?",
+      "options": {
+        "A": "Change the default sampling rule to a fixed rate of 100% and add a filter expression in an X-Ray group that shows only /checkout traces.",
+        "B": "Set the OTEL_TRACES_SAMPLER environment variable to always_on in each task definition and update the services.",
+        "C": "Create an X-Ray sampling rule with a higher priority than the default that matches HTTP method POST and URL path /checkout, with a fixed rate of 1.0.",
+        "D": "Create an X-Ray group with the filter expression http.url CONTAINS \"/checkout\" and turn on X-Ray Insights for the group."
+      },
+      "correct": [
+        "C"
+      ],
+      "choose": 1,
+      "explanation": "X-Ray sampling rules are stored centrally and pulled by the SDK or the ADOT X-Ray remote sampler at run time. A higher-priority rule matching the method and path with a fixed rate of 1.0 samples all checkout requests while other paths keep the default rule. No redeploy is needed.",
+      "whyWrong": {
+        "A": "Sampling everything raises cost for all paths. A group only filters traces that were already sampled.",
+        "B": "Changing environment variables requires redeploying the tasks and samples every path, not just checkout.",
+        "D": "Groups and Insights work on traces that were already sampled. They don't change which requests are recorded."
+      }
+    },
+    {
+      "id": "d4a-020",
+      "domain": 4,
+      "topic": "X-Ray annotations versus metadata",
+      "question": "A developer added the customer tier (free, pro or enterprise) and the full order payload (about 6 KB of JSON) to each X-Ray subsegment as metadata. Support engineers now want to use the X-Ray console to find all traces for enterprise customers that took longer than 2 seconds, but their filter expressions return no results.\n\nWhat should the developer change?",
+      "options": {
+        "A": "Record the customer tier as an annotation, keep the order payload as metadata, and filter with annotation.tier = \"enterprise\" AND duration > 2.",
+        "B": "Record both the tier and the full order payload as annotations so that every field can be searched.",
+        "C": "Keep both as metadata and create an X-Ray group whose filter expression is metadata.tier = \"enterprise\".",
+        "D": "Move both values into HTTP request headers so that X-Ray records them in the http.request block of the segment, where filters can read them."
+      },
+      "correct": [
+        "A"
+      ],
+      "choose": 1,
+      "explanation": "Annotations are indexed key-value pairs that X-Ray filter expressions can search. Metadata isn't indexed and can't be used in filters, but it can hold larger objects such as the payload. So the tier belongs in an annotation and the payload in metadata.",
+      "whyWrong": {
+        "B": "Annotations only hold simple values (string, number, Boolean) and have limits. A 6 KB JSON object belongs in metadata.",
+        "C": "Filter expressions and groups can't search metadata.",
+        "D": "X-Ray records only standard HTTP fields such as URL, method and status, not arbitrary headers that you can filter on."
+      }
+    },
+    {
+      "id": "d4a-021",
+      "domain": 4,
+      "topic": "X-Ray groups and Insights notifications",
+      "question": "A company traces all of its services with AWS X-Ray. The payments team wants to be notified through Amazon EventBridge when X-Ray detects an unusual rise in faults, but only for traces that pass through the payment-gateway service. They also want CloudWatch metrics for the latency of just those traces. Other teams shouldn't receive these notifications.\n\nWhat should a DevOps engineer do?",
+      "options": {
+        "A": "Create a CloudWatch alarm on the X-Ray default group's ErrorRate metric and route it to the payments team's SNS topic.",
+        "B": "Create an X-Ray group with the filter expression service(\"payment-gateway\") and turn on X-Ray Insights and Insights notifications for that group.",
+        "C": "Create a high-priority sampling rule for the payment-gateway service, which makes X-Ray publish separate EventBridge events for that service.",
+        "D": "Add an annotation team=payments in the payment-gateway code and create an EventBridge rule that matches X-Ray events with that annotation."
+      },
+      "correct": [
+        "B"
+      ],
+      "choose": 1,
+      "explanation": "An X-Ray group is defined by a filter expression. X-Ray publishes CloudWatch metrics for the traces in each group, and you can turn on Insights and Insights notifications per group, which send events to EventBridge.",
+      "whyWrong": {
+        "A": "The default group covers all traces, so the alarm would fire for other services' faults too.",
+        "C": "Sampling rules only control which requests are recorded. They don't create metrics or notifications.",
+        "D": "X-Ray doesn't emit an EventBridge event per trace, so there's nothing for such a rule to match on."
+      }
+    },
+    {
+      "id": "d4a-022",
+      "domain": 4,
+      "topic": "CloudTrail advanced event selectors for S3 deletes",
+      "question": "A company keeps signed contracts in an S3 bucket named legal-archive under the prefix signed/. Auditors need a record of every object deletion in that prefix, including who made it. The bucket receives millions of GetObject and PutObject requests each day, and logging all data events would be too expensive.\n\nWhich CloudTrail configuration meets the requirement MOST cost-effectively?",
+      "options": {
+        "A": "Turn on S3 data events for all current and future S3 buckets in the trail, using the basic event selector with the Read/Write type set to Write-only so that read requests are excluded.",
+        "B": "Turn on CloudTrail Insights for the trail and filter the Insights events to the DeleteObject API.",
+        "C": "Use management events only, because DeleteObject on a bucket is recorded as a management event in event history.",
+        "D": "Add an advanced event selector for S3 data events where resources.ARN starts with arn:aws:s3:::legal-archive/signed/ and eventName equals DeleteObject or DeleteObjects."
+      },
+      "correct": [
+        "D"
+      ],
+      "choose": 1,
+      "explanation": "Advanced event selectors can filter data events on fields such as eventName and resources.ARN. Logging only DeleteObject and DeleteObjects for that prefix records exactly what auditors need and skips the high-volume reads and writes.",
+      "whyWrong": {
+        "A": "Write-only for all buckets still logs every PutObject across the account, which is the cost the company wants to avoid.",
+        "B": "Insights detects unusual API rates. It doesn't record each deletion with the caller's identity.",
+        "C": "Object-level operations such as DeleteObject are data events. They are not logged as management events."
+      }
+    },
+    {
+      "id": "d4a-023",
+      "domain": 4,
+      "topic": "CloudTrail Lake organization event data store",
+      "question": "A security team must answer ad hoc questions such as 'which IAM principals in any account in our organization called kms:ScheduleKeyDeletion in the last 5 years?' Today they download CloudTrail logs from S3 and grep them, which takes days. They want to run SQL across all accounts and keep 7 years of events, with no servers, crawlers or table definitions to maintain.\n\nWhat should a DevOps engineer do?",
+      "options": {
+        "A": "Create a CloudTrail Lake organization event data store from the management account or a delegated administrator, set the retention to 7 years, and import the existing trail logs from S3.",
+        "B": "Create an AWS Glue crawler on the organization trail's S3 bucket, run it daily, and query the table with Amazon Athena.",
+        "C": "Stream the organization trail to CloudWatch Logs with Never Expire retention and use CloudWatch Logs Insights for the queries.",
+        "D": "Load the trail logs into an Amazon Redshift Serverless workgroup with a nightly COPY job and grant the security team query access."
+      },
+      "correct": [
+        "A"
+      ],
+      "choose": 1,
+      "explanation": "CloudTrail Lake stores events in an immutable event data store that you query with SQL. An organization event data store collects events from all member accounts, retention can be set for many years, and existing trail logs can be imported. There's nothing to crawl or maintain.",
+      "whyWrong": {
+        "B": "This works but needs crawlers, table definitions and partition upkeep, which the team wants to avoid.",
+        "C": "Logs Insights is not SQL, and keeping 7 years of all events in CloudWatch Logs Standard storage is expensive.",
+        "D": "This adds a data warehouse and a nightly load job to build and run."
+      }
+    },
+    {
+      "id": "d4a-024",
+      "domain": 4,
+      "topic": "CloudTrail Insights for unusual API activity",
+      "question": "A company wants to be alerted when write API activity in a production account is unusual. Examples include a sudden burst of TerminateInstances calls or a spike in AccessDenied errors from CreateUser calls. The company doesn't know what normal volumes look like for each API and doesn't want to maintain thresholds for hundreds of APIs.\n\nWhich solution meets these requirements with the LEAST operational overhead?",
+      "options": {
+        "A": "Create a CloudWatch Logs metric filter for each important write API on the trail log group, and create an anomaly detection alarm on each resulting metric with a band of 2 standard deviations.",
+        "B": "Turn on Amazon GuardDuty and create an EventBridge rule for every finding type with a severity above 4.",
+        "C": "Turn on CloudTrail Insights for API call rate and API error rate on the trail, and create an EventBridge rule that sends Insights events to an SNS topic.",
+        "D": "Write a Lambda function that counts calls per API from CloudTrail event history every 5 minutes and compares them with a stored baseline in DynamoDB."
+      },
+      "correct": [
+        "C"
+      ],
+      "choose": 1,
+      "explanation": "CloudTrail Insights learns the normal rate of write management API calls and errors, then logs an Insights event when activity is unusual. Insights events can be sent to SNS through EventBridge with no thresholds to manage.",
+      "whyWrong": {
+        "A": "Creating and maintaining a filter and alarm for hundreds of APIs is exactly the overhead the company wants to avoid.",
+        "B": "GuardDuty finds threats such as compromised credentials. It doesn't report general unusual API volume or error rates.",
+        "D": "It's a custom rebuild of CloudTrail Insights that must be maintained."
+      }
+    },
+    {
+      "id": "d4a-025",
+      "domain": 4,
+      "topic": "Proving CloudTrail log integrity",
+      "question": "During a legal dispute, a company must prove that its CloudTrail log files in Amazon S3 were not changed or deleted after CloudTrail delivered them. New log files must also be protected from deletion by anyone, including administrators, for 7 years.\n\nWhich TWO actions should a DevOps engineer take? (Choose TWO.)",
+      "options": {
+        "A": "Turn on log file integrity validation on the trail and use the aws cloudtrail validate-logs command to check the logs against the digest files.",
+        "B": "Turn on S3 Versioning and MFA delete on the bucket and keep the MFA device in a safe.",
+        "C": "Encrypt the log files with SSE-KMS so that any change to a file can be detected through KMS decryption errors.",
+        "D": "Use an S3 bucket with S3 Object Lock in compliance mode and a default retention period of 7 years for the log files.",
+        "E": "Turn on S3 server access logging for the bucket so that any change to a log file is recorded in a second bucket."
+      },
+      "correct": [
+        "A",
+        "D"
+      ],
+      "choose": 2,
+      "explanation": "Log file integrity validation creates hourly digest files signed by CloudTrail that contain SHA-256 hashes of each log file. validate-logs shows whether any file was changed or deleted. Object Lock in compliance mode stops anyone, including the root user, from deleting or overwriting objects during the retention period.",
+      "whyWrong": {
+        "B": "MFA delete makes deletion harder but the root user with the MFA device can still remove it, and it doesn't prove integrity.",
+        "C": "Encryption protects confidentiality. A file could be replaced with another properly encrypted file without detection.",
+        "E": "Access logs record requests on a best-effort basis and don't prevent deletion or prove what the content was."
+      }
+    }
+  ]
+}

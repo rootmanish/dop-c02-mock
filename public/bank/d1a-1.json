@@ -1,0 +1,510 @@
+{
+  "title": "Domain 1 drill A1 – 25 questions",
+  "questions": [
+    {
+      "id": "d1a-001",
+      "domain": 1,
+      "topic": "Parallel actions with runOrder",
+      "question": "A pipeline in AWS CodePipeline has a Test stage with four actions: UnitTests, StaticAnalysis, LicenseScan and Package. The first three actions are CodeBuild actions with runOrder values of 1, 2 and 3, and they take 8, 6 and 5 minutes. Package has runOrder 4. The three checks don't depend on each other, but Package must start only after all three succeed. The team wants to shorten the stage without adding new stages or new projects.\n\nWhich change meets these requirements with the LEAST effort?",
+      "options": {
+        "A": "Move UnitTests, StaticAnalysis and LicenseScan into three separate stages so that CodePipeline can schedule each stage on its own build host, and leave Package in the Test stage.",
+        "B": "Merge the three checks into one CodeBuild project that uses a batch build with a build list, and replace the three actions with a single action that runs the batch.",
+        "C": "Give UnitTests, StaticAnalysis and LicenseScan the same runOrder value of 1, and set Package to runOrder 2.",
+        "D": "Change the pipeline's execution mode to PARALLEL so that the actions in the Test stage run at the same time instead of one after another."
+      },
+      "correct": ["C"],
+      "choose": 1,
+      "explanation": "Inside a stage, actions with the same runOrder run in parallel. Actions with a higher runOrder wait until every action with a lower runOrder has succeeded. Setting the three checks to 1 and Package to 2 cuts the stage from about 19 minutes to about 8, with one small edit.",
+      "whyWrong": {
+        "A": "Stages always run one after another, so splitting the checks into stages keeps them sequential and adds no speed.",
+        "B": "A batch build could run the checks in parallel, but it means rebuilding the projects and buildspecs. That is more work than changing runOrder.",
+        "D": "Execution mode controls how separate pipeline executions interact. It doesn't change the order of actions inside a stage."
+      }
+    },
+    {
+      "id": "d1a-002",
+      "domain": 1,
+      "topic": "CodeBuild exported variables in a pipeline",
+      "question": "A CodeBuild action in a pipeline builds a container image. The buildspec computes an image tag from the short commit ID and a build timestamp, stores it in a shell variable called IMAGE_TAG and pushes the image to Amazon ECR. A later AWS CloudFormation deploy action in the same pipeline must pass that exact tag to the template's ImageTag parameter. Several executions can run close together, so each deploy must get the tag from its own build.\n\nWhich solution meets these requirements?",
+      "options": {
+        "A": "List IMAGE_TAG under env/exported-variables in the buildspec, set a variable namespace such as BuildVariables on the build action, and use #{BuildVariables.IMAGE_TAG} in the deploy action's ParameterOverrides.",
+        "B": "At the end of the build, write the tag to an AWS Systems Manager Parameter Store parameter, and reference that parameter with a dynamic reference in the template so CloudFormation resolves the latest value at deploy time.",
+        "C": "Add IMAGE_TAG as a plaintext environment variable on the CodeBuild project and reference it as #{codebuild.IMAGE_TAG} in the deploy action's ParameterOverrides.",
+        "D": "Write the tag into a file in the build's output artifact and have the deploy action read it with a Fn::GetAtt reference to the artifact in the template's ImageTag parameter."
+      },
+      "correct": ["A"],
+      "choose": 1,
+      "explanation": "Variables listed under exported-variables are captured when the build ends. When the build action has a namespace, later actions reference them as #{Namespace.VARIABLE}. The value is tied to that pipeline execution, so close-together runs don't mix up tags.",
+      "whyWrong": {
+        "B": "A shared parameter holds only the latest value. If two executions overlap, one deploy can pick up the other build's tag.",
+        "C": "Project environment variables are inputs to the build. They don't carry values computed during the build, and there is no codebuild namespace.",
+        "D": "Fn::GetAtt reads resource attributes, not files in an artifact. Reading a value from an artifact file needs Fn::GetParam in ParameterOverrides."
+      }
+    },
+    {
+      "id": "d1a-003",
+      "domain": 1,
+      "topic": "Pipeline-level variables at execution start",
+      "question": "A V2 pipeline deploys a data-processing application. Most runs are started by commits. Sometimes an operator starts the pipeline by hand to run a one-off reprocessing job, and must supply a date range that a CodeBuild action uses. If no value is supplied, the build should use the value LAST_24H. The team doesn't want to commit a file to the repository for each manual run.\n\nWhich solution meets these requirements with the LEAST operational overhead?",
+      "options": {
+        "A": "Create an AWS Systems Manager parameter for the date range. Ask operators to update it before each manual run, and read it in the buildspec with the env/parameter-store section.",
+        "B": "Create a second pipeline for manual reprocessing runs, with the date range hard-coded as a CodeBuild environment variable that operators edit in the console before each run.",
+        "C": "Add a manual approval action at the start of the pipeline and ask operators to type the date range into the approval comment, which the CodeBuild action then reads from the execution history.",
+        "D": "Define a pipeline-level variable named DateRange with a default value of LAST_24H. Pass #{variables.DateRange} to the CodeBuild action as an environment variable, and have operators supply a value when they start the execution."
+      },
+      "correct": ["D"],
+      "choose": 1,
+      "explanation": "V2 pipelines support pipeline-level variables with default values. A value can be overridden when an execution is started from the console or with StartPipelineExecution. Actions reference it as #{variables.Name}, so no extra resources or commits are needed.",
+      "whyWrong": {
+        "A": "A shared parameter is global. A commit-triggered run could pick up a value set for a manual run, and operators must remember to reset it.",
+        "B": "A second pipeline and hand-edited project settings add overhead and risk of stale values.",
+        "C": "Approval comments are not passed to later actions as inputs. Reading them would need custom code."
+      }
+    },
+    {
+      "id": "d1a-004",
+      "domain": 1,
+      "topic": "Cross-Region action artifact stores",
+      "question": "A DevOps engineer defines a pipeline in AWS CloudFormation. The pipeline lives in us-east-1 and uses an S3 artifact bucket encrypted with a customer managed AWS KMS key in us-east-1. A new stage adds a CloudFormation deploy action whose region property is set to eu-west-1. When the engineer updates the pipeline, the update fails validation for the cross-Region action. Company policy requires every artifact store to be encrypted with a customer managed key.\n\nWhich TWO changes are required? (Choose TWO.)",
+      "options": {
+        "A": "Replace the single artifactStore property with an artifactStores map that has an entry for us-east-1 and an entry for eu-west-1, each pointing to an S3 bucket in that Region.",
+        "B": "Turn on S3 Cross-Region Replication from the us-east-1 artifact bucket to a new bucket in eu-west-1 so that the deploy action can read the replicated artifacts.",
+        "C": "Grant the CloudFormation service role in eu-west-1 read access to the us-east-1 artifact bucket and decrypt access to the us-east-1 KMS key.",
+        "D": "Create a customer managed KMS key in eu-west-1 and set it as the encryption key for the eu-west-1 artifact store entry.",
+        "E": "Create a second pipeline in eu-west-1 and trigger it from the first pipeline with an Amazon EventBridge rule that forwards events across Regions."
+      },
+      "correct": ["A", "D"],
+      "choose": 2,
+      "explanation": "For cross-Region actions, CodePipeline needs an artifact store in every Region where the pipeline has actions. You declare them with the artifactStores map instead of artifactStore. CodePipeline copies artifacts between the stores itself. KMS keys are Regional, so each store needs a key in its own Region. The console creates these for you, but CloudFormation templates must declare them.",
+      "whyWrong": {
+        "B": "CodePipeline copies artifacts to the other Region's store itself. Replication doesn't satisfy the artifactStores requirement.",
+        "C": "Cross-Region actions read from the artifact store in their own Region, not from the pipeline's home bucket.",
+        "E": "A second pipeline works around the problem with more parts to run. The native cross-Region action only needs the extra artifact store."
+      }
+    },
+    {
+      "id": "d1a-005",
+      "domain": 1,
+      "topic": "Pending CodeConnections connection",
+      "question": "A platform team uses AWS CloudFormation to create an AWS CodeConnections connection to GitHub and a V2 pipeline whose source action uses that connection. The stack deploys successfully. However, the first pipeline execution fails at the source action, and the console shows that the connection's status is Pending. The team checked that the pipeline service role has permission to use the connection.\n\nWhat should the DevOps engineer do to make the source action work?",
+      "options": {
+        "A": "Add codeconnections:UseConnection to the CodeBuild service role and redeploy the stack so that CloudFormation retries the connection handshake.",
+        "B": "Open the pending connection in the console and choose Update pending connection, then authorize it and install or select the AWS Connector for GitHub app for the organization.",
+        "C": "Store a GitHub personal access token in AWS Secrets Manager and reference it from the connection's resource properties in the template.",
+        "D": "Delete the connection and recreate it with the AWS CLI by using the create-connection command, which creates connections in the Available state."
+      },
+      "correct": ["B"],
+      "choose": 1,
+      "explanation": "Connections created with the CLI, an SDK or CloudFormation start in the Pending state. Someone with access to the GitHub account must finish the OAuth handshake and app installation in the console. After that the status becomes Available and the source action can use it.",
+      "whyWrong": {
+        "A": "The CodeBuild role isn't involved in the source action, and redeploying doesn't complete the handshake.",
+        "C": "CodeConnections doesn't take a personal access token. The handshake can only be finished in the console.",
+        "D": "Connections created through the CLI also start as Pending. The method of creation doesn't change this."
+      }
+    },
+    {
+      "id": "d1a-006",
+      "domain": 1,
+      "topic": "Release on Git tags with V2 triggers",
+      "question": "A team uses trunk-based development in a GitHub repository connected through AWS CodeConnections. Their release pipeline currently starts on every push to main, which deploys unfinished work to production. The team wants the release pipeline to start only when a release manager pushes a Git tag that matches the pattern v1.2.3, and to ignore tags that end in -rc. They want a managed solution with no custom code.\n\nWhich solution meets these requirements?",
+      "options": {
+        "A": "Keep the push trigger on main, and add a CodeBuild action at the start of the pipeline that runs git describe and fails the execution when the commit has no matching tag.",
+        "B": "Create a GitHub Actions workflow that runs on tag pushes, checks the tag name with a regular expression and calls StartPipelineExecution through an IAM role assumed with OIDC.",
+        "C": "Configure a push trigger on the V2 pipeline with a tag filter that includes v* and excludes *-rc, and remove the branch-based trigger.",
+        "D": "Configure an Amazon EventBridge rule that matches CodeConnections tag events for the repository and starts the pipeline, and set the source action's DetectChanges property to false."
+      },
+      "correct": ["C"],
+      "choose": 1,
+      "explanation": "V2 pipeline triggers can filter push events by Git tag with include and exclude glob patterns. A tag trigger starts the pipeline with the tagged commit, so commits to main without a tag no longer start a release.",
+      "whyWrong": {
+        "A": "Every push would still start the pipeline and record a failed execution. It also adds custom logic.",
+        "B": "It works, but it is custom code and extra IAM setup outside the pipeline, which the team wants to avoid.",
+        "D": "CodeConnections doesn't publish Git tag events to EventBridge for this purpose. Tag filtering is a built-in trigger feature."
+      }
+    },
+    {
+      "id": "d1a-007",
+      "domain": 1,
+      "topic": "Pull request triggers in CodePipeline",
+      "question": "A company wants every pull request opened against the main branch of a Bitbucket Cloud repository to run a validation pipeline in AWS CodePipeline. The pipeline should run again when new commits are pushed to the pull request, and should not run when pull requests target other branches. The repository is already connected through AWS CodeConnections, and the pipeline uses the V2 type.\n\nWhich solution meets these requirements with the LEAST operational overhead?",
+      "options": {
+        "A": "Add a pull request trigger to the pipeline for the OPEN and UPDATED events, with a branch filter that includes main.",
+        "B": "Create a Bitbucket webhook that calls an Amazon API Gateway endpoint, which invokes an AWS Lambda function that starts the pipeline when the destination branch is main.",
+        "C": "Add a push trigger with a branch filter of feature/* and ask developers to name every branch that will be merged to main with that prefix.",
+        "D": "Create one pipeline per pull request from a scheduled AWS Lambda function that polls the Bitbucket API, and delete each pipeline when the pull request closes."
+      },
+      "correct": ["A"],
+      "choose": 1,
+      "explanation": "V2 triggers support pull request events (OPEN, UPDATED and CLOSED) for CodeConnections sources. The branch filter matches the pull request's destination branch, so only pull requests into main start the pipeline.",
+      "whyWrong": {
+        "B": "This rebuilds a trigger feature that CodePipeline already has, with more parts to maintain.",
+        "C": "Push triggers fire on every push to matching branches, whether or not a pull request exists, and depend on a naming habit.",
+        "D": "Polling and creating pipelines per pull request is complex custom work."
+      }
+    },
+    {
+      "id": "d1a-008",
+      "domain": 1,
+      "topic": "Approver notification and scoped approval rights",
+      "question": "A pipeline has two manual approval actions: QAApproval in the Staging stage and ProdApproval in the Prod stage. Today all developers have the AWSCodePipeline_FullAccess managed policy and can approve either action. Release managers often don't notice that ProdApproval is waiting. The company wants release managers to be emailed when ProdApproval is waiting, and only the ReleaseManagers IAM group should be able to approve or reject it. Developers must still approve QAApproval.\n\nWhich TWO actions meet these requirements? (Choose TWO.)",
+      "options": {
+        "A": "Add an Amazon SES receipt rule so that release managers can approve ProdApproval by replying to the notification email with the word APPROVE.",
+        "B": "Create an Amazon SNS topic with the release managers' email subscriptions, and set the topic ARN in the ProdApproval action's configuration.",
+        "C": "Attach a resource-based policy to the pipeline that allows codepipeline:PutApprovalResult on ProdApproval only for principals in the ReleaseManagers group.",
+        "D": "Put the list of release manager user names in the ProdApproval action's CustomData field so that CodePipeline rejects approvals from anyone else.",
+        "E": "Replace the full-access policy for developers with a policy that denies codepipeline:PutApprovalResult on the Prod/ProdApproval action ARN, and give ReleaseManagers a policy that allows it on that ARN."
+      },
+      "correct": ["B", "E"],
+      "choose": 2,
+      "explanation": "A manual approval action can publish to an SNS topic when it starts waiting, which can email subscribers. Who may approve is controlled with IAM: codepipeline:PutApprovalResult can be scoped to a single action ARN (pipeline/stage/action), so different groups can approve different actions.",
+      "whyWrong": {
+        "A": "Approvals can't be given by replying to email. They are recorded through the console, CLI or API.",
+        "C": "CodePipeline doesn't support resource-based policies on pipelines. Access is controlled with identity-based policies.",
+        "D": "CustomData is just text shown to the reviewer. CodePipeline doesn't enforce anything based on it."
+      }
+    },
+    {
+      "id": "d1a-009",
+      "domain": 1,
+      "topic": "Pipeline failure alerts to Slack",
+      "question": "A development team wants a message in its Slack channel whenever any of its 12 pipelines fails or a manual approval is waiting. The message should come from AWS without custom code, and the team doesn't want to manage Lambda functions or webhook secrets. The company already uses Slack for other AWS alerts.\n\nWhich solution meets these requirements with the LEAST operational overhead?",
+      "options": {
+        "A": "Create an Amazon EventBridge rule for each pipeline that matches failed executions and invokes an AWS Lambda function that posts to a Slack incoming webhook stored in AWS Secrets Manager.",
+        "B": "Turn on detailed CloudWatch metrics for CodePipeline and create CloudWatch alarms on failed executions that send email to a Slack channel email address.",
+        "C": "Add a final CodeBuild action to each pipeline that calls the Slack API with curl, and set the stage's on-failure result to run that action.",
+        "D": "Configure the Slack channel in Amazon Q Developer in chat applications (formerly AWS Chatbot), and create a notification rule on each pipeline for execution failed and manual approval needed events that targets that channel."
+      },
+      "correct": ["D"],
+      "choose": 1,
+      "explanation": "Notification rules for developer tools resources can send pipeline events, such as execution failed and manual approval needed, to an SNS topic or directly to a Slack channel configured in Amazon Q Developer in chat applications. No code or webhook secrets are involved.",
+      "whyWrong": {
+        "A": "It works, but it adds Lambda code and a webhook secret, which the team wants to avoid.",
+        "B": "CodePipeline doesn't publish failed-execution metrics that you can alarm on this way, and email-to-channel is a workaround.",
+        "C": "A stage's on-failure setting can roll back, fail or retry. It can't run a separate notification action, and this needs custom scripts in every pipeline."
+      }
+    },
+    {
+      "id": "d1a-010",
+      "domain": 1,
+      "topic": "QUEUED execution mode",
+      "question": "A regulated company's pipeline deploys a database migration tool. Auditors found that when developers merged several commits within a few minutes, some commits never ran through the Deploy stage, even though they were all in the final release. The company now requires that every commit is processed by every stage, one execution at a time, in the order the commits arrived. The pipeline is a V2 pipeline with default settings.\n\nWhich change meets this requirement?",
+      "options": {
+        "A": "Disable the inbound transition to the Deploy stage and ask a release engineer to enable it once for each commit after checking the commit list.",
+        "B": "Change the pipeline's execution mode from SUPERSEDED to QUEUED.",
+        "C": "Change the pipeline's execution mode from SUPERSEDED to PARALLEL so that every commit gets its own execution that runs independently of the others.",
+        "D": "Set the source action's DetectChanges property to false and start the pipeline on a schedule every 30 minutes with an Amazon EventBridge rule."
+      },
+      "correct": ["B"],
+      "choose": 1,
+      "explanation": "In the default SUPERSEDED mode, a newer execution can replace an older one that is waiting to enter a stage, so some commits skip later stages. QUEUED mode processes executions one at a time, in the order they were started, and none are superseded.",
+      "whyWrong": {
+        "A": "Manual transition control is error-prone and doesn't guarantee each commit is deployed separately.",
+        "C": "PARALLEL runs executions at the same time and independently, so ordering isn't guaranteed. Concurrent migrations could also conflict.",
+        "D": "A schedule batches commits together, which is the opposite of what is required."
+      }
+    },
+    {
+      "id": "d1a-011",
+      "domain": 1,
+      "topic": "Buildspec finally blocks",
+      "question": "A CodeBuild project runs integration tests. In the pre_build phase it starts a temporary Amazon RDS snapshot restore and creates a test Amazon SQS queue with the AWS CLI. In the build phase it runs the tests. Cleanup commands that delete the queue and the restored database are at the end of the build phase. When tests fail, the cleanup commands never run, and the test account fills up with orphaned resources.\n\nWhich change makes sure cleanup runs whether or not the tests pass, with the LEAST effort?",
+      "options": {
+        "A": "Wrap the test command in the build phase with '|| true' so the phase always succeeds, and keep the cleanup commands after it.",
+        "B": "Move the cleanup commands into a separate CodeBuild project and add it as the next action in the pipeline stage with a higher runOrder.",
+        "C": "Move the cleanup commands into a finally block in the build phase of the buildspec.",
+        "D": "Create an Amazon EventBridge rule for failed CodeBuild builds that invokes an AWS Lambda function to find and delete resources tagged with the build ID."
+      },
+      "correct": ["C"],
+      "choose": 1,
+      "explanation": "Each buildspec phase can have a finally block. Its commands run after the phase's commands, even if one of them fails. The build still reports the test failure.",
+      "whyWrong": {
+        "A": "Swallowing the error hides failed tests. The build would pass when it should fail.",
+        "B": "A later action with a higher runOrder only runs if earlier actions succeed, so it would be skipped when the tests fail.",
+        "D": "It works, but it adds a rule, a function and tagging logic. A finally block is a one-line change."
+      }
+    },
+    {
+      "id": "d1a-012",
+      "domain": 1,
+      "topic": "post_build after a failed build phase",
+      "question": "A CodeBuild buildspec runs unit tests in the build phase. The post_build phase pushes the Docker image to Amazon ECR and writes imagedefinitions.json for an Amazon ECS deploy action. Last week a build whose unit tests failed still pushed an image with the latest tag to ECR, and another team pulled the broken image. The pipeline itself stopped correctly because the build was marked as failed.\n\nWhat should the DevOps engineer do to stop images from failed builds being pushed, with the LEAST change?",
+      "options": {
+        "A": "Add on-failure: ABORT to the install phase so that CodeBuild stops all remaining phases when any command in the build fails.",
+        "B": "Turn on image tag immutability on the ECR repository so that the latest tag can no longer be overwritten by any build.",
+        "C": "Move the docker push command into a finally block of the build phase so that it runs only after all tests have completed.",
+        "D": "In post_build, check the CODEBUILD_BUILD_SUCCEEDING environment variable and skip the push when its value is 0."
+      },
+      "correct": ["D"],
+      "choose": 1,
+      "explanation": "If a command fails in the build phase, CodeBuild still runs post_build. CODEBUILD_BUILD_SUCCEEDING is 1 while the build is succeeding and 0 after a failure, so post_build can test it and skip the push. Another option is to move the push into the build phase after the tests.",
+      "whyWrong": {
+        "A": "on-failure applies only to the phase it is set on. Setting it on install doesn't change what happens after the build phase fails.",
+        "B": "Immutability stops tag overwrites for every build, which breaks the latest tag workflow. It doesn't stop failed builds from pushing other tags.",
+        "C": "A finally block runs even when commands fail, so the push would still happen after failed tests."
+      }
+    },
+    {
+      "id": "d1a-013",
+      "domain": 1,
+      "topic": "CodeBuild Lambda compute",
+      "question": "A team runs about 2,000 CodeBuild builds per day for small Node.js packages. Each build installs dependencies, lints and runs unit tests in about 90 seconds. Builds don't build containers. The team complains that each build spends 30–60 seconds provisioning before any command runs, and finance wants to lower build costs. The team doesn't want to manage any build servers.\n\nWhich solution meets these requirements?",
+      "options": {
+        "A": "Move the builds to a reserved capacity fleet of EC2 instances sized for peak load, so that warm hosts are always available for the 2,000 daily builds.",
+        "B": "Switch the projects to AWS Lambda compute with a Node.js Lambda image, which starts builds almost instantly and bills per second of use.",
+        "C": "Switch the projects to the largest Linux EC2 compute type so that the provisioning step completes faster, and enable local caching on the project.",
+        "D": "Run the builds as GitHub Actions jobs on self-hosted runners on an Auto Scaling group of Amazon EC2 instances with a warm pool."
+      },
+      "correct": ["B"],
+      "choose": 1,
+      "explanation": "CodeBuild Lambda compute runs builds on AWS Lambda, so there is almost no provisioning delay and you pay only for the seconds used. It fits short builds that don't need Docker or privileged mode and finish within Lambda's 15-minute limit.",
+      "whyWrong": {
+        "A": "A fleet sized for peak load is billed while idle. It removes the delay but likely costs more, not less.",
+        "C": "A larger instance costs more per minute and doesn't remove provisioning time.",
+        "D": "This means managing build servers, which the team doesn't want."
+      }
+    },
+    {
+      "id": "d1a-014",
+      "domain": 1,
+      "topic": "Reserved fleet overflow behavior",
+      "question": "A company created a CodeBuild reserved capacity fleet of 10 Linux instances so that its most-used projects start quickly and keep a warm local cache. During release weeks, more than 10 builds are requested at once. The extra builds wait in the queue until a fleet instance frees up, and some release pipelines stall for 20 minutes. The company accepts paying on-demand rates for those extra builds but doesn't want to keep more reserved instances all month.\n\nWhat should the DevOps engineer do?",
+      "options": {
+        "A": "Set the fleet's overflow behavior to ON_DEMAND so that builds beyond the fleet's capacity run on on-demand CodeBuild compute.",
+        "B": "Increase the queued timeout of every project to 8 hours so that builds wait for fleet capacity instead of failing during release weeks.",
+        "C": "Create a scheduled AWS Lambda function that doubles the fleet's base capacity every Monday of a release week and halves it again on Friday.",
+        "D": "Set a concurrent build limit of 10 on each project so that no project can take more than its share of the fleet during release weeks."
+      },
+      "correct": ["A"],
+      "choose": 1,
+      "explanation": "A reserved capacity fleet has an overflow behavior. QUEUE (the default) makes extra builds wait for a fleet instance. ON_DEMAND sends extra builds to on-demand compute, so they start right away and are billed at on-demand rates.",
+      "whyWrong": {
+        "B": "A longer queued timeout lets builds wait longer. It doesn't stop the stalls.",
+        "C": "This is custom scheduling, and it pays for reserved capacity for whole weeks instead of only the overflow builds.",
+        "D": "Limits per project still leave the total above 10, so builds still queue."
+      }
+    },
+    {
+      "id": "d1a-015",
+      "domain": 1,
+      "topic": "Docker image builds in CodeBuild",
+      "question": "A DevOps engineer creates a new CodeBuild project that runs docker build and docker push to a private Amazon ECR repository in the same account. The project uses the standard Amazon Linux managed image. The first build fails with 'Cannot connect to the Docker daemon at unix:///var/run/docker.sock'. The buildspec already runs aws ecr get-login-password piped to docker login before the push.\n\nWhich TWO changes are required for the build to succeed? (Choose TWO.)",
+      "options": {
+        "A": "Switch the project to AWS Lambda compute, which includes a Docker daemon in every runtime image and starts builds faster.",
+        "B": "Attach the project to a VPC with private subnets and a NAT gateway so that the Docker daemon can reach the ECR registry endpoint.",
+        "C": "Enable privileged mode on the project's environment so that the build container can run the Docker daemon.",
+        "D": "Give the CodeBuild service role ecr:GetAuthorizationToken and the ECR layer upload and image push permissions on the repository.",
+        "E": "Enable local caching in LOCAL_DOCKER_LAYER_CACHE mode, which starts the Docker daemon so that it can reuse cached layers."
+      },
+      "correct": ["C", "D"],
+      "choose": 2,
+      "explanation": "Building Docker images in a CodeBuild managed image needs privileged mode, because the build container runs its own Docker daemon. Pushing to ECR also needs the service role to get an auth token and push layers and images (for example ecr:InitiateLayerUpload, ecr:UploadLayerPart, ecr:CompleteLayerUpload, ecr:BatchCheckLayerAvailability and ecr:PutImage).",
+      "whyWrong": {
+        "A": "Lambda compute doesn't support Docker builds or privileged mode.",
+        "B": "The error is about the local Docker daemon, not network access. Builds outside a VPC can already reach ECR.",
+        "E": "Docker layer caching only speeds up builds and itself requires privileged mode. It doesn't fix the missing daemon."
+      }
+    },
+    {
+      "id": "d1a-016",
+      "domain": 1,
+      "topic": "CodeBuild build badges",
+      "question": "An open-source team builds its library with a CodeBuild project whose source is a public GitHub repository. Maintainers want the README to show whether the latest build of the main branch passed or failed. Visitors must not need AWS credentials, and the team wants no extra infrastructure to maintain.\n\nWhich solution meets these requirements?",
+      "options": {
+        "A": "Turn on report build status for the project so that CodeBuild posts the result as a commit status, and link to the GitHub commits page from the README.",
+        "B": "Create an Amazon EventBridge rule for build state changes that invokes an AWS Lambda function to upload a passing or failing image to a public S3 bucket used in the README.",
+        "C": "Make the project's build results public and link to the CodeBuild console page of the most recent build from the README.",
+        "D": "Turn on the build badge for the project and embed the badge URL in the README with the branch parameter set to main."
+      },
+      "correct": ["D"],
+      "choose": 1,
+      "explanation": "A CodeBuild build badge is a public image URL that shows the status of the project's latest build. You can add a branch query parameter to show the status for a specific branch and embed the image in a README.",
+      "whyWrong": {
+        "A": "Commit statuses show on commits and pull requests, not as an image in the README.",
+        "B": "It works, but it is custom infrastructure that the badge feature already provides.",
+        "C": "A link to a specific build goes stale with every new build, and it doesn't show the status on the README itself."
+      }
+    },
+    {
+      "id": "d1a-017",
+      "domain": 1,
+      "topic": "CodeBuild test report groups",
+      "question": "A Java team runs Maven tests in CodeBuild. The tests write JUnit XML files to target/surefire-reports. Team leads want to see pass and fail counts, test durations and trends across builds in the CodeBuild console, without adding another tool. The project's service role is a least-privilege custom role, and the report group doesn't exist yet.\n\nWhich TWO actions should the DevOps engineer take? (Choose TWO.)",
+      "options": {
+        "A": "Add a reports section to the buildspec that names a report group, with files set to '**/*.xml', base-directory set to target/surefire-reports and file-format set to JUNITXML.",
+        "B": "Add an artifacts section that uploads the surefire-reports directory to Amazon S3, and turn on S3 server access logging so that CodeBuild can build trend graphs from it.",
+        "C": "Give the service role codebuild:CreateReportGroup, codebuild:CreateReport, codebuild:UpdateReport and codebuild:BatchPutTestCases.",
+        "D": "Turn on CloudWatch Logs Insights for the build log group and create a dashboard that parses Maven test summaries from the logs.",
+        "E": "Give the service role cloudwatch:PutMetricData so that CodeBuild can publish the test results as custom metrics."
+      },
+      "correct": ["A", "C"],
+      "choose": 2,
+      "explanation": "Test reports are configured in the buildspec reports section with the file location and format. CodeBuild creates the report group on first use if needed. The service role needs the codebuild report permissions to create the group and report and to upload test cases.",
+      "whyWrong": {
+        "B": "S3 artifacts and access logs don't feed CodeBuild test reports or trend views.",
+        "D": "Parsing logs is a custom solution and isn't the built-in report feature.",
+        "E": "Test reports don't use CloudWatch custom metrics, so this permission doesn't help."
+      }
+    },
+    {
+      "id": "d1a-018",
+      "domain": 1,
+      "topic": "CodeBuild code coverage reports",
+      "question": "A team already runs unit tests in CodeBuild and uses the JaCoCo plugin, which writes target/site/jacoco/jacoco.xml. The engineering manager wants line and branch coverage percentages for each build, with trends over time, visible in the AWS console next to the build. The team doesn't want to buy or host a separate coverage service.\n\nWhich solution meets these requirements?",
+      "options": {
+        "A": "Publish the JaCoCo HTML report as a build artifact to an S3 bucket configured for static website hosting, and link to the site from each build's description.",
+        "B": "Add a report group of type CODE_COVERAGE to the buildspec reports section, pointing to jacoco.xml with file-format set to JACOCOXML.",
+        "C": "Add a report group of type TEST to the buildspec reports section, pointing to jacoco.xml with file-format set to JUNITXML.",
+        "D": "Parse jacoco.xml in post_build with a script and publish the coverage percentage as a CloudWatch custom metric, then graph it on a dashboard."
+      },
+      "correct": ["B"],
+      "choose": 1,
+      "explanation": "CodeBuild supports code coverage reports in formats such as JaCoCo XML, Cobertura XML, Clover XML, SimpleCov JSON and LCOV. A CODE_COVERAGE report group shows line and branch coverage per build and trends across builds in the console.",
+      "whyWrong": {
+        "A": "A static site shows each report but gives no trend view and isn't next to the build in the console.",
+        "C": "A TEST report group expects test result files. A JaCoCo coverage file isn't JUnit XML.",
+        "D": "It works but is custom code, and the built-in coverage report already does this."
+      }
+    },
+    {
+      "id": "d1a-019",
+      "domain": 1,
+      "topic": "Batch build matrix",
+      "question": "A library must be tested on three Node.js versions and on both x86_64 and arm64 Linux, for six combinations in total. Today a single CodeBuild build loops through the combinations one by one and takes 40 minutes. The team wants the combinations to run at the same time, to see one overall pass or fail result, and to avoid creating six CodeBuild projects.\n\nWhich solution meets these requirements with the LEAST effort?",
+      "options": {
+        "A": "Create a pipeline stage with six CodeBuild actions that share the same runOrder, each with an environment variable override for the Node.js version.",
+        "B": "Use a build graph in a batch build, with one build for each combination and a final build that depends on all six of them.",
+        "C": "Use a batch build with a build-matrix in the buildspec that lists the two environment images and the three Node.js versions as dynamic values.",
+        "D": "Rewrite the loop in the buildspec to start the six test runs as background processes in one large build, and wait for all of them."
+      },
+      "correct": ["C"],
+      "choose": 1,
+      "explanation": "A build matrix defines dynamic values, such as images and environment variables, and CodeBuild runs one build for every combination in parallel. The batch reports a single overall result, and it all lives in one project's buildspec.",
+      "whyWrong": {
+        "A": "One action can't change the compute architecture through an environment variable, so arm64 runs would need separate projects.",
+        "B": "A build graph works, but you must list each of the six builds by hand. The matrix generates them for you.",
+        "D": "One build host can't run arm64 and x86_64 natively, and it doesn't separate the results."
+      }
+    },
+    {
+      "id": "d1a-020",
+      "domain": 1,
+      "topic": "Batch build graph dependencies",
+      "question": "A monorepo contains a shared core library, two services that depend on the core library, and an end-to-end test suite that needs both services built. The team runs everything in one long CodeBuild build. They want the two services to build in parallel after the core library, and the end-to-end tests to start only after both services succeed. They want to keep everything in one CodeBuild project.\n\nWhich solution meets these requirements?",
+      "options": {
+        "A": "Use a batch build with a build-graph in the buildspec. Define core, service-a, service-b and e2e builds, with the service builds listing core in depend-on and e2e listing both services.",
+        "B": "Use a batch build with a build-list that defines the four builds in order, so that CodeBuild runs them one after another and waits for each to finish.",
+        "C": "Use a batch build with a build-matrix that defines core, service-a, service-b and e2e as values of a COMPONENT variable.",
+        "D": "Use four CodeBuild webhooks with file path filters so that a change to each folder starts only the builds that need to run."
+      },
+      "correct": ["A"],
+      "choose": 1,
+      "explanation": "A build graph lets each build in a batch name the builds it depends on with depend-on. CodeBuild runs builds as soon as their dependencies succeed, so the services run in parallel after core, and e2e runs last.",
+      "whyWrong": {
+        "B": "A build list runs builds in parallel with no dependencies between them. It can't express the required order.",
+        "C": "A matrix runs every combination in parallel with no ordering between them.",
+        "D": "Webhooks with file filters choose which builds start. They don't order builds or wait for one to finish before another starts."
+      }
+    },
+    {
+      "id": "d1a-021",
+      "domain": 1,
+      "topic": "CodeBuild webhook filter group logic",
+      "question": "A CodeBuild project with a GitHub source should build only when a pull request that targets main is created, updated or reopened. The engineer configured two webhook filter groups. Group 1 has an EVENT filter with PULL_REQUEST_CREATED, PULL_REQUEST_UPDATED and PULL_REQUEST_REOPENED. Group 2 has a BASE_REF filter with the pattern ^refs/heads/main$. Builds now start for pull requests into every branch, and also for some other events.\n\nWhat should the engineer change?",
+      "options": {
+        "A": "Change the BASE_REF filter to a HEAD_REF filter, because HEAD_REF matches the branch that the pull request is being merged into.",
+        "B": "Add excludeMatchedPattern set to true on the EVENT filter in Group 1 so that only events that also match Group 2 start a build.",
+        "C": "Add a FILE_PATH filter to Group 2 so that Group 2 only matches pull requests that change files on the main branch.",
+        "D": "Put the EVENT filter and the BASE_REF filter in the same filter group, because filters in one group must all match while separate groups are evaluated independently."
+      },
+      "correct": ["D"],
+      "choose": 1,
+      "explanation": "A webhook starts a build if any filter group matches, and within a group every filter must match. With separate groups, any pull request event or anything with base ref main starts a build. Putting both filters in one group requires a pull request event and a base ref of main together.",
+      "whyWrong": {
+        "A": "HEAD_REF is the source branch of the pull request. BASE_REF is the target branch, which is what is needed.",
+        "B": "excludeMatchedPattern inverts the filter, so it would build on every event except pull requests.",
+        "C": "Group 2 would still be evaluated on its own, so Group 1 would keep starting builds for pull requests into any branch."
+      }
+    },
+    {
+      "id": "d1a-022",
+      "domain": 1,
+      "topic": "GitHub Actions runners on CodeBuild",
+      "question": "A company uses GitHub Actions for CI. Some jobs need to reach private resources in an Amazon VPC and use IAM roles instead of long-lived keys. The company doesn't want to run and patch its own runner fleet on Amazon EC2. It wants each job to run in a fresh, short-lived environment managed by AWS.\n\nWhich TWO steps should the DevOps engineer take? (Choose TWO.)",
+      "options": {
+        "A": "Install the GitHub Actions runner agent in a custom CodeBuild image and run a scheduled build every minute that polls GitHub for queued jobs.",
+        "B": "Create a CodeBuild project with the GitHub repository as its source, configure its VPC settings, and add a webhook with a WORKFLOW_JOB_QUEUED event filter.",
+        "C": "Create an AWS CodeConnections connection and a V2 pipeline with a pull request trigger that runs the GitHub Actions workflow file in a Commands action.",
+        "D": "In the workflow file, set runs-on for those jobs to a label in the form codebuild-<project-name>-${{ github.run_id }}-${{ github.run_attempt }}.",
+        "E": "Register the CodeBuild project as an organization-level runner group in GitHub by uploading the project's service role ARN to the GitHub runner settings."
+      },
+      "correct": ["B", "D"],
+      "choose": 2,
+      "explanation": "CodeBuild can act as a managed, ephemeral GitHub Actions runner. You create a project with a GitHub source and a webhook filtered on WORKFLOW_JOB_QUEUED. Jobs whose runs-on label names the project run inside a CodeBuild build, with the project's VPC settings and service role.",
+      "whyWrong": {
+        "A": "Polling with scheduled builds is a custom, slow workaround. The managed integration uses webhooks.",
+        "C": "CodePipeline doesn't run GitHub Actions workflow files.",
+        "E": "There is no such registration step. The webhook and the runs-on label connect GitHub to the project."
+      }
+    },
+    {
+      "id": "d1a-023",
+      "domain": 1,
+      "topic": "Multiple input artifacts in a CodeBuild action",
+      "question": "A pipeline has two source actions. AppSource outputs an artifact named AppCode from the application repository. ConfigSource outputs an artifact named EnvConfig from a separate configuration repository. A single CodeBuild action must build the app with files from both repositories. The engineer sets both artifacts as inputs to the CodeBuild action and sets PrimarySource to AppCode.\n\nHow should the buildspec find the configuration files?",
+      "options": {
+        "A": "The configuration files are merged into the root of the primary source directory, so the buildspec can read them with relative paths from CODEBUILD_SRC_DIR.",
+        "B": "Read them from the directory in the CODEBUILD_SRC_DIR_EnvConfig environment variable, while the primary source stays in CODEBUILD_SRC_DIR.",
+        "C": "Download the EnvConfig artifact from the pipeline's S3 artifact bucket in pre_build with aws s3 cp, using the key from the CODEBUILD_SOURCE_VERSION variable.",
+        "D": "Read them from the /codebuild/input/EnvConfig directory, which CodeBuild creates for every input artifact in the order the inputs are listed."
+      },
+      "correct": ["B"],
+      "choose": 1,
+      "explanation": "With several input sources, CodeBuild places the primary source in CODEBUILD_SRC_DIR. Each secondary source gets its own directory, exposed as CODEBUILD_SRC_DIR_<sourceIdentifier>. In CodePipeline the identifier is the input artifact name.",
+      "whyWrong": {
+        "A": "Secondary sources aren't merged into the primary directory. Each one gets its own folder.",
+        "C": "CodeBuild already downloads every input artifact. Copying from the artifact bucket by hand is unnecessary.",
+        "D": "That isn't a fixed path CodeBuild documents. Use the environment variable, not a guessed directory."
+      }
+    },
+    {
+      "id": "d1a-024",
+      "domain": 1,
+      "topic": "Native arm64 builds for Graviton",
+      "question": "A company is moving its containerized services to AWS Graviton-based Amazon ECS tasks. The CodeBuild project currently builds arm64 images on an x86_64 environment by using QEMU emulation with docker buildx. Builds now take 35 minutes instead of 8, and some native modules fail to compile under emulation. The company only needs arm64 images.\n\nWhich solution fixes these problems with the LEAST effort?",
+      "options": {
+        "A": "Increase the x86_64 environment to the largest compute type so that QEMU emulation has more CPU and memory available during docker buildx runs.",
+        "B": "Move the builds to an EC2 Image Builder pipeline with an arm64 build instance and an Amazon ECR distribution setting for the container recipe.",
+        "C": "Change the project's environment type to ARM_CONTAINER with an aarch64 Amazon Linux standard image, and build the image natively with docker build.",
+        "D": "Switch the project to AWS Lambda compute with an arm64 runtime image, because Lambda compute runs on Graviton processors at a lower cost."
+      },
+      "correct": ["C"],
+      "choose": 1,
+      "explanation": "CodeBuild offers ARM environments on Graviton. Building on an aarch64 image runs the compilers natively, so there is no emulation slowdown and native modules build correctly. Only the environment settings change.",
+      "whyWrong": {
+        "A": "More resources help a little, but emulation stays slow and the compile errors remain.",
+        "B": "Image Builder could do this, but it means rebuilding the whole CI process around a different service.",
+        "D": "Lambda compute doesn't support Docker image builds."
+      }
+    },
+    {
+      "id": "d1a-025",
+      "domain": 1,
+      "topic": "GPU build environments",
+      "question": "A machine learning team wants every merge to main to run a short regression suite that loads a model with CUDA and checks inference accuracy on a GPU. The suite takes 12 minutes on a GPU and several hours on a CPU. The team runs only a few merges per day and doesn't want to manage GPU instances or keep them running between builds.\n\nWhich solution meets these requirements MOST cost-effectively?",
+      "options": {
+        "A": "Run the suite in a CodeBuild project with the LINUX_GPU_CONTAINER environment type and an image that includes the needed CUDA libraries.",
+        "B": "Run the suite on a dedicated Amazon EC2 GPU instance that stays running, and call it over SSH from a CodeBuild action in the pipeline.",
+        "C": "Run the suite on a CodeBuild reserved capacity fleet of GPU instances with a base capacity of two, so warm hosts are ready for every merge.",
+        "D": "Run the suite in a CodeBuild project with AWS Lambda compute and the largest memory setting, which allocates a GPU when memory exceeds 8 GB."
+      },
+      "correct": ["A"],
+      "choose": 1,
+      "explanation": "CodeBuild has GPU environment types that run on demand. You pay only for build minutes, with no instances to manage. For a few short runs a day, this is the cheapest way to get a GPU.",
+      "whyWrong": {
+        "B": "An always-on GPU instance is costly and is a server to manage.",
+        "C": "A reserved fleet bills for its instances while idle. With only a few builds a day, that is not cost-effective.",
+        "D": "Lambda compute has no GPUs at any memory size."
+      }
+    }
+  ]
+}

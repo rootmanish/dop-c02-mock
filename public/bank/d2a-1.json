@@ -1,0 +1,561 @@
+{
+  "title": "Domain 2 drill A1 – 25 questions",
+  "questions": [
+    {
+      "id": "d2a-001",
+      "domain": 2,
+      "topic": "Decoupling stacks with SSM parameter types",
+      "question": "A network team owns a CloudFormation stack that creates the company VPC and exports the private subnet IDs. About 40 application stacks, owned by different teams, read those IDs with Fn::ImportValue. The network team now needs to replace two subnets. Their stack update fails with an error saying the export cannot be updated because it is in use by other stacks.\n\nThe network team wants to change these values in the future without coordinating with every application team. Application stacks should pick up the new values the next time they are deployed.\n\nWhich solution meets these requirements with the LEAST operational overhead?",
+      "options": {
+        "A": "Turn the network stack into a nested stack inside every application stack, so each application stack reads the subnet IDs from the nested stack's outputs with Fn::GetAtt instead of importing them.",
+        "B": "Each time the subnets change, publish a new set of exports with a version suffix in the name, keep the old exports in place, and ask each application team to switch to the new export names before the old ones are removed.",
+        "C": "Have the network stack write the subnet IDs to AWS Systems Manager Parameter Store parameters. In the application templates, declare template parameters of type AWS::SSM::Parameter::Value<List<AWS::EC2::Subnet::Id>> whose default is the parameter name.",
+        "D": "Keep the exports, and add a Lambda-backed custom resource to every application stack that calls the CloudFormation ListExports API during each deployment and returns the current subnet IDs to the template, so that no stack imports the export directly any more."
+      },
+      "correct": [
+        "C"
+      ],
+      "choose": 1,
+      "explanation": "An export that another stack imports is locked: it can't be changed or deleted until every importer stops using it. SSM parameter types break that lock. The network stack owns the parameter and can update it at any time. Each application stack resolves the current value when it is created or updated, so the next deployment picks up the new subnets with no coordination.",
+      "whyWrong": {
+        "A": "Every application stack would create its own copy of the VPC. That is not shared networking at all.",
+        "B": "This still needs every team to change their templates for every network change. It is exactly the coordination the team wants to avoid.",
+        "D": "It works around the lock, but you now maintain Lambda code in 40 stacks. Native SSM parameter types do the same job with no code."
+      }
+    },
+    {
+      "id": "d2a-002",
+      "domain": 2,
+      "topic": "CloudFormation registry modules",
+      "question": "A platform team wants every team in its account to create S3 buckets in the same approved way: SSE-KMS with a customer managed key, versioning, access logging and a TLS-only bucket policy. Requirements:\n\n- the bucket and its policy must be declared in each consuming template and be created in that same stack, not in a separate stack,\n- teams pass two or three inputs such as the bucket name prefix and the KMS key ARN,\n- the platform team publishes new versions of the pattern and chooses which version is the default,\n- the platform team does not want to write or run any Lambda code.\n\nWhich approach meets these requirements?",
+      "options": {
+        "A": "Package the bucket, bucket policy and parameters as a CloudFormation module, register it in the CloudFormation registry as a private MODULE type, and have teams declare it in their templates like a resource type.",
+        "B": "Store the bucket and policy snippet in an S3 bucket, and have teams pull it into their templates with the AWS::Include transform, pointing at a versioned object key that the platform team updates.",
+        "C": "Write a CloudFormation macro backed by a Lambda function that adds the bucket, policy and logging configuration to any template that lists the macro in its Transform section.",
+        "D": "Publish a standard template to S3 and have each team add it to their template as an AWS::CloudFormation::Stack resource, passing the prefix and key ARN through the Parameters property."
+      },
+      "correct": [
+        "A"
+      ],
+      "choose": 1,
+      "explanation": "A module is a reusable, versioned block of resources registered in the CloudFormation registry. Consumers pass parameters to it, and its resources are expanded into the consuming stack itself. The publisher registers new versions and sets the default version. No Lambda code is involved.",
+      "whyWrong": {
+        "B": "AWS::Include just pastes a static snippet. It has no parameters of its own and no registry versioning or default version.",
+        "C": "A macro needs a Lambda function, which the platform team must write, secure and maintain.",
+        "D": "A nested stack creates the bucket in a separate child stack, which breaks the first requirement."
+      }
+    },
+    {
+      "id": "d2a-003",
+      "domain": 2,
+      "topic": "Regional scope of CloudFormation macros",
+      "question": "A platform team created a CloudFormation macro named StandardTags in us-east-1 of its shared services account. The macro's Lambda function adds cost tags to every resource in a template. Application stacks in us-east-1 that list StandardTags in their Transform section deploy correctly from the pipeline.\n\nThe company now deploys the same application template to eu-west-1 in the same account. The deployment fails immediately with an error saying that no transform named StandardTags exists. The pipeline already acknowledges all the required capabilities.\n\nWhat should the platform team do to fix the eu-west-1 deployment with the LEAST change?",
+      "options": {
+        "A": "Add a resource-based policy to the us-east-1 macro function that allows cloudformation.amazonaws.com to invoke it from any Region, and reference the macro by its full function ARN in the Transform section.",
+        "B": "Add CAPABILITY_AUTO_EXPAND to the eu-west-1 deploy action again, because the capability is acknowledged per Region and is not carried over from the us-east-1 action.",
+        "C": "Replace the Transform section with an AWS::Include transform whose Location points at the us-east-1 macro function, so CloudFormation pulls in the tagged template from there.",
+        "D": "Deploy the macro's Lambda function and its AWS::CloudFormation::Macro resource in eu-west-1, for example by adding eu-west-1 to the stack set that deploys the macro."
+      },
+      "correct": [
+        "D"
+      ],
+      "choose": 1,
+      "explanation": "Macros are Regional. CloudFormation can only run a macro that is defined in the same account and Region as the stack being processed. Deploying the macro definition and its function into eu-west-1 makes the transform available there.",
+      "whyWrong": {
+        "A": "CloudFormation never looks up a macro in another Region, and the Transform section takes a macro name, not a function ARN.",
+        "B": "The error says the transform doesn't exist. A missing capability gives a different error, and the pipeline already acknowledges it.",
+        "C": "AWS::Include inserts a template snippet stored in S3. It can't run a Lambda function."
+      }
+    },
+    {
+      "id": "d2a-004",
+      "domain": 2,
+      "topic": "Fn::ForEach with the LanguageExtensions transform",
+      "question": "A SaaS company creates one Amazon SQS queue and one dead-letter queue for each tenant. Tenant names are short alphanumeric strings. Today an engineer copies and pastes two resource blocks into the CloudFormation template for every new tenant, and the template now has more than 300 nearly identical resources.\n\nThe company wants to pass the tenant list as a single CommaDelimitedList parameter and have CloudFormation create the queues for each entry. The solution must stay in plain CloudFormation and must not need any custom code.\n\nWhich solution meets these requirements?",
+      "options": {
+        "A": "Write a CloudFormation macro whose Lambda function reads the tenant parameter and adds a queue and a dead-letter queue to the template fragment for each tenant name it finds.",
+        "B": "Add the AWS::LanguageExtensions transform to the template, and wrap the two queue resources in an Fn::ForEach loop over the tenant list parameter, using the tenant name in each logical ID.",
+        "C": "Define 50 numbered conditions that test whether the list parameter has an item at each position with Fn::Select and Fn::Equals, and attach those conditions to 50 pre-written pairs of queue resources in the template.",
+        "D": "Rewrite the stack in the AWS CDK with a for loop over a context value that holds the tenant names, then synthesize and deploy the generated template from the pipeline."
+      },
+      "correct": [
+        "B"
+      ],
+      "choose": 1,
+      "explanation": "The AWS::LanguageExtensions transform is an AWS-managed transform that adds Fn::ForEach. It loops over a collection, such as a CommaDelimitedList parameter, and stamps out resources from one template with the loop value in the logical ID and properties. No custom code is needed.",
+      "whyWrong": {
+        "A": "A macro works, but it is custom Lambda code, which the company wants to avoid.",
+        "C": "This is fragile, caps the number of tenants and still needs hundreds of hand-written resources. Fn::Select also fails on a missing index.",
+        "D": "This replaces CloudFormation authoring with a new tool and pipeline, which goes against the plain CloudFormation requirement."
+      }
+    },
+    {
+      "id": "d2a-005",
+      "domain": 2,
+      "topic": "CloudFormation Guard hooks",
+      "question": "A security team requires every S3 bucket created through CloudFormation to use SSE-KMS with a customer managed key and to have versioning turned on. Developers deploy stacks from a CI/CD pipeline, but some also deploy from the console and the AWS CLI during incidents.\n\nThe security team has already written the checks as AWS CloudFormation Guard rules. Non-compliant buckets must be blocked before they are created, for every deployment path. The team does not want to maintain any custom code.\n\nWhich solution meets these requirements?",
+      "options": {
+        "A": "Add a CodeBuild step to the pipeline that runs cfn-guard validate against each template with the security team's rules and stops the pipeline when any rule fails.",
+        "B": "Deploy an AWS Config custom policy rule that uses the Guard rules, and attach an automatic remediation that turns on versioning and applies the key to any bucket the rule marks non-compliant.",
+        "C": "Create a CloudFormation Guard hook that loads the rules from S3, targets resource operations for AWS::S3::Bucket, and has its failure mode set to FAIL.",
+        "D": "Attach an SCP that denies s3:CreateBucket unless the request includes the s3:x-amz-server-side-encryption condition key with the value aws:kms."
+      },
+      "correct": [
+        "C"
+      ],
+      "choose": 1,
+      "explanation": "CloudFormation hooks run inside CloudFormation before a resource is provisioned, so they apply to every stack operation no matter where it starts. A Guard hook evaluates existing Guard rules stored in S3 without any Lambda code. With the failure mode set to FAIL, a non-compliant bucket is blocked.",
+      "whyWrong": {
+        "A": "Console and CLI deployments skip the pipeline, so they would not be checked.",
+        "B": "AWS Config is detective. It evaluates the bucket after it exists, so the bucket is not blocked before creation.",
+        "D": "That condition key applies to object uploads, not to CreateBucket. An SCP can't inspect a bucket's encryption or versioning settings."
+      }
+    },
+    {
+      "id": "d2a-006",
+      "domain": 2,
+      "topic": "cfn-lint as a pre-deployment check",
+      "question": "A team deploys large CloudFormation templates through a pipeline. Several recent updates failed 15–20 minutes into the deployment because of mistakes such as a misspelled property name, a string where a number was expected, and an invalid value for an enumerated property like a storage class. Each failure triggers a long rollback.\n\nThe team wants these mistakes caught in a CodeBuild step that runs on every pull request, before anything is sent to CloudFormation. Which approach catches these errors with the LEAST effort?",
+      "options": {
+        "A": "Run cfn-lint against each template in the CodeBuild step and fail the build on any error-level finding.",
+        "B": "Run aws cloudformation validate-template against each template in the CodeBuild step and fail the build when the command returns an error.",
+        "C": "Write AWS CloudFormation Guard rules that describe the valid properties and allowed values for every resource type in the templates, and run cfn-guard validate in the CodeBuild step.",
+        "D": "Create a change set for each template from the CodeBuild step, inspect the change set for failures, and delete the change set before the pull request is merged."
+      },
+      "correct": [
+        "A"
+      ],
+      "choose": 1,
+      "explanation": "cfn-lint checks templates against the CloudFormation resource specification. It catches unknown property names, wrong value types and invalid allowed values, and it runs locally with no AWS calls. It is the standard linter to add to a pipeline.",
+      "whyWrong": {
+        "B": "ValidateTemplate only checks that the template is well-formed JSON or YAML with valid top-level sections. It does not check resource property names or values.",
+        "C": "Guard is for policy rules. Rebuilding the whole resource schema by hand in Guard is a huge effort and duplicates what cfn-lint already does.",
+        "D": "Creating a change set does not validate most property values. These errors would still appear only when the change set runs."
+      }
+    },
+    {
+      "id": "d2a-007",
+      "domain": 2,
+      "topic": "Importing existing resources into a stack",
+      "question": "An Amazon DynamoDB table named orders-prod was created manually in the console two years ago. It holds critical data. A team now manages the rest of the application with a CloudFormation stack and wants the table to be managed by that same stack. The table must not be deleted, recreated or changed in any way during the process.\n\nWhich steps should the team take? (Choose TWO.)",
+      "options": {
+        "A": "Add an AWS::DynamoDB::Table resource with TableName orders-prod to the template and run a normal stack update so CloudFormation detects and adopts the existing table.",
+        "B": "Add an AWS::DynamoDB::Table resource to the template that matches the table's current configuration, and give it a DeletionPolicy attribute of Retain.",
+        "C": "Run drift detection on the stack after adding the table to the template, and then choose to accept the drifted table into the stack.",
+        "D": "In the same import change set, also add the new Lambda function that will read the table, so that both resources are brought into the stack in one operation.",
+        "E": "Create a change set of type IMPORT that maps the table's logical ID to its TableName as the resource identifier, review it, and execute it."
+      },
+      "correct": [
+        "B",
+        "E"
+      ],
+      "choose": 2,
+      "explanation": "To import a resource, add it to the template with a DeletionPolicy attribute (Retain is the safe choice) and a configuration that matches the real resource. Then create and execute an IMPORT change set that names the resource's identifier, here the table name. CloudFormation takes over management without touching the table.",
+      "whyWrong": {
+        "A": "A normal update tries to create a new table, which fails because a table with that name already exists.",
+        "C": "Drift detection only reports differences for resources that are already in a stack. It can't adopt resources.",
+        "D": "An import operation can't create, update or delete other resources. Add the Lambda function in a later update."
+      }
+    },
+    {
+      "id": "d2a-008",
+      "domain": 2,
+      "topic": "CloudFormation stack refactoring",
+      "question": "A company has one large CloudFormation stack with about 400 resources and is close to the resource limit. The team wants to move an Amazon DynamoDB table, two Lambda functions and their IAM roles into a new stack named orders-data. While moving them, they also want to give the table a clearer logical ID.\n\nThe resources must not be replaced or interrupted, and the team wants the fewest manual steps. Which solution meets these requirements?",
+      "options": {
+        "A": "Set DeletionPolicy to Retain on the resources, remove them from the source stack, then add them to a new template and bring them into orders-data with an IMPORT change set, renaming the logical ID in that template.",
+        "B": "Convert the selected resources into a nested stack in the source template. CloudFormation moves existing resources into the new nested stack during the update and keeps their physical IDs.",
+        "C": "Copy the resource definitions into a new orders-data template with the new logical ID, deploy it with the same physical names, and then remove the definitions from the original stack.",
+        "D": "Use CloudFormation stack refactoring: create a stack refactor that defines the source and new orders-data stacks, maps the old logical ID of the table to its new one, then execute the refactor."
+      },
+      "correct": [
+        "D"
+      ],
+      "choose": 1,
+      "explanation": "Stack refactoring moves resources between stacks, and can rename logical IDs, in one managed operation. The resources stay in place and are not replaced. It replaces the older manual pattern of retain, remove and import.",
+      "whyWrong": {
+        "A": "This older method works, but it takes several manual steps, and the resources are briefly unmanaged. Refactoring does the same in one operation.",
+        "B": "Moving resources into a new nested stack creates new resources and deletes the old ones. It is not a move.",
+        "C": "Deploying the new template tries to create resources whose names already exist, and removing them from the old stack would delete them."
+      }
+    },
+    {
+      "id": "d2a-009",
+      "domain": 2,
+      "topic": "Stack rollback triggers",
+      "question": "A team updates a web application by changing a CloudFormation stack that contains an Auto Scaling group and its launch template. Sometimes an update reaches UPDATE_COMPLETE, but the new instances start returning HTTP 5xx errors a few minutes later. A CloudWatch alarm on the load balancer's 5xx count already exists.\n\nThe team wants CloudFormation to roll the whole stack back to the previous version automatically if that alarm goes into ALARM during the update or within 15 minutes after the resources finish updating. Which solution meets this requirement?",
+      "options": {
+        "A": "Add a CreationPolicy with a ResourceSignal count to the Auto Scaling group, and make the instances call cfn-signal only after the load balancer's 5xx count has stayed below the threshold.",
+        "B": "Add the alarm as a rollback trigger in the stack's rollback configuration, and set the monitoring time to 15 minutes.",
+        "C": "Create an EventBridge rule for the alarm state change that invokes a Lambda function, which calls CancelUpdateStack on the stack so that CloudFormation rolls it back.",
+        "D": "Declare the alarm inside the same template with DependsOn pointing to the Auto Scaling group, so that CloudFormation waits for the alarm to be in the OK state before it completes."
+      },
+      "correct": [
+        "B"
+      ],
+      "choose": 1,
+      "explanation": "Rollback triggers tell CloudFormation to watch up to five CloudWatch alarms during a stack create or update and for a monitoring period afterwards (up to 180 minutes). If any alarm goes into ALARM, CloudFormation rolls back the entire operation.",
+      "whyWrong": {
+        "A": "CreationPolicy applies when resources are created, not to later updates, and it doesn't watch an alarm after the stack completes.",
+        "C": "CancelUpdateStack only works while the stack is UPDATE_IN_PROGRESS. After UPDATE_COMPLETE there is nothing to cancel.",
+        "D": "DependsOn only controls the order of creation. CloudFormation doesn't wait for an alarm to reach any state."
+      }
+    },
+    {
+      "id": "d2a-010",
+      "domain": 2,
+      "topic": "Stack policies against database replacement",
+      "question": "A CloudFormation stack contains an Amazon RDS for PostgreSQL DB instance with logical ID ProdDatabase, plus many other resources that change often. Last month an engineer changed a property that requires replacement, and CloudFormation created a new, empty DB instance and deleted the old one.\n\nThe company wants to block any stack update that would replace or delete ProdDatabase, while still allowing in-place updates to it and normal updates to every other resource. Which solution meets these requirements?",
+      "options": {
+        "A": "Set UpdateReplacePolicy to Retain on ProdDatabase so that CloudFormation keeps the old DB instance when an update replaces it, instead of deleting it.",
+        "B": "Set DeletionPolicy to Snapshot on ProdDatabase so that CloudFormation always takes a final snapshot of the DB instance before it deletes or replaces it.",
+        "C": "Apply a stack policy that allows Update:* on all resources and denies Update:Replace and Update:Delete on LogicalResourceId/ProdDatabase.",
+        "D": "Turn on termination protection for the stack so that no update or delete request can remove the DB instance without first turning protection off."
+      },
+      "correct": [
+        "C"
+      ],
+      "choose": 1,
+      "explanation": "A stack policy controls which update actions are allowed on which resources. Denying Update:Replace and Update:Delete on the database makes any update that would replace or remove it fail, while Update:Modify on it and updates to other resources still work.",
+      "whyWrong": {
+        "A": "The replacement still happens, so the application is moved to a new empty database. The old one is only kept, not protected.",
+        "B": "A snapshot helps recovery, but the replacement still happens and causes an outage. It does not block the update.",
+        "D": "Termination protection only stops the whole stack from being deleted. It has no effect on stack updates."
+      }
+    },
+    {
+      "id": "d2a-011",
+      "domain": 2,
+      "topic": "Termination protection with nested stacks",
+      "question": "A production environment is deployed as a root CloudFormation stack with six nested stacks. Last week an engineer deleted one of the nested stacks directly from the console while cleaning up a test environment, which caused an outage.\n\nAn administrator tries to run update-termination-protection on each nested stack, but the calls fail. The company wants to stop accidental deletion of the root stack and all of its nested stacks, while still letting a senior engineer delete the environment deliberately. What should the administrator do?",
+      "options": {
+        "A": "Turn on termination protection for the root stack. Nested stacks inherit the setting from the root stack, so they are protected too.",
+        "B": "Apply a stack policy to the root stack that denies Update:Delete on all six AWS::CloudFormation::Stack resources, so they can't be removed.",
+        "C": "Set DeletionPolicy to Retain on every resource in the nested templates so that deleting a nested stack leaves all of its resources running.",
+        "D": "Recreate the six nested stacks as independent stacks so termination protection can be set on each of them, and pass values between them with exports."
+      },
+      "correct": [
+        "A"
+      ],
+      "choose": 1,
+      "explanation": "Termination protection for nested stacks is controlled by the root stack and can't be set on a nested stack directly. That is why the calls failed. Turning it on for the root stack protects the whole tree. An authorized engineer can turn it off on purpose before deleting.",
+      "whyWrong": {
+        "B": "Stack policies apply only to stack updates. They don't stop a DeleteStack call made directly on a nested stack.",
+        "C": "The stack is still deleted, leaving orphaned resources that are no longer managed. It doesn't prevent the deletion.",
+        "D": "This is a big redesign that loses the nested structure, when the built-in root-level setting already solves the problem."
+      }
+    },
+    {
+      "id": "d2a-012",
+      "domain": 2,
+      "topic": "Optional properties with AWS::NoValue",
+      "question": "A CloudFormation template creates an Amazon SQS queue. It has a String parameter KmsKeyArn with a default of an empty string. When a KMS key ARN is supplied, the queue must use that key. When the parameter is empty, the queue must use SQS-managed server-side encryption (SSE-SQS), which is the default when KmsMasterKeyId is not set.\n\nThe current template sets KmsMasterKeyId: !Ref KmsKeyArn, and stack creation fails when the parameter is empty. The team wants to keep a single queue resource in the template. Which change meets these requirements?",
+      "options": {
+        "A": "Declare two queue resources, one with the KmsMasterKeyId property and one without it, and attach opposite conditions to them so that only one of the two is ever created.",
+        "B": "Change the parameter's default value to alias/aws/sqs, so the queue always has a valid key ID when no customer managed key ARN is supplied by the caller.",
+        "C": "Add a condition HasKey that is true when KmsKeyArn isn't empty, and set KmsMasterKeyId to !If [HasKey, !Ref KmsKeyArn, \"\"].",
+        "D": "Add a condition HasKey that is true when KmsKeyArn isn't empty, and set KmsMasterKeyId to !If [HasKey, !Ref KmsKeyArn, !Ref AWS::NoValue]."
+      },
+      "correct": [
+        "D"
+      ],
+      "choose": 1,
+      "explanation": "AWS::NoValue removes the property completely when returned from Fn::If. With no key set, the queue falls back to its default, SSE-SQS. With a key, the property is set to the ARN. One resource handles both cases.",
+      "whyWrong": {
+        "A": "It works, but the team wanted one queue resource. Two copies also double the maintenance and change the logical ID.",
+        "B": "alias/aws/sqs is the AWS managed KMS key, which is SSE-KMS, not SSE-SQS. It doesn't meet the requirement.",
+        "C": "This still passes an empty string to KmsMasterKeyId, which is the same value that fails today."
+      }
+    },
+    {
+      "id": "d2a-013",
+      "domain": 2,
+      "topic": "Ref versus Fn::GetAtt return values",
+      "question": "A template defines an SQS queue with logical ID OrdersQueue and an IAM managed policy that lets a Lambda function send messages to it. The policy statement uses:\n\nResource: !Sub 'arn:aws:sqs:${AWS::Region}:${AWS::AccountId}:${OrdersQueue}'\n\nThe stack deploys, but the function gets AccessDenied on sqs:SendMessage. Inspecting the policy shows a Resource value that contains https://sqs. Which change fixes the problem?",
+      "options": {
+        "A": "Add DependsOn: OrdersQueue to the managed policy so that the queue exists and its name is known before CloudFormation builds the policy document.",
+        "B": "Set Resource to !GetAtt OrdersQueue.Arn, because Ref on an SQS queue returns the queue URL, not its name or ARN.",
+        "C": "Set Resource to !GetAtt OrdersQueue.QueueUrl so that the policy matches exactly the URL the function uses when it calls SendMessage.",
+        "D": "Wrap the expression in Fn::Join instead of Fn::Sub, because Fn::Sub can't substitute logical IDs of resources inside an ARN string."
+      },
+      "correct": [
+        "B"
+      ],
+      "choose": 1,
+      "explanation": "Different resource types return different values from Ref. For AWS::SQS::Queue, Ref returns the queue URL, so the ${OrdersQueue} substitution put a URL inside the ARN. Fn::GetAtt with the Arn attribute returns the real queue ARN for IAM.",
+      "whyWrong": {
+        "A": "Fn::Sub already creates an implicit dependency. The problem is the value returned, not the order of creation.",
+        "C": "IAM policies need ARNs in Resource. A queue URL never matches.",
+        "D": "Fn::Sub can substitute resource logical IDs. It returns the same Ref value, the URL, so Fn::Join would build the same wrong string."
+      }
+    },
+    {
+      "id": "d2a-014",
+      "domain": 2,
+      "topic": "Wait conditions for external signals",
+      "question": "A CloudFormation stack provisions infrastructure for a new customer. After the database is created, an external provisioning system in the customer's data center must load reference data. That system has no AWS credentials and can only make outbound HTTPS requests. Stack creation must not continue to the application resources until the external system reports success, and it must fail if no report arrives within 2 hours.\n\nWhich solution meets these requirements?",
+      "options": {
+        "A": "Add a CreationPolicy with a 2-hour timeout to the DB instance, and have the external system call the CloudFormation SignalResource API for the DB instance when loading finishes.",
+        "B": "Add a Lambda-backed custom resource that polls the external system's status endpoint every minute and returns SUCCESS to CloudFormation when the reference data load is finished.",
+        "C": "Add an AWS::CloudFormation::WaitConditionHandle and a WaitCondition with a 7200-second timeout that the application resources depend on. Pass the handle's presigned URL to the external system, which sends a SUCCESS signal to it.",
+        "D": "Put the application resources in a second stack, and have the external system start that stack through an API Gateway endpoint after it finishes loading the reference data."
+      },
+      "correct": [
+        "C"
+      ],
+      "choose": 1,
+      "explanation": "A wait condition handle gives you a presigned S3 URL. Anything that can make an HTTPS PUT can send a success or failure signal to it, with no AWS credentials. The WaitCondition holds dependent resources until the signal arrives or the timeout expires, which fails the stack.",
+      "whyWrong": {
+        "A": "SignalResource is a signed AWS API call that needs credentials, which the external system doesn't have. CreationPolicy also isn't supported on DB instances.",
+        "B": "A custom resource times out after one hour, and polling code is more to build and run than a wait condition.",
+        "D": "This splits the deployment and adds an API you must secure. Nothing makes the first stack fail after 2 hours."
+      }
+    },
+    {
+      "id": "d2a-015",
+      "domain": 2,
+      "topic": "Activating third-party public extensions",
+      "question": "A company uses a SaaS monitoring vendor that publishes a third-party resource type in the CloudFormation public registry. Application teams in 30 accounts in the Workloads OU want to declare the vendor's resources in their templates in us-east-1 and eu-west-1. New accounts are added to the OU every month.\n\nThe platform team wants the extension available in every account and Region automatically, including new accounts, and wants minor version updates from the vendor to apply automatically. Which solution meets these requirements with the LEAST operational overhead?",
+      "options": {
+        "A": "Create a service-managed StackSet with automatic deployment that targets the Workloads OU in both Regions. Its template uses AWS::CloudFormation::TypeActivation to activate the public extension with automatic updates turned on.",
+        "B": "Activate the public extension once in the management account, then share the activated type with the Workloads OU through AWS Resource Access Manager so member accounts can use it.",
+        "C": "Activate the extension in a shared services account and tell teams to refer to the type by its full ARN from that account, adding a cross-account IAM role the type can assume when it runs.",
+        "D": "Replace the vendor type with a Lambda-backed custom resource that calls the vendor's API, and publish the Lambda function from a central account so every stack can reference its ARN."
+      },
+      "correct": [
+        "A"
+      ],
+      "choose": 1,
+      "explanation": "Public extensions must be activated in each account and Region where they are used. The AWS::CloudFormation::TypeActivation resource does that from a template, with an AutoUpdate option for minor versions. A service-managed StackSet with automatic deployment then covers every current and future account in the OU.",
+      "whyWrong": {
+        "B": "AWS RAM does not share CloudFormation registry types. Activation is always per account and Region.",
+        "C": "A stack can only use types that are registered or activated in its own account and Region.",
+        "D": "This means writing and running your own integration code instead of using the vendor's maintained type."
+      }
+    },
+    {
+      "id": "d2a-016",
+      "domain": 2,
+      "topic": "StackSets automatic deployment to OUs",
+      "question": "A company uses AWS Organizations. Every account in the Workloads OU must get a baseline CloudFormation stack that creates IAM roles for the security team and an AWS Config recorder. New accounts are created or moved into the OU every week. When an account is moved out of the OU, its baseline stack and resources must be removed.\n\nThe team wants this to happen automatically with the LEAST operational overhead. Which solution meets these requirements?",
+      "options": {
+        "A": "Create a self-managed StackSet, and add an EventBridge rule on the CreateAccountResult and MoveAccount events that triggers a Lambda function to add or remove stack instances for the account.",
+        "B": "Create a service-managed StackSet that targets the Workloads OU with automatic deployment turned off, and run a nightly pipeline job that calls create-stack-instances for the OU.",
+        "C": "Create a service-managed StackSet that targets the Workloads OU, turn on automatic deployment, and set the account removal behavior to retain the stacks so that resources are never lost.",
+        "D": "Create a service-managed StackSet that targets the Workloads OU, turn on automatic deployment, and set the account removal behavior to delete the stacks."
+      },
+      "correct": [
+        "D"
+      ],
+      "choose": 1,
+      "explanation": "With service-managed permissions and automatic deployment, StackSets deploys to accounts as they join the target OU. With RetainStacksOnAccountRemoval set to false, it deletes the stack instance when an account leaves the OU. No custom code is needed.",
+      "whyWrong": {
+        "A": "This rebuilds automatic deployment with custom code and needs the self-managed execution roles in every account.",
+        "B": "A nightly job adds delay and still doesn't remove stacks from accounts that leave the OU.",
+        "C": "Retaining stacks leaves the baseline resources in accounts that leave the OU, which breaks the removal requirement."
+      }
+    },
+    {
+      "id": "d2a-017",
+      "domain": 2,
+      "topic": "StackSets delegated administrator",
+      "question": "A company deploys organization-wide StackSets with service-managed permissions from its management account. The security team wants to stop using the management account for daily work. The platform team must create and manage these service-managed StackSets from a dedicated member account named platform-admin instead.\n\nTrusted access between CloudFormation StackSets and AWS Organizations is already turned on. Which steps are required? (Choose TWO.)",
+      "options": {
+        "A": "From the management account, register platform-admin as a delegated administrator for CloudFormation StackSets in AWS Organizations.",
+        "B": "Create the AWSCloudFormationStackSetAdministrationRole in platform-admin and the AWSCloudFormationStackSetExecutionRole in every target account with a StackSet.",
+        "C": "Attach an SCP to platform-admin that explicitly allows all cloudformation:* and organizations:* actions so the account can act for the organization.",
+        "D": "When calling StackSets APIs from platform-admin, such as create-stack-set, set the CallAs parameter to DELEGATED_ADMIN.",
+        "E": "Move platform-admin into the root of the organization, because only accounts that are directly under the root can manage service-managed StackSets."
+      },
+      "correct": [
+        "A",
+        "D"
+      ],
+      "choose": 2,
+      "explanation": "The management account registers a member account as a StackSets delegated administrator (up to five are allowed). That account can then create and manage service-managed StackSets for the organization, but each API call must say it is acting as the delegated administrator with CallAs DELEGATED_ADMIN.",
+      "whyWrong": {
+        "B": "Those roles are for self-managed permissions. Service-managed StackSets use service-linked roles that Organizations creates.",
+        "C": "SCPs never grant permissions, and delegated administration doesn't come from IAM or SCP allows.",
+        "E": "A delegated administrator can sit in any OU. Its position in the OU tree doesn't matter."
+      }
+    },
+    {
+      "id": "d2a-018",
+      "domain": 2,
+      "topic": "CDK escape hatches",
+      "question": "A team builds infrastructure with the AWS CDK in TypeScript. They use the L2 s3.Bucket construct throughout their app because they rely on its grant methods, such as bucket.grantRead(role). S3 has just released a new bucket property that CloudFormation already supports, but the L2 construct doesn't expose it yet.\n\nThe team wants to set the new property on one bucket now, without giving up the L2 construct. What should they do?",
+      "options": {
+        "A": "Replace the L2 s3.Bucket with the L1 s3.CfnBucket for that bucket, set the property directly on it, and write the IAM policy statements for the read role by hand.",
+        "B": "Write an aspect that visits every construct in the app and adds the new property to any s3.Bucket it finds, because aspects can add properties that L2 constructs don't support.",
+        "C": "Get the underlying s3.CfnBucket from bucket.node.defaultChild and call addPropertyOverride with the property path and value.",
+        "D": "Run cdk synth, add the property to the bucket in the generated template inside cdk.out, and then deploy that edited template with cdk deploy --app cdk.out."
+      },
+      "correct": [
+        "C"
+      ],
+      "choose": 1,
+      "explanation": "Every L2 construct wraps an L1 Cfn resource, which you reach through node.defaultChild. addPropertyOverride writes any CloudFormation property onto that resource. You keep the L2 features, such as grants, and get the new property today.",
+      "whyWrong": {
+        "A": "It works, but you lose the L2 helpers you rely on and must hand-write IAM policies.",
+        "B": "An aspect is for applying a change across many constructs. Here only one bucket needs it, and the aspect would still need the same escape hatch to set it.",
+        "D": "cdk.out is regenerated on every synth, so the manual edit is lost and isn't in source control."
+      }
+    },
+    {
+      "id": "d2a-019",
+      "domain": 2,
+      "topic": "CDK Aspects for cross-cutting settings",
+      "question": "A company's CDK app contains 25 stacks. Some use constructs from an internal construct library, and some use open-source construct libraries. A new rule says every Lambda function must have AWS X-Ray active tracing turned on. Developers often forget the setting, and the team can't change the open-source libraries.\n\nThe team wants the setting applied automatically to every function at synthesis time, including functions created inside third-party constructs. Which solution meets these requirements?",
+      "options": {
+        "A": "Call Tags.of(app).add('tracing', 'Active') once in the app entry point so that every Lambda function in every stack is created with tracing turned on.",
+        "B": "Write a class that implements IAspect. In its visit method, set the tracing configuration to Active when the node is a lambda.CfnFunction. Add it with Aspects.of(app).add().",
+        "C": "Deploy a CloudFormation Lambda hook that rejects any AWS::Lambda::Function resource without active tracing, so developers must fix their code before deploying.",
+        "D": "Publish an internal L3 construct that wraps lambda.Function with tracing set to Active, and ask every team to replace lambda.Function with the new construct."
+      },
+      "correct": [
+        "B"
+      ],
+      "choose": 1,
+      "explanation": "Aspects visit every construct in a scope before synthesis, including constructs nested inside third-party libraries. An aspect that checks for lambda.CfnFunction and sets the tracing configuration fixes every function automatically.",
+      "whyWrong": {
+        "A": "A tag is only metadata. It doesn't change the function's tracing configuration.",
+        "C": "A hook blocks bad deployments but doesn't fix them, and developers can't fix functions inside third-party libraries anyway.",
+        "D": "Functions created inside open-source constructs still use lambda.Function directly, so they would be missed."
+      }
+    },
+    {
+      "id": "d2a-020",
+      "domain": 2,
+      "topic": "CDK context caching in cdk.context.json",
+      "question": "A CDK app uses ec2.Vpc.fromLookup() to find an existing VPC in each target account. Developers synthesize the app locally. The pipeline's synth step runs in a tooling account, and its CodeBuild role can't read the target accounts. Pipeline builds fail during synthesis. The team also noticed that two developers once produced different templates from the same commit.\n\nThe team wants to keep using lookups, and wants the pipeline synth step to be reliable and give the same result every time. Which solution meets these requirements?",
+      "options": {
+        "A": "Give the pipeline's CodeBuild role a cross-account role in every target account with ec2:Describe* permissions so that every synth can perform fresh lookups.",
+        "B": "Delete cdk.context.json at the start of every pipeline build, so that the lookups always return the latest VPC and subnet values from the target accounts.",
+        "C": "Replace Vpc.fromLookup() with Vpc.fromVpcAttributes() and hard-code the VPC ID, subnet IDs and Availability Zones for every target account in the app's source code.",
+        "D": "Run the lookups once with credentials that can read the target accounts, commit the resulting cdk.context.json to source control, and refresh it on purpose when the VPCs change."
+      },
+      "correct": [
+        "D"
+      ],
+      "choose": 1,
+      "explanation": "The CDK caches lookup results in cdk.context.json. When that file is committed, synthesis reads the cached values and doesn't call AWS, so the pipeline needs no access to the target accounts and every synth is the same. Clear and refresh entries on purpose when the environment changes.",
+      "whyWrong": {
+        "A": "Fresh lookups on every build are exactly what makes the output change from build to build, and you must maintain extra cross-account roles.",
+        "B": "Deleting the cache forces lookups the pipeline can't perform and makes results less repeatable.",
+        "C": "This drops lookups, which the team wants to keep, and adds hand-maintained IDs that easily go stale."
+      }
+    },
+    {
+      "id": "d2a-021",
+      "domain": 2,
+      "topic": "cdk-nag rule packs and suppressions",
+      "question": "A security team wants every CDK app to be checked against the AWS Solutions rule pack at synthesis time. The build must fail when an unsuppressed error is found. Where a team has a valid reason to break a rule for one specific resource, the exception must be recorded in code next to that resource, together with the reason.\n\nWhich steps meet these requirements? (Choose TWO.)",
+      "options": {
+        "A": "Run cdk synth, then edit the generated templates in cdk.out to add Metadata entries that list the rules to skip for each resource, together with the reasons.",
+        "B": "Turn on strict mode in the cdk.json file so that the CDK CLI runs its built-in security rules and fails synthesis whenever any rule is broken.",
+        "C": "Add the cdk-nag AwsSolutionsChecks pack to the app as an aspect with Aspects.of(app).add(new AwsSolutionsChecks()).",
+        "D": "Deploy an AWS Config conformance pack based on the operational best practices sample to every account, and fail the pipeline if any rule reports a non-compliant resource.",
+        "E": "Call NagSuppressions.addResourceSuppressions() on the specific resource, giving the rule ID and a reason for each exception."
+      },
+      "correct": [
+        "C",
+        "E"
+      ],
+      "choose": 2,
+      "explanation": "cdk-nag runs its rule packs as CDK aspects during synthesis and reports errors that fail synthesis. NagSuppressions adds an exception to a specific construct with a required reason, so the exception lives in source code and can be reviewed.",
+      "whyWrong": {
+        "A": "cdk.out is regenerated every time, so manual edits are lost and are not reviewed in source control.",
+        "B": "The CDK CLI doesn't have a built-in security rule set like this. Policy checks come from tools such as cdk-nag.",
+        "D": "AWS Config checks resources after they are deployed, not at synthesis time, and it has no per-resource exceptions in code."
+      }
+    },
+    {
+      "id": "d2a-022",
+      "domain": 2,
+      "topic": "SAM policy templates",
+      "question": "A developer is writing an AWS SAM template for a Lambda function that must read items from one Amazon DynamoDB table, OrdersTable, defined in the same template. The security team requires least privilege: the function may only read, and only from that table. The developer wants to write as little IAM policy as possible.\n\nWhich addition to the function's Policies property meets these requirements?",
+      "options": {
+        "A": "The DynamoDBReadPolicy SAM policy template with TableName set to !Ref OrdersTable.",
+        "B": "The AWS managed policy AmazonDynamoDBReadOnlyAccess, which grants only read actions such as GetItem, Query and Scan on DynamoDB.",
+        "C": "The DynamoDBCrudPolicy SAM policy template with TableName set to !Ref OrdersTable, so the policy is scoped to the one table only.",
+        "D": "An inline statement that allows dynamodb:* with Resource set to !GetAtt OrdersTable.Arn, so that access is limited to the one table."
+      },
+      "correct": [
+        "A"
+      ],
+      "choose": 1,
+      "explanation": "SAM policy templates are predefined, scoped policies. DynamoDBReadPolicy grants only read actions, and the TableName parameter limits them to one table. It is least privilege with one short line.",
+      "whyWrong": {
+        "B": "The managed policy grants read access to every table in the account, not just OrdersTable.",
+        "C": "CRUD includes write and delete actions, which the function must not have.",
+        "D": "dynamodb:* includes writes and deletes, so it isn't read-only."
+      }
+    },
+    {
+      "id": "d2a-023",
+      "domain": 2,
+      "topic": "SAM connectors between resources",
+      "question": "A SAM application has three resources: an Amazon SNS topic that must deliver messages to an Amazon SQS queue, and a Lambda function that reads from that queue. The developers aren't IAM experts and keep getting the permissions wrong. The topic-to-queue delivery in particular needs a queue policy, not a role policy.\n\nThe team wants SAM to generate least-privilege permissions for both relationships just by saying which resource talks to which and whether it reads or writes. Which solution meets these requirements?",
+      "options": {
+        "A": "Add SAM policy templates to the function's Policies property: SQSPollerPolicy for the queue, and SNSPublishMessagePolicy for the topic so that the topic can send to the queue.",
+        "B": "Attach the AWSLambdaSQSQueueExecutionRole managed policy to the function, and add an AWS::SQS::QueuePolicy that allows sqs:* to any principal in the account.",
+        "C": "Use SAM connectors: on the topic, add a connector with the queue as the destination and Write permission; on the function, add a connector with the queue as the destination and Read permission.",
+        "D": "Turn on the AutoPublishAlias and Globals settings so SAM can detect the event source mappings between the resources and add any missing permissions during deployment."
+      },
+      "correct": [
+        "C"
+      ],
+      "choose": 1,
+      "explanation": "SAM connectors describe a relationship as source, destination and Read or Write. SAM then generates the right least-privilege permissions, including resource-based policies such as the SQS queue policy that lets the SNS topic send messages.",
+      "whyWrong": {
+        "A": "Policy templates only go into the function's execution role. They can't create the queue policy that the SNS topic needs.",
+        "B": "sqs:* to any principal is far broader than least privilege.",
+        "D": "These settings handle function versioning and shared properties. They don't create permissions between resources."
+      }
+    },
+    {
+      "id": "d2a-024",
+      "domain": 2,
+      "topic": "Latest AMI through SSM public parameters",
+      "question": "A CloudFormation template creates a launch template for Amazon Linux 2023 instances. It is deployed in eight Regions. Today the template has a Mappings section with an AMI ID for each Region, and an engineer updates the IDs by hand each month. Sometimes the mapping is out of date and instances launch with old images.\n\nThe team wants each stack update to use the latest Amazon Linux 2023 AMI in that Region, with no custom code and no manual lookups. Which solution meets these requirements?",
+      "options": {
+        "A": "Keep the Mappings section, and add a scheduled pipeline job that queries DescribeImages in each Region every month and commits the new AMI IDs back into the template.",
+        "B": "Add a template parameter of type AWS::SSM::Parameter::Value<AWS::EC2::Image::Id> whose default is the AWS public parameter path for the latest Amazon Linux 2023 AMI, and reference it as the ImageId.",
+        "C": "Add a Lambda-backed custom resource that calls DescribeImages with an owner and name filter at deploy time, and returns the newest Amazon Linux 2023 AMI ID to the launch template.",
+        "D": "Build a pipeline in EC2 Image Builder that copies the latest Amazon Linux 2023 AMI into every Region each month, stores the copied AMI IDs as CloudFormation stack exports, and have the launch template read the ID with Fn::ImportValue."
+      },
+      "correct": [
+        "B"
+      ],
+      "choose": 1,
+      "explanation": "AWS publishes the latest AMI IDs as public Systems Manager parameters under /aws/service/ami-amazon-linux-latest/. A template parameter of type AWS::SSM::Parameter::Value<AWS::EC2::Image::Id> resolves the current Regional value on every stack create or update, with no code.",
+      "whyWrong": {
+        "A": "This automates the manual process but is still custom code and a pipeline to maintain, and IDs go stale between runs.",
+        "C": "It works, but it is custom Lambda code to maintain when a built-in parameter type exists.",
+        "D": "This builds an image pipeline you don't need, and exports would add their own update lock."
+      }
+    },
+    {
+      "id": "d2a-025",
+      "domain": 2,
+      "topic": "Escaping shell variables in Fn::Sub",
+      "question": "A launch template's UserData uses Fn::Base64 with Fn::Sub so that it can include the stack's Region with ${AWS::Region}. An engineer added a line to the bash script that writes ${HOSTNAME} to a config file. Now the stack update fails during template validation with an error about an unresolved resource dependency named HOSTNAME.\n\nThe engineer wants the shell to expand HOSTNAME at boot time and wants the smallest change to the template. What should the engineer do?",
+      "options": {
+        "A": "Rewrite the whole UserData block with Fn::Join instead of Fn::Sub, splitting the script into separate list items around each CloudFormation reference to Region.",
+        "B": "Escape the variable with a backslash and write \\${HOSTNAME}, so that CloudFormation treats the dollar sign as a literal character and leaves it for bash.",
+        "C": "Add HOSTNAME as a new template parameter with an empty default value so that Fn::Sub can resolve it and leave the line empty for bash to fill in later.",
+        "D": "Write the variable as ${!HOSTNAME}, which Fn::Sub outputs as the literal text ${HOSTNAME} for bash to expand at boot time."
+      },
+      "correct": [
+        "D"
+      ],
+      "choose": 1,
+      "explanation": "Fn::Sub treats every ${...} as a reference. Adding an exclamation mark, ${!Literal}, tells it to output the literal ${Literal} text. bash then expands HOSTNAME when the script runs.",
+      "whyWrong": {
+        "A": "It works, but it is a large rewrite that makes the script harder to read. The goal was the smallest change.",
+        "B": "Fn::Sub doesn't use backslash escaping. The reference is still treated as a variable.",
+        "C": "Fn::Sub would put the empty parameter value into the script, so bash never sees $HOSTNAME."
+      }
+    }
+  ]
+}
