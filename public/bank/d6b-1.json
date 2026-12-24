@@ -1,0 +1,565 @@
+{
+ "title": "Domain 6 drill B1 – 25 questions",
+ "questions": [
+  {
+   "id": "d6b-001",
+   "domain": 6,
+   "topic": "S3 Bucket Keys for KMS request cost",
+   "question": "A data platform team writes about 400 million small objects a month to one Amazon S3 bucket. Default encryption is SSE-KMS with a customer managed key, and a compliance rule requires that key to stay in use. A few analytics roles read the objects many times a day. AWS KMS request charges are now higher than the storage charges, and some readers see KMS throttling errors.\n\nThe key policy has a statement that allows decryption only when the encryption context matches object ARNs in the bucket. The team wants to cut KMS requests for new objects with the FEWEST changes and without breaking access.\n\nWhich solution meets these requirements?",
+   "options": {
+    "A": "Turn on an S3 Bucket Key for the bucket and leave the key policy as it is, because the encryption context for each object doesn't change.",
+    "B": "Turn on an S3 Bucket Key for the bucket, and first change the key policy condition to use the bucket ARN as the encryption context.",
+    "C": "Change default encryption to DSSE-KMS with the same customer managed key, so that S3 manages the second encryption layer itself and calls KMS less often.",
+    "D": "Request a higher KMS request quota for the Region, and have the readers cache the objects that they download most often."
+   },
+   "correct": [
+    "B"
+   ],
+   "choose": 1,
+   "explanation": "An S3 Bucket Key lets S3 reuse a short-lived bucket-level key instead of calling KMS for every object. This can cut KMS request costs by up to 99 percent. The encryption context becomes the bucket ARN, so policies that match object ARNs must be updated first. Existing objects keep their old encryption unless they are copied.",
+   "whyWrong": {
+    "A": "With a Bucket Key, S3 uses the bucket ARN as the encryption context. A condition that matches object ARNs would block access.",
+    "C": "DSSE-KMS adds KMS cost and doesn't support S3 Bucket Keys.",
+    "D": "A higher quota can stop throttling, but every request is still charged. Reader caching also needs application changes."
+   }
+  },
+  {
+   "id": "d6b-002",
+   "domain": 6,
+   "topic": "Dual-layer encryption with DSSE-KMS",
+   "question": "A defense contractor stores technical drawings in an Amazon S3 bucket. A contract requires two independent layers of encryption at rest, with the customer controlling the AWS KMS key. Any upload that doesn't use this encryption must be rejected.\n\nThe upload tools can set request headers, but the vendor that supplies them can't add client-side cryptography. The company accepts higher encryption cost and slightly higher latency.\n\nWhich solution meets these requirements?",
+   "options": {
+    "A": "Set default encryption to SSE-KMS with the customer managed key, turn on an S3 Bucket Key as the second layer, and deny uploads that don't request aws:kms.",
+    "B": "Set default encryption to SSE-KMS with the customer managed key, and add a bucket policy that denies any request where aws:SecureTransport is false.",
+    "C": "Set default encryption to SSE-S3, and replicate every object to a second bucket that uses SSE-KMS with the customer managed key and has a stricter bucket policy.",
+    "D": "Have the tools request aws:kms:dsse with the customer managed key, and add a bucket policy that denies s3:PutObject for any other encryption header value."
+   },
+   "correct": [
+    "D"
+   ],
+   "choose": 1,
+   "explanation": "DSSE-KMS applies two independent layers of AES-256 encryption on the server side and uses a KMS key that the customer controls. A bucket policy that denies s3:PutObject unless s3:x-amz-server-side-encryption equals aws:kms:dsse rejects all other uploads. No client-side cryptography is needed.",
+   "whyWrong": {
+    "A": "A Bucket Key reduces KMS calls. It isn't a second layer of encryption, and SSE-KMS applies only one layer.",
+    "B": "TLS protects data in transit. Only one layer of encryption at rest is applied.",
+    "C": "Each copy has one layer of encryption. Replication doesn't add layers, and the first copy isn't protected by the customer's key."
+   }
+  },
+  {
+   "id": "d6b-003",
+   "domain": 6,
+   "topic": "Organization-wide TLS version floor for S3",
+   "question": "A company has 220 member accounts in AWS Organizations with all features turned on. A new standard says that every S3 bucket in the member accounts must refuse plain HTTP and any TLS version below 1.2. Some buckets are read by partner companies that use IAM roles in their own AWS accounts.\n\nTeams create and delete buckets every day and own their bucket policies. The security team must enforce the standard centrally with the LEAST operational overhead.\n\nWhich solution meets these requirements?",
+   "options": {
+    "A": "Attach a resource control policy that denies s3:* when aws:SecureTransport is false or when s3:TlsVersion is lower than 1.2.",
+    "B": "Attach a service control policy that denies s3:* when aws:SecureTransport is false or when s3:TlsVersion is lower than 1.2.",
+    "C": "Deploy the AWS Config rule s3-bucket-ssl-requests-only to all accounts, with automatic remediation that adds a deny statement to each bucket policy it flags.",
+    "D": "Use CloudFormation StackSets to deploy a bucket policy with both conditions to every bucket, and run drift detection daily to find buckets whose policy was changed."
+   },
+   "correct": [
+    "A"
+   ],
+   "choose": 1,
+   "explanation": "A resource control policy sets a permission limit on resources in member accounts, whoever the caller is. It therefore covers partner roles as well as internal ones, and it applies to new buckets automatically. The aws:SecureTransport and s3:TlsVersion keys express the two rules.",
+   "whyWrong": {
+    "B": "SCPs limit only principals in the organization's member accounts. Partner roles in outside accounts are not affected.",
+    "C": "This is reactive, changes policies that teams own, and leaves a gap until remediation runs. The rule also checks for TLS use rather than a minimum version.",
+    "D": "Teams own their policies and create buckets daily. StackSets would overwrite policies, miss new buckets and need constant upkeep."
+   }
+  },
+  {
+   "id": "d6b-004",
+   "domain": 6,
+   "topic": "S3 access points with delegated policies",
+   "question": "A shared Amazon S3 bucket is used by 70 applications in one AWS account. Each application uses its own prefix. The single bucket policy is close to the 20 KB limit, and a mistake in a recent edit cut off several applications at once.\n\nEach application team must be able to maintain its own resource policy. Some applications must be reachable only from a specific VPC. Objects must stay in the same bucket.\n\nWhich solution meets these requirements?",
+   "options": {
+    "A": "Create an access point for each application, some with a VPC network origin, and remove the bucket policy because access point policies override the bucket's permissions.",
+    "B": "Turn on S3 Object Ownership with ACLs, and let each team grant access to its own objects with object ACLs that name the application's role and VPC.",
+    "C": "Create an access point for each application, some with a VPC network origin, and have the bucket policy delegate access control to access points owned by the account.",
+    "D": "Split the bucket policy into one policy document per prefix, and attach all of the documents to the bucket so that each team edits only its own document."
+   },
+   "correct": [
+    "C"
+   ],
+   "choose": 1,
+   "explanation": "Each access point has its own policy of up to 20 KB and can be limited to one VPC. The recommended pattern is a bucket policy that allows requests when s3:DataAccessPointAccount equals the owning account. Control then sits in the access point policies, so one team's mistake affects only that team.",
+   "whyWrong": {
+    "A": "Access point policies don't override the bucket. The bucket must also permit the request, and direct access to the bucket still needs to be controlled.",
+    "B": "ACLs can't name IAM roles or VPCs. AWS also recommends keeping ACLs turned off.",
+    "D": "A bucket has only one bucket policy. You can't attach several documents to it."
+   }
+  },
+  {
+   "id": "d6b-005",
+   "domain": 6,
+   "topic": "S3 Access Grants for directory users",
+   "question": "A research company has 1,800 analysts in a corporate directory that is synchronized to AWS IAM Identity Center. Analysts use an internal data portal to read datasets in Amazon S3. Access is decided per prefix and per directory group, and there are more than 3,000 prefix-to-group mappings.\n\nToday the portal uses one broad IAM role, so AWS CloudTrail data events show only that role. Auditors want each S3 data event to identify the actual user. The team wants to avoid writing its own access broker.\n\nWhich solution meets these requirements with the LEAST operational overhead?",
+   "options": {
+    "A": "Create an IAM role for each directory group with an identity policy that lists its prefixes, and have the portal assume the role that matches the signed-in user.",
+    "B": "Create one S3 access point for each prefix, name the directory groups as principals in the access point policies, and give each analyst the right access point alias.",
+    "C": "Use S3 Access Grants with grants to directory groups per prefix, and use trusted identity propagation in the portal.",
+    "D": "Keep the broad role and have the portal write the user name to its own log, and join that log with the CloudTrail data events in Amazon Athena for each audit."
+   },
+   "correct": [
+    "C"
+   ],
+   "choose": 1,
+   "explanation": "S3 Access Grants maps prefixes to IAM principals or directly to directory users and groups, and it vends temporary credentials limited to the grant. With trusted identity propagation, the user's identity reaches S3, so CloudTrail data events refer to the user. No custom access broker is needed.",
+   "whyWrong": {
+    "A": "Thousands of mappings would mean many roles and large policies to maintain. The logs would show a role and not directly identify the directory user.",
+    "B": "Access point policies accept IAM principals, not directory groups. Users would also need to find the right access point for each dataset.",
+    "D": "CloudTrail still doesn't identify the user, and the broad role still gives the portal access to everything."
+   }
+  },
+  {
+   "id": "d6b-006",
+   "domain": 6,
+   "topic": "Presigned URLs that expire early",
+   "question": "A reporting service runs on AWS Lambda. It creates an S3 presigned URL for each monthly report, sets the expiry to 7 days, and emails the link to the customer. Customers complain that links stop working after a few hours with an ExpiredToken error.\n\nCustomers must be able to open a report from the email at any time during the 7 days. Company policy forbids long-term IAM credentials. The reports must not become public.\n\nWhich change fixes the problem?",
+   "options": {
+    "A": "Email a link to an authenticated portal endpoint that checks the customer and creates a new short-lived presigned URL on each click.",
+    "B": "Raise the maximum session duration of the Lambda execution role to 12 hours, and create the presigned URLs with an expiry of 7 days as before.",
+    "C": "Create the presigned URLs with an IAM user's access key kept in AWS Secrets Manager, and rotate the key every 90 days with a Lambda function.",
+    "D": "Add s3:signatureAge to the bucket policy with a value equal to 7 days, so that Amazon S3 accepts the signature for the full period."
+   },
+   "correct": [
+    "A"
+   ],
+   "choose": 1,
+   "explanation": "A presigned URL stops working when the credentials that signed it expire, even if the URL's own expiry is later. Lambda uses temporary role credentials, so a 7-day link isn't possible. Creating the URL when the customer clicks removes the dependency and keeps each URL short-lived.",
+   "whyWrong": {
+    "B": "A 7-day link still couldn't outlive the credentials that signed it. A longer role session wouldn't come close to 7 days.",
+    "C": "This could give 7-day links, but an IAM user access key is a long-term credential, which the policy forbids.",
+    "D": "s3:signatureAge can only restrict how old a signature may be. It can't extend a URL past the life of its credentials."
+   }
+  },
+  {
+   "id": "d6b-007",
+   "domain": 6,
+   "topic": "Capping presigned URL age with s3:signatureAge",
+   "question": "Several teams run applications that create S3 presigned URLs for objects in a bucket of customer statements. A review finds that some applications ask for an expiry of several days, and that some of these links were forwarded outside the company.\n\nThe security team must make sure that no presigned URL for this bucket works more than 10 minutes after it was signed. The rule must hold whatever expiry an application chooses, and applications must not need code changes.\n\nWhich solution meets these requirements?",
+   "options": {
+    "A": "Add an SCP statement that denies the action that creates presigned URLs when the requested expiry is longer than 10 minutes.",
+    "B": "Add a bucket policy statement that denies s3:* on the objects when s3:signatureAge is greater than 600000.",
+    "C": "Set the maximum session duration of each application's IAM role to the lowest value, so that the URLs stop working when the session ends.",
+    "D": "Add a bucket policy statement that denies s3:GetObject when aws:SecureTransport is false, and turn on server access logging to find old links."
+   },
+   "correct": [
+    "B"
+   ],
+   "choose": 1,
+   "explanation": "s3:signatureAge is the age of a Signature Version 4 signature in milliseconds. Denying requests above 600000 caps every presigned URL at 10 minutes, whatever expiry the application sets. The control lives in the bucket policy, so application code doesn't change.",
+   "whyWrong": {
+    "A": "Presigned URLs are created locally with the signer's credentials. No AWS API call is made, so an SCP has nothing to deny.",
+    "C": "The shortest maximum session duration for a role is 1 hour, which is far longer than 10 minutes.",
+    "D": "This enforces HTTPS and records requests. It doesn't limit how long a link works."
+   }
+  },
+  {
+   "id": "d6b-008",
+   "domain": 6,
+   "topic": "CloudFront OAC with SSE-KMS objects",
+   "question": "A company serves private documents through Amazon CloudFront from an S3 bucket. The distribution uses a legacy origin access identity (OAI). The security team changes the bucket's default encryption to SSE-KMS with a customer managed key. Newly uploaded documents now return AccessDenied through CloudFront, while older SSE-S3 documents still load.\n\nThe bucket must stay private, and only this distribution may read from it.\n\nWhich TWO actions should a DevOps engineer take? (Choose TWO.)",
+   "options": {
+    "A": "Replace the OAI with an origin access control that signs requests, and allow the CloudFront service principal in the bucket policy for this distribution's ARN.",
+    "B": "Add the OAI's canonical user ID to the KMS key policy with kms:Decrypt, and keep the OAI on the S3 origin so that the distribution doesn't change.",
+    "C": "Add a KMS key policy statement that lets the CloudFront service principal use the key when AWS:SourceArn is this distribution's ARN.",
+    "D": "Change the origin to the S3 static website endpoint, and send a secret custom header that the bucket policy checks before it allows a read.",
+    "E": "Attach an IAM role with kms:Decrypt to the CloudFront distribution, and name that role as the only principal in the bucket policy."
+   },
+   "correct": [
+    "A",
+    "C"
+   ],
+   "choose": 2,
+   "explanation": "Origin access control supports SSE-KMS, which OAI doesn't. The bucket policy must allow cloudfront.amazonaws.com with the distribution ARN as AWS:SourceArn. The key policy needs a similar statement, because S3 must be able to decrypt the object on behalf of the distribution.",
+   "whyWrong": {
+    "B": "OAI doesn't support SSE-KMS objects. CloudFront needs an origin access control that signs with Signature Version 4.",
+    "D": "Website endpoints can't be used with OAC, don't serve SSE-KMS objects to anonymous requests, and need public-style access.",
+    "E": "You can't attach an IAM role to a distribution for S3 origin access. CloudFront uses its service principal with OAC."
+   }
+  },
+  {
+   "id": "d6b-009",
+   "domain": 6,
+   "topic": "CloudFront OAC for a Lambda function URL",
+   "question": "A web API runs on an AWS Lambda function with a function URL. The URL's auth type is NONE. An Amazon CloudFront distribution with AWS WAF sits in front of it, but attackers found the function URL and call it directly, which bypasses AWS WAF.\n\nThe API accepts GET and POST requests. The team wants the function to accept requests only from this distribution.\n\nWhich TWO actions are required? (Choose TWO.)",
+   "options": {
+    "A": "Attach the AWS WAF web ACL to the function URL as well, with a rule that blocks every request that doesn't come from the CloudFront managed prefix list.",
+    "B": "Set the function URL's auth type to AWS_IAM, attach a Lambda origin access control, and grant the CloudFront service principal invoke permissions for this distribution.",
+    "C": "Move the function into private subnets, and allow only the CloudFront origin-facing managed prefix list in the security group of the function.",
+    "D": "Keep the auth type as NONE, and turn on the setting that stops the origin access control from overriding the viewer's Authorization header.",
+    "E": "Update the clients to send the SHA-256 hash of the request body in the x-amz-content-sha256 header on POST requests."
+   },
+   "correct": [
+    "B",
+    "E"
+   ],
+   "choose": 2,
+   "explanation": "OAC makes CloudFront sign origin requests with Signature Version 4. With AWS_IAM on the function URL and a resource-based policy limited to the distribution's ARN, direct calls fail. Lambda doesn't support unsigned payloads, so clients that use POST or PUT must supply the body hash in x-amz-content-sha256.",
+   "whyWrong": {
+    "A": "AWS WAF web ACLs can't be attached to Lambda function URLs.",
+    "C": "VPC settings on a function control its outbound traffic. They don't restrict who can call its function URL.",
+    "D": "With auth type NONE, anyone who has the URL can still call the function directly."
+   }
+  },
+  {
+   "id": "d6b-010",
+   "domain": 6,
+   "topic": "Cross-account IAM access to a Lambda function URL",
+   "question": "An internal tool in account A exposes a new Lambda function through a function URL with auth type AWS_IAM. A batch role in account B signs its requests with Signature Version 4. The role's identity policy allows lambda:InvokeFunctionUrl on the function, but every call returns 403 Forbidden.\n\nThe role must be able to call the function only through the function URL, not through the Lambda Invoke API.\n\nWhich TWO changes are required? (Choose TWO.)",
+   "options": {
+    "A": "Change the function URL's auth type to NONE, and have the function code check that the caller's account ID is account B before it runs any logic.",
+    "B": "Create a role in account A that trusts the Lambda service principal, and set it as the execution role so that the function accepts calls from account B.",
+    "C": "Add lambda:InvokeFunction to the identity policy of the role in account B, next to lambda:InvokeFunctionUrl.",
+    "D": "Add a resource-based policy in account A that allows the role both actions, with lambda:InvokedViaFunctionUrl set to true for lambda:InvokeFunction.",
+    "E": "Add account B to the function URL's CORS configuration as an allowed origin, and allow the Authorization header in the same configuration."
+   },
+   "correct": [
+    "C",
+    "D"
+   ],
+   "choose": 2,
+   "explanation": "New function URLs need both lambda:InvokeFunctionUrl and lambda:InvokeFunction. For a caller in another account, both the caller's identity policy and the function's resource-based policy must allow them. The lambda:InvokedViaFunctionUrl condition limits lambda:InvokeFunction to calls that arrive through the URL.",
+   "whyWrong": {
+    "A": "This makes the URL public and moves authentication into custom code. It weakens security.",
+    "B": "An execution role controls what the function can do. It doesn't grant callers permission to invoke it.",
+    "E": "CORS controls which browser origins can read responses. It isn't an authorization mechanism for signed requests."
+   }
+  },
+  {
+   "id": "d6b-011",
+   "domain": 6,
+   "topic": "Cached Lambda authorizer policies in API Gateway",
+   "question": "An Amazon API Gateway REST API uses a token-based Lambda authorizer with authorization caching set to 300 seconds. The authorizer validates a JWT and returns a policy that allows only the method ARN in the current request.\n\nUsers report that they can open the first page of the application, but calls to other paths fail with 403 for a few minutes. The same calls succeed later. The identity provider charges for each token check, so caching must stay on.\n\nWhat should a DevOps engineer do?",
+   "options": {
+    "A": "Set the authorizer's cache TTL to 0, so that the authorizer runs for every request and always returns a policy that matches the path being called.",
+    "B": "Raise the authorizer's cache TTL to 3600 seconds, so that the policy for each path stays in the cache for longer and users see fewer 403 errors.",
+    "C": "Turn on API caching for the stage, and add the Authorization header as a cache key so that each user receives their own cached responses.",
+    "D": "Change the authorizer to return a policy that covers every method and path that the caller is allowed to use across the API."
+   },
+   "correct": [
+    "D"
+   ],
+   "choose": 1,
+   "explanation": "For a token authorizer, the token is the cache key. The policy returned for the first request is reused for every other method that the same token calls. If the policy names only one method ARN, other calls are denied until the entry expires. The policy must cover all methods that the caller may use.",
+   "whyWrong": {
+    "A": "This fixes the errors but turns caching off, so every request pays for a token check.",
+    "B": "The cached policy for the first path would then block the other paths for even longer.",
+    "C": "Stage caching stores integration responses. It doesn't change the policy that the authorizer returned."
+   }
+  },
+  {
+   "id": "d6b-012",
+   "domain": 6,
+   "topic": "OAuth scopes for machine clients in API Gateway",
+   "question": "A logistics company offers an Amazon API Gateway REST API to 30 partner systems. The partner systems call the API without any human user. Some partners may only read shipments, and others may also create them.\n\nThe company already runs an Amazon Cognito user pool. It wants short-lived tokens, per-partner credentials, and authorization by operation without custom authorizer code.\n\nWhich solution meets these requirements?",
+   "options": {
+    "A": "Create an API key and a usage plan for each partner, and attach the keys only to the methods that the partner is allowed to call.",
+    "B": "Create a user pool user for each partner in a read or write group, and send the ID token to a Cognito authorizer that has no scopes configured on its methods.",
+    "C": "Create an IAM user for each partner with a policy for the allowed methods, set the methods to AWS_IAM authorization, and rotate the access keys every quarter.",
+    "D": "Define custom scopes on a Cognito resource server, create an app client per partner that uses the client credentials grant, and require the scopes on each API method."
+   },
+   "correct": [
+    "D"
+   ],
+   "choose": 1,
+   "explanation": "The OAuth client credentials grant is meant for machine-to-machine access. Each partner's app client can receive only the custom scopes it was given, such as shipments.read. When a method lists authorization scopes, the Cognito authorizer checks them in the access token, so no custom code is needed.",
+   "whyWrong": {
+    "A": "API keys are long-lived identifiers for metering. They shouldn't be used for authorization, and they aren't short-lived tokens.",
+    "B": "This uses human-style sign-in for machines. Without scopes, the authorizer accepts any valid ID token and doesn't check groups for each operation.",
+    "C": "IAM user access keys are long-term credentials, not short-lived tokens. The company would also have to manage and rotate them."
+   }
+  },
+  {
+   "id": "d6b-013",
+   "domain": 6,
+   "topic": "Private REST API reachable only from named VPC endpoints",
+   "question": "A company has an Amazon API Gateway REST API with a Regional endpoint. It is called only by applications in two VPCs. A security review requires that the API can't be reached from the internet, and that no other VPC can call it, even inside the company.\n\nThe applications must keep using the API's default execute-api hostname without adding extra headers.\n\nWhich TWO actions should a DevOps engineer take? (Choose TWO.)",
+   "options": {
+    "A": "Change the API to a private endpoint type, and create interface VPC endpoints for execute-api with private DNS turned on in both VPCs.",
+    "B": "Create a gateway VPC endpoint for API Gateway in both VPCs, and add a route to it in the route tables of the application subnets.",
+    "C": "Create a VPC link to a Network Load Balancer in each VPC, and set the VPC link as the integration of every API method.",
+    "D": "Attach a resource policy that allows execute-api:Invoke only when aws:SourceVpce matches the two VPC endpoint IDs, and redeploy the API.",
+    "E": "Attach a security group to the API that allows inbound HTTPS only from the CIDR ranges of the two VPCs, and remove all other rules."
+   },
+   "correct": [
+    "A",
+    "D"
+   ],
+   "choose": 2,
+   "explanation": "A private REST API can be called only through an interface VPC endpoint for execute-api. Private DNS lets applications keep the default hostname without extra headers. A private API needs a resource policy, and the aws:SourceVpce condition limits access to the two named endpoints. Policy changes take effect after a redeployment.",
+   "whyWrong": {
+    "B": "Gateway endpoints exist only for Amazon S3 and DynamoDB. API Gateway uses an interface endpoint.",
+    "C": "A VPC link lets API Gateway reach private backends. It doesn't make the API itself private to callers.",
+    "E": "You can't attach a security group to an API Gateway API. Security groups apply to the interface endpoint's network interfaces."
+   }
+  },
+  {
+   "id": "d6b-014",
+   "domain": 6,
+   "topic": "Bypassing mutual TLS through the default endpoint",
+   "question": "A bank exposes a Regional Amazon API Gateway REST API to business partners. It uses a custom domain name with mutual TLS and a truststore in Amazon S3. Requests to the custom domain without a valid client certificate fail as expected.\n\nA penetration tester shows that the same API methods can be called without any client certificate. The tester did not use the custom domain name. Partners must continue to work without changes.\n\nWhich change closes the gap with the LEAST effort?",
+   "options": {
+    "A": "Upload a new version of the truststore that includes the full certificate chain, and update the custom domain name to use that version.",
+    "B": "Turn off the API's default execute-api endpoint, and redeploy the API.",
+    "C": "Add an AWS WAF web ACL to the API stage with a rule that blocks requests that don't carry a client certificate header.",
+    "D": "Change the API to a private endpoint type, and give each partner a VPC endpoint through AWS PrivateLink with a resource policy."
+   },
+   "correct": [
+    "B"
+   ],
+   "choose": 1,
+   "explanation": "Mutual TLS is enforced on the custom domain name, not on the API itself. By default, clients can still call the generated execute-api endpoint, which doesn't ask for a client certificate. Turning that endpoint off makes the custom domain the only way in.",
+   "whyWrong": {
+    "A": "The truststore already works on the custom domain. The default endpoint never checks it.",
+    "C": "This adds a rule that depends on a header a caller could forge. The endpoint that skips mutual TLS would still be open.",
+    "D": "This would remove internet access and force every partner to change how it connects."
+   }
+  },
+  {
+   "id": "d6b-015",
+   "domain": 6,
+   "topic": "ECS tasks holding stale rotated secrets",
+   "question": "An Amazon ECS service on AWS Fargate runs a packaged vendor application. The application reads its database password from an environment variable. The task definition fills the variable from an AWS Secrets Manager secret. The secret now rotates every 30 days.\n\nAfter each rotation, running tasks fail to log in to the database until an engineer restarts them. The vendor application can't be changed.\n\nWhich solution fixes the problem automatically with the LEAST operational overhead?",
+   "options": {
+    "A": "Add the version ID of the secret to the task definition's secret ARN, so that running tasks always resolve the newest version of the password.",
+    "B": "Grant secretsmanager:GetSecretValue to the task role as well as the task execution role, so that Fargate can refresh the environment variable after a rotation.",
+    "C": "Create an EventBridge rule for the secret's successful rotation event that starts a new forced deployment of the ECS service through a small Lambda function.",
+    "D": "Raise the health check grace period and the minimum healthy percent of the service, so that ECS keeps the running tasks while the new password spreads."
+   },
+   "correct": [
+    "C"
+   ],
+   "choose": 1,
+   "explanation": "ECS injects a secret when the container starts. Later rotations don't reach running containers, so new tasks must be started. A forced new deployment replaces the tasks gradually. Triggering it from the rotation event makes the process automatic without changing the vendor application.",
+   "whyWrong": {
+    "A": "Pinning a version ID fixes the value to one version. Running tasks also never re-read the variable.",
+    "B": "Fargate never refreshes environment variables in a running container, whatever the roles allow.",
+    "D": "These settings affect task replacement and health checks. They don't give running tasks the new password."
+   }
+  },
+  {
+   "id": "d6b-016",
+   "domain": 6,
+   "topic": "Mounting secrets in EKS without Kubernetes Secrets",
+   "question": "A company runs services on Amazon EKS with EC2 managed nodes. A security standard says that application secrets must stay in AWS Secrets Manager and must never be stored as Kubernetes Secret objects. The applications read their secrets from files.\n\nEach service must be able to read only its own secrets, even when pods from several services share a node.\n\nWhich solution meets these requirements?",
+   "options": {
+    "A": "Install the Secrets Store CSI Driver with the AWS provider, mount the secrets as volumes, and give each service account its own IAM role through EKS Pod Identity.",
+    "B": "Install an operator that copies each Secrets Manager secret into a Kubernetes Secret, encrypt the cluster's API data with a customer managed key, and mount the Secrets as files.",
+    "C": "Install the Secrets Store CSI Driver with the AWS provider, and grant secretsmanager:GetSecretValue on all application secrets to the node group's instance role.",
+    "D": "Store the secrets in ConfigMaps in a separate namespace for each service, and use Kubernetes RBAC so that each service account can read only its own namespace."
+   },
+   "correct": [
+    "A"
+   ],
+   "choose": 1,
+   "explanation": "The Secrets Store CSI Driver with the AWS provider fetches secrets from Secrets Manager and mounts them as files in the pod. No Kubernetes Secret object is needed. EKS Pod Identity gives each service account its own role, so each service can read only its own secrets.",
+   "whyWrong": {
+    "B": "The values are still stored as Kubernetes Secret objects, which the standard forbids.",
+    "C": "Every pod on a node could then use the same permissions, so services aren't isolated from each other.",
+    "D": "ConfigMaps hold values in the Kubernetes API in readable form. The secrets would also leave Secrets Manager."
+   }
+  },
+  {
+   "id": "d6b-017",
+   "domain": 6,
+   "topic": "Customer managed key for EKS envelope encryption",
+   "question": "A company runs an Amazon EKS cluster on a currently supported Kubernetes version. The cluster was created with default settings. An auditor asks for proof that all Kubernetes API data, including ConfigMaps, is envelope encrypted with a key that the company controls and can disable.\n\nThe production cluster must not be rebuilt, and application manifests must not change.\n\nWhat should a DevOps engineer do?",
+   "options": {
+    "A": "Associate a customer managed KMS key with the existing cluster's encryption configuration, and tightly restrict who can disable or delete the key.",
+    "B": "Show the auditor the EKS documentation, because supported clusters already envelope encrypt all Kubernetes API data by default with a key in the company's account.",
+    "C": "Create a new cluster with a customer managed key, because a key can be set only at creation time, and move the workloads to it with a blue/green cutover.",
+    "D": "Turn on EBS encryption by default with a customer managed key, and replace the node groups so that etcd data is written to encrypted volumes."
+   },
+   "correct": [
+    "A"
+   ],
+   "choose": 1,
+   "explanation": "EKS clusters on Kubernetes 1.28 or later envelope encrypt all Kubernetes API data by default with an AWS owned key. To have control of the key, the company associates its own KMS key with the cluster. Disabling or deleting that key damages the cluster, so key administration must be tightly restricted.",
+   "whyWrong": {
+    "B": "The default encryption does cover all API data, but it uses an AWS owned key. The company doesn't control that key and can't disable it.",
+    "C": "A customer managed key can be associated with an existing cluster, so a rebuild isn't needed.",
+    "D": "etcd runs in the AWS managed control plane, not on the worker nodes. Node volume encryption doesn't protect Kubernetes API data."
+   }
+  },
+  {
+   "id": "d6b-018",
+   "domain": 6,
+   "topic": "Pod isolation with VPC CNI network policies",
+   "question": "Several teams share an Amazon EKS cluster with EC2 Linux nodes. The cluster uses the current Amazon VPC CNI managed add-on with default settings. A test shows that a pod in any namespace can connect to the payments namespace.\n\nOnly pods in the checkout namespace should reach the payments pods, on TCP port 8443. The company doesn't want to run a third-party network plugin.\n\nWhich TWO actions should a DevOps engineer take? (Choose TWO.)",
+   "options": {
+    "A": "Create a Kubernetes RoleBinding in the payments namespace that gives the checkout service accounts access, and remove the bindings of all other namespaces.",
+    "B": "Turn on network policy support in the configuration of the VPC CNI add-on.",
+    "C": "Create a network ACL for the node subnets that denies TCP 8443 from every address except the pod addresses of the checkout namespace.",
+    "D": "Add a label to the payments namespace that turns on default isolation, so that the scheduler refuses connections from pods in other namespaces.",
+    "E": "Create a NetworkPolicy in the payments namespace that selects all pods and allows ingress only from the checkout namespace on TCP 8443."
+   },
+   "correct": [
+    "B",
+    "E"
+   ],
+   "choose": 2,
+   "explanation": "Kubernetes allows all pod traffic by default. The VPC CNI can enforce standard NetworkPolicy objects on EC2 Linux nodes once network policy support is turned on in the add-on. When a policy selects the payments pods for ingress, only the listed sources and ports are allowed.",
+   "whyWrong": {
+    "A": "RBAC controls calls to the Kubernetes API. It doesn't filter network traffic between pods.",
+    "C": "Pod addresses change and are shared across node subnets. Traffic between pods in the same subnet never crosses the network ACL.",
+    "D": "No such label exists. The scheduler places pods on nodes and has no part in filtering connections."
+   }
+  },
+  {
+   "id": "d6b-019",
+   "domain": 6,
+   "topic": "Moving EKS from aws-auth to access entries",
+   "question": "A production Amazon EKS cluster uses only the aws-auth ConfigMap for authentication. It holds mappings for three administrator roles, two CI roles and the self-managed node role. Last month a bad edit to the ConfigMap locked everyone out.\n\nThe team wants to manage access through the EKS API only. The change must not interrupt nodes or users.\n\nWhich approach meets these requirements?",
+   "options": {
+    "A": "Switch the cluster directly to API, let EKS convert the aws-auth mappings into access entries, and delete the ConfigMap after the update has finished.",
+    "B": "Switch the cluster to API to test the access entries, and switch it back to CONFIG_MAP if any role or node loses access during the change window.",
+    "C": "Switch the cluster to API_AND_CONFIG_MAP, create access entries for every role including the node role, test them, and then switch to API.",
+    "D": "Switch the cluster to API_AND_CONFIG_MAP, delete the aws-auth ConfigMap to prevent bad edits, and then create the access entries one role at a time."
+   },
+   "correct": [
+    "C"
+   ],
+   "choose": 1,
+   "explanation": "API_AND_CONFIG_MAP accepts both sources, and an access entry takes precedence over a ConfigMap mapping for the same principal. This allows a safe, tested move. The node role needs an entry of a node type such as EC2_LINUX. Because authentication mode changes can't be reversed, the switch to API comes last.",
+   "whyWrong": {
+    "A": "EKS doesn't convert custom mappings when the mode changes. Users and self-managed nodes would lose access.",
+    "B": "The change is one-way. You can't return to a mode that removes the EKS API and access entries.",
+    "D": "Deleting the ConfigMap first cuts off every role that has no access entry yet, including the nodes."
+   }
+  },
+  {
+   "id": "d6b-020",
+   "domain": 6,
+   "topic": "ABAC with EKS Pod Identity session tags",
+   "question": "A SaaS company runs one Amazon EKS cluster with a separate namespace for each of 90 customers. Pods in every namespace need to read and write objects in one S3 bucket, under a prefix that equals the namespace name.\n\nAll workloads already use EKS Pod Identity. The team wants a single IAM role and policy that keep customers apart, with nothing to edit in IAM when a customer is added.\n\nWhich solution meets these requirements?",
+   "options": {
+    "A": "Add a custom session tag with the customer name to each pod identity association, and compare it with the object prefix in the shared role's policy.",
+    "B": "Give the shared role access to the whole bucket, and have the application add the namespace name to every object key that it reads or writes.",
+    "C": "Create an S3 access point for each namespace, and add a statement for each access point to the shared role's policy when a customer is added.",
+    "D": "Use the aws:PrincipalTag/kubernetes-namespace policy variable in the S3 resource ARN of the shared role's policy."
+   },
+   "correct": [
+    "D"
+   ],
+   "choose": 1,
+   "explanation": "EKS Pod Identity automatically adds session tags such as kubernetes-namespace to the role session. A policy can use ${aws:PrincipalTag/kubernetes-namespace} in the resource ARN, so each pod reaches only its own prefix. One role and one policy cover new namespaces without changes.",
+   "whyWrong": {
+    "A": "EKS Pod Identity can't add custom session tags. It attaches a fixed set of tags, such as the namespace and service account.",
+    "B": "IAM wouldn't separate customers. A bug or a compromised pod could reach every customer's data.",
+    "C": "The policy would have to change for every new customer. One shared role could also use every access point."
+   }
+  },
+  {
+   "id": "d6b-021",
+   "domain": 6,
+   "topic": "Inspector re-scan duration for long-running images",
+   "question": "A company activated Amazon Inspector enhanced scanning for Amazon ECR several years ago. The re-scan duration is still 90 days and is based on the last pull date. Repositories are set to continuous scanning.\n\nSome services run on Amazon ECS for more than six months without being redeployed. When a new critical CVE was published, Inspector reported nothing for the images of those services, although they were vulnerable. At the same time, the company pays for re-scans of images that only test jobs pull.\n\nWhich change fixes both problems with the LEAST operational overhead?",
+   "options": {
+    "A": "Schedule a Lambda function that pulls every image used by a running ECS task once a month, so that the last pull date stays within 90 days.",
+    "B": "Set the ECR re-scan mode in Amazon Inspector to use the last in use date.",
+    "C": "Change all repositories from continuous scanning to scan on push, and have the pipeline rebuild every image each night so that it is scanned again.",
+    "D": "Set the push date duration to the longest option, so that all pushed images stay under continuous monitoring, whether or not they are in use."
+   },
+   "correct": [
+    "B"
+   ],
+   "choose": 1,
+   "explanation": "With the last pull date, an image that keeps running without a new pull drops out of monitoring. In last in use mode, Inspector tracks which images run on Amazon ECS and Amazon EKS and keeps re-scanning those. Images that test jobs only pull then stop extending their own monitoring.",
+   "whyWrong": {
+    "A": "This keeps the images eligible, but it adds custom code, and images pulled only by test jobs are still re-scanned.",
+    "C": "Scan on push doesn't re-scan when new CVEs appear. Nightly rebuilds also don't tell the team about images that are already running.",
+    "D": "This would cover the running images, but the company would pay to monitor many images that nobody runs."
+   }
+  },
+  {
+   "id": "d6b-022",
+   "domain": 6,
+   "topic": "Central SBOM export with Amazon Inspector",
+   "question": "A software company must give regulators a software bill of materials every quarter for its Lambda functions and Amazon ECR images in 60 AWS accounts. The files must use a standard format such as CycloneDX or SPDX and must be stored encrypted in one central S3 bucket.\n\nAmazon Inspector already monitors all of these resources, and a security account is the delegated administrator.\n\nWhich solution meets these requirements with the LEAST operational overhead?",
+   "options": {
+    "A": "Run a scheduled job in every account that exports Inspector findings reports as JSON, and convert the reports to CycloneDX with a Lambda function.",
+    "B": "Set up AWS Systems Manager Inventory in every account, and send the application inventory to the central bucket with a resource data sync.",
+    "C": "Run a scheduled job in the security account that calls the Inspector CreateSbomExport API with an S3 bucket and a KMS key that allow Inspector to use them.",
+    "D": "Add an SBOM generator step to every build pipeline, and have each team upload its latest file to the central bucket before the end of the quarter."
+   },
+   "correct": [
+    "C"
+   ],
+   "choose": 1,
+   "explanation": "Amazon Inspector can export SBOMs for the resources that it monitors, in CycloneDX or SPDX format, to an S3 bucket. When the delegated administrator runs the export, it includes member account resources. The bucket policy and the KMS key policy must allow Inspector to write and encrypt the files.",
+   "whyWrong": {
+    "A": "Findings reports list vulnerabilities, not the full inventory of components. The conversion would be incomplete and needs custom code.",
+    "B": "Systems Manager Inventory covers managed nodes. It doesn't cover Lambda functions or ECR images, and it doesn't produce SBOM formats.",
+    "D": "This needs changes in every pipeline and depends on each team. It also misses resources that were not rebuilt."
+   }
+  },
+  {
+   "id": "d6b-023",
+   "domain": 6,
+   "topic": "Vulnerability gate with the InspectorScan action",
+   "question": "A team uses AWS CodePipeline to build a container image, push it to Amazon ECR and deploy it to Amazon ECS. A vulnerable image reached production because the scan results were only emailed to the team.\n\nThe pipeline must stop before the deploy stage if the new image has any critical vulnerability. The team doesn't want to write or maintain scanning code.\n\nWhich solution meets these requirements?",
+   "options": {
+    "A": "Add an InspectorScan action in ECRImageScan mode between the build and deploy stages, with the critical threshold set to 0.",
+    "B": "Turn on ECR enhanced scanning with continuous scanning, and create an EventBridge rule that notifies the team when Inspector reports a critical finding.",
+    "C": "Turn on ECR basic scanning on push, and set the repository to immutable tags so that an image with critical findings can't be pulled by Amazon ECS.",
+    "D": "Add a manual approval action before the deploy stage, and include a link to the ECR scan results in the approval message for the reviewer."
+   },
+   "correct": [
+    "A"
+   ],
+   "choose": 1,
+   "explanation": "The InspectorScan action in CodePipeline scans an image in Amazon ECR or source code as a managed step. If the number of critical vulnerabilities is above the threshold, the action fails and the deploy stage doesn't start. A threshold of 0 fails the action on the first critical vulnerability.",
+   "whyWrong": {
+    "B": "Notifications don't stop the pipeline. The deployment could finish before anyone reads the message.",
+    "C": "Immutable tags stop a tag from being overwritten. Neither setting blocks a pull because of scan findings.",
+    "D": "This relies on a person to read the results each time. It isn't an automatic gate on critical vulnerabilities."
+   }
+  },
+  {
+   "id": "d6b-024",
+   "domain": 6,
+   "topic": "Inspector Lambda code scanning",
+   "question": "A company uses Amazon Inspector with Lambda standard scanning turned on in all accounts. A penetration test finds a hardcoded API credential and an injection flaw in the company's own Python handler code. Inspector had reported only vulnerable library versions for those functions.\n\nThe company wants to be told automatically about flaws like these in deployed functions, both now and after each update, with the LEAST operational overhead.\n\nWhich solution meets these requirements?",
+   "options": {
+    "A": "Turn on Lambda Protection in Amazon GuardDuty for all accounts, and send its findings to AWS Security Hub for the developers to review.",
+    "B": "Turn on Lambda code scanning in Amazon Inspector.",
+    "C": "Turn on deep inspection in Amazon Inspector, and add the paths of the function code to the list of custom paths to scan.",
+    "D": "Attach a code signing configuration to every function, so that Lambda rejects packages that contain insecure code or credentials."
+   },
+   "correct": [
+    "B"
+   ],
+   "choose": 1,
+   "explanation": "Lambda standard scanning finds known vulnerabilities in package dependencies. Lambda code scanning adds analysis of the custom application code for problems such as injection flaws, data leaks and hardcoded credentials. It requires standard scanning, which is already on, and it scans functions again when their code is updated.",
+   "whyWrong": {
+    "A": "Lambda Protection watches the network activity of functions for threats. It doesn't analyze source code.",
+    "C": "Deep inspection looks for application packages on Linux EC2 instances. It doesn't check Lambda handler code.",
+    "D": "Code signing verifies who signed a package and that it wasn't changed. It doesn't judge the quality of the code."
+   }
+  },
+  {
+   "id": "d6b-025",
+   "domain": 6,
+   "topic": "CIS operating system benchmark scans",
+   "question": "A company must prove each month that the operating systems of its production EC2 instances meet the CIS Benchmark Level 1 recommendations. The instances are in 45 accounts and carry the tag Env=prod. They are managed by AWS Systems Manager, and Amazon Inspector EC2 scanning is active with a delegated administrator.\n\nWhich solution meets these requirements with the LEAST operational overhead?",
+   "options": {
+    "A": "Turn on the CIS AWS Foundations Benchmark standard in AWS Security Hub for all accounts, and export the monthly compliance score of each account.",
+    "B": "Create a patch baseline in Systems Manager Patch Manager that approves CIS-related patches, and run a monthly scan with a report for the tagged instances.",
+    "C": "Write a Systems Manager document that checks each CIS recommendation, run it monthly with State Manager, and collect the output in a central S3 bucket.",
+    "D": "Create a monthly CIS scan configuration as the Inspector delegated administrator that targets the accounts and the tag, and allow CIS scans in the instance profiles."
+   },
+   "correct": [
+    "D"
+   ],
+   "choose": 1,
+   "explanation": "Amazon Inspector has built-in CIS scans for EC2 operating systems. They target instances by tag, run on a schedule, and support Level 1 and Level 2. The delegated administrator can include member accounts. Instances must be managed by Systems Manager and have an instance profile that permits CIS scans.",
+   "whyWrong": {
+    "A": "That standard checks the configuration of AWS accounts and services, such as IAM and CloudTrail. It doesn't check settings inside operating systems.",
+    "B": "Patch Manager reports missing patches. It doesn't evaluate operating system settings against CIS recommendations.",
+    "C": "This could work, but the team would have to write and maintain hundreds of checks for each operating system."
+   }
+  }
+ ]
+}

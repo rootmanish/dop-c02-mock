@@ -1,0 +1,453 @@
+{
+  "title": "Domain 4 drill C1 – 20 questions",
+  "questions": [
+    {
+      "id": "d4c-001",
+      "domain": 4,
+      "topic": "CloudWatch agent metrics from a VPC without internet access",
+      "question": "Amazon EC2 instances run in private subnets with no NAT gateway or internet gateway. The VPC has interface endpoints with private DNS for ssm, ssmmessages, ec2messages and logs. The unified CloudWatch agent sends application logs to CloudWatch Logs without problems, but no memory or disk metrics appear. The instance role has the CloudWatchAgentServerPolicy managed policy. The agent's own log repeats this message:\n\nRequestError: send request failed, Post \"https://monitoring.eu-west-1.amazonaws.com/\": dial tcp: i/o timeout\n\nWhat should a DevOps engineer do to get the metrics into CloudWatch?",
+      "options": {
+        "A": "Add cloudwatch:PutMetricData to the instance role with a condition that names the CWAgent namespace, then restart the agent on all instances.",
+        "B": "Create a gateway VPC endpoint for Amazon S3 and add it to the private route tables, because the agent buffers its metric batches in S3.",
+        "C": "Create an interface VPC endpoint for the monitoring service with private DNS enabled, and allow HTTPS from the instances in its security group.",
+        "D": "Set endpoint_override in the metrics section of the agent configuration to the DNS name of the existing logs endpoint."
+      },
+      "correct": [
+        "C"
+      ],
+      "choose": 1,
+      "explanation": "CloudWatch metrics and CloudWatch Logs are two services with two endpoints. The logs endpoint explains why logs arrive. PutMetricData goes to monitoring.<region>.amazonaws.com, which has no private path here, so the connection times out. An interface endpoint for monitoring with private DNS fixes it without any agent change.",
+      "whyWrong": {
+        "A": "The managed policy already allows PutMetricData. A missing permission gives an AccessDenied response, not a connection timeout.",
+        "B": "The agent doesn't send metrics through S3. It calls the CloudWatch API directly.",
+        "D": "The logs endpoint only serves the CloudWatch Logs API. PutMetricData needs the separate monitoring endpoint."
+      }
+    },
+    {
+      "id": "d4c-002",
+      "domain": 4,
+      "topic": "Namespace condition blocking agent metrics",
+      "question": "A security team replaced the managed policy on an EC2 instance role with this statement:\n\n{\n  \"Effect\": \"Allow\",\n  \"Action\": \"cloudwatch:PutMetricData\",\n  \"Resource\": \"*\",\n  \"Condition\": {\n    \"StringEquals\": { \"cloudwatch:namespace\": \"CWAgent\" }\n  }\n}\n\nSince then, the dashboards of the payments team show no new data. The CloudWatch agent log shows AccessDenied for PutMetricData. The agent configuration on these instances contains \"namespace\": \"Payments/Prod\" in the metrics section, and the dashboards and alarms read from that namespace.\n\nWhich change restores the metrics and keeps least privilege?",
+      "options": {
+        "A": "Change the condition value in the policy to Payments/Prod, the namespace that the agent is configured to write to.",
+        "B": "Replace the Resource value with the ARN of the Payments/Prod namespace and remove the condition from the statement.",
+        "C": "Attach the CloudWatchAgentServerPolicy managed policy to the role again, next to the new statement.",
+        "D": "Remove the namespace setting from the agent configuration so that the agent falls back to CWAgent."
+      },
+      "correct": [
+        "A"
+      ],
+      "choose": 1,
+      "explanation": "The cloudwatch:namespace condition key limits which namespace PutMetricData can write to. The policy allows only CWAgent, but the agent writes to Payments/Prod, so each call is denied. Matching the condition to the real namespace fixes the access and still blocks all other namespaces.",
+      "whyWrong": {
+        "B": "PutMetricData has no resource-level permissions, so Resource must stay \"*\". The namespace is limited with the condition key.",
+        "C": "It would work, but that policy allows writing to every namespace and more, which undoes the restriction.",
+        "D": "The writes would be allowed, but the metrics would land in CWAgent. All dashboards and alarms read Payments/Prod and would stay empty."
+      }
+    },
+    {
+      "id": "d4c-003",
+      "domain": 4,
+      "topic": "Execution role for a custom Lambda log group",
+      "question": "A DevOps engineer uses the AWS CLI to change the logging configuration of a Lambda function named orders. The function now uses the existing log group /shared/orders-app instead of the default one. The function still runs and returns correct results, but no log events reach /shared/orders-app, and the default log group gets no new events either. The execution role contains this statement:\n\n\"Action\": [\"logs:CreateLogStream\", \"logs:PutLogEvents\"],\n\"Resource\": \"arn:aws:logs:eu-west-1:111122223333:log-group:/aws/lambda/orders:*\"\n\nWhat should the engineer do?",
+      "options": {
+        "A": "Add a CloudWatch Logs resource policy that lets the lambda.amazonaws.com service principal write to /shared/orders-app.",
+        "B": "Rename the log group to /aws/lambda/shared-orders-app, because Lambda can only write to log groups that have the /aws/lambda/ prefix.",
+        "C": "Switch the function's log format from text to JSON, because custom log groups accept only structured events.",
+        "D": "Change the Resource in the execution role statement to cover the log streams of the log group /shared/orders-app."
+      },
+      "correct": [
+        "D"
+      ],
+      "choose": 1,
+      "explanation": "Lambda sends logs with the permissions of the execution role. The role only allows writes to the old log group. The Lambda console can add the missing permission when you change the log group, but the AWS CLI does not. A logging failure doesn't fail the invocation, so the function looks healthy.",
+      "whyWrong": {
+        "A": "Lambda writes function logs with the execution role's permissions, not with a log group resource policy.",
+        "B": "Lambda accepts custom log group names. The new name still wouldn't match the ARN in the role's policy.",
+        "C": "Custom log groups work with both text and JSON format. The format isn't the cause."
+      }
+    },
+    {
+      "id": "d4c-004",
+      "domain": 4,
+      "topic": "Rejected log events from a time zone mismatch",
+      "question": "A company runs an application on Amazon EC2 instances in Tokyo. The operating system clock is correct and set to Japan Standard Time (UTC+9). The application writes local time to its log file without a time zone, for example \"2026-05-12 14:03:11 INFO ...\". The CloudWatch agent configuration for the file contains:\n\n\"timestamp_format\": \"%Y-%m-%d %H:%M:%S\",\n\"timezone\": \"UTC\"\n\nSystem logs from the same instances arrive in CloudWatch Logs. The application events never appear, and the agent log reports that the events were rejected as too new.\n\nWhich change fixes the problem?",
+      "options": {
+        "A": "Raise the retention of the log group from 7 days to 30 days so that events with an unexpected timestamp are accepted.",
+        "B": "Set timezone to Local for this file in the agent configuration, and restart the agent.",
+        "C": "Point the instances at the Amazon Time Sync Service to remove the clock drift.",
+        "D": "Add the logs:PutRetentionPolicy permission to the instance role so that the agent can create the log group."
+      },
+      "correct": [
+        "B"
+      ],
+      "choose": 1,
+      "explanation": "CloudWatch Logs rejects events with a timestamp more than 2 hours in the future. The agent reads 14:03 Japan time as 14:03 UTC, which is 9 hours ahead of the real time. With timezone set to Local, the agent converts the timestamp correctly.",
+      "whyWrong": {
+        "A": "Retention only affects old events. These events are rejected because they look like they are in the future.",
+        "C": "The clock is already correct. The agent reads a correct local time but treats it as UTC.",
+        "D": "A permission problem gives an AccessDenied error. Here the service received the events and rejected their timestamps."
+      }
+    },
+    {
+      "id": "d4c-005",
+      "domain": 4,
+      "topic": "FireLens log loss at task shutdown",
+      "question": "An Amazon ECS service on AWS Fargate has two containers per task: app and log_router. The log_router container runs Fluent Bit through FireLens and sends logs to Amazon Data Firehose. During deployments and scale-in, the last seconds of the app container's logs are often missing, although the application writes a shutdown summary to stdout when it gets SIGTERM. Investigation shows that both containers get SIGTERM at the same time and Fluent Bit often exits first.\n\nWhich TWO changes will reduce this log loss? (Choose TWO.)",
+      "options": {
+        "A": "Set the essential parameter of log_router to false so that Fargate keeps it running after the app container has exited.",
+        "B": "Add a dependsOn entry to the app container that references log_router with the condition START.",
+        "C": "Turn on ECS managed scaling with a longer warm-up time for the service.",
+        "D": "Give log_router a longer stopTimeout and a matching Fluent Bit grace period, so that it can flush its buffer.",
+        "E": "Reduce log-driver-buffer-limit on the app container so that fewer events are waiting when the task stops."
+      },
+      "correct": [
+        "B",
+        "D"
+      ],
+      "choose": 2,
+      "explanation": "ECS applies dependsOn in reverse at shutdown. If app depends on log_router, app is stopped first, and the router still runs to receive its last lines. The router then needs time to send what it holds, which is what stopTimeout and the Fluent Bit grace period give it.",
+      "whyWrong": {
+        "A": "When an essential container stops, ECS stops all other containers in the task. A non-essential router can also die unnoticed while the app keeps running.",
+        "C": "Scaling settings change when tasks start and stop, not the order in which containers inside a task shut down.",
+        "E": "A smaller buffer makes loss more likely when the router is slow. It doesn't keep the router alive longer."
+      }
+    },
+    {
+      "id": "d4c-006",
+      "domain": 4,
+      "topic": "Fluent Bit buffering during backend slowdowns",
+      "question": "An Amazon EKS cluster runs Fluent Bit as a DaemonSet. It tails the container log files on each node and sends them to Amazon OpenSearch Service. During OpenSearch maintenance, writes slow down, Fluent Bit's memory grows, and Kubernetes kills the pods with OOMKilled. After each restart, some log lines that Fluent Bit had already read are missing in OpenSearch, and other lines appear twice.\n\nWhich TWO changes make the log pipeline survive these events? (Choose TWO.)",
+      "options": {
+        "A": "Turn on filesystem buffering for the tail input, and store the chunks on a hostPath volume with a total size limit.",
+        "B": "Remove the memory limit of the DaemonSet so that Fluent Bit can hold all unsent chunks in memory until OpenSearch recovers.",
+        "C": "Run Fluent Bit as a Deployment with three replicas, so that another replica takes over when one is killed.",
+        "D": "Set Retry_Limit to 1 on the OpenSearch output so that old chunks are dropped quickly and memory stays low.",
+        "E": "Keep the tail input's position database (the DB setting) on a hostPath volume, so that a restarted pod continues where it stopped."
+      },
+      "correct": [
+        "A",
+        "E"
+      ],
+      "choose": 2,
+      "explanation": "Chunks held only in memory disappear when the pod is killed. Filesystem buffering keeps them on the node's disk and limits memory use. The position database records how far each file was read. On a hostPath volume it survives the restart, so Fluent Bit neither skips nor rereads large parts of the files.",
+      "whyWrong": {
+        "B": "The backlog can then use up the memory of the node and evict application pods. Everything in memory is still lost on a restart.",
+        "C": "Tailing needs a pod on every node because it reads local files. Replicas elsewhere can't read them.",
+        "D": "This protects memory by throwing logs away, which is the problem the team wants to solve."
+      }
+    },
+    {
+      "id": "d4c-007",
+      "domain": 4,
+      "topic": "Averaging percentiles that hosts calculated themselves",
+      "question": "Forty Amazon EC2 instances serve an API. Every minute, each instance calculates the p99 latency of its own requests and publishes it with PutMetricData as one value of the metric LatencyP99, without an instance dimension. The dashboard shows the Average statistic of this metric. During an incident, 3 instances with most of the traffic were very slow and 9% of all requests took more than 5 seconds. The dashboard showed only 600 ms.\n\nWhat should a DevOps engineer do to get a correct fleet-wide p99?",
+      "options": {
+        "A": "Keep publishing LatencyP99 from each instance, but add an InstanceId dimension and graph the average of all 40 metrics with metric math.",
+        "B": "Publish the measured latency values in batches with the Values and Counts arrays, and graph the p99 statistic of that metric.",
+        "C": "Publish a statistic set (sum, minimum, maximum and sample count) per minute from each instance, and graph the p99 statistic.",
+        "D": "Publish LatencyP99 as a high-resolution metric with a storage resolution of 1 second."
+      },
+      "correct": [
+        "B"
+      ],
+      "choose": 1,
+      "explanation": "Percentiles can't be averaged. Quiet hosts count as much as the busy, slow ones, so the result hides the problem. CloudWatch must receive the raw distribution. The Values and Counts arrays send many measurements in one call at low cost, and CloudWatch can then calculate p99 over all requests from all hosts.",
+      "whyWrong": {
+        "A": "An average of percentiles is still not a percentile, whatever the dimensions are. It ignores how many requests each host served.",
+        "C": "CloudWatch generally can't calculate percentiles from statistic sets, because the single values are gone.",
+        "D": "More frequent data points of a wrong calculation don't make it right."
+      }
+    },
+    {
+      "id": "d4c-008",
+      "domain": 4,
+      "topic": "Multi-window burn rate alerting",
+      "question": "A team promises 99.9% successful requests over 30 days. Its current alarm fires when the error rate is above 0.1% for 5 minutes. It pages several times a week for tiny blips that use almost none of the error budget. The team wants a page only when errors are using the budget so fast that 2% of the 30-day budget is gone within 1 hour. The page must also stop soon after the problem is fixed.\n\nWhich alarm design meets these requirements?",
+      "options": {
+        "A": "One metric math alarm on the error rate with a 1.44% threshold over a 1-hour period, with the paging action attached directly to it.",
+        "B": "One alarm on the error rate with a threshold of 0.1% that must be breached in 12 of 12 periods of 5 minutes before it pages the on-call engineer.",
+        "C": "An anomaly detection alarm on the error count with a narrow band, combined with a second alarm on the total request count.",
+        "D": "Two metric math alarms on the error rate with a 1.44% threshold, one over 1 hour and one over 5 minutes, and a composite alarm that pages when both are in ALARM."
+      },
+      "correct": [
+        "D"
+      ],
+      "choose": 1,
+      "explanation": "Using 2% of a 30-day budget (720 hours) in 1 hour is a burn rate of 0.02 x 720 = 14.4. With a 0.1% error budget, that is an error rate of 1.44%. The 1-hour window proves that the burn is significant. The 5-minute window shows that it is still going on, so the composite alarm clears quickly after recovery.",
+      "whyWrong": {
+        "A": "It detects the right burn rate, but the 1-hour window keeps old errors, so the page stays active long after the fix.",
+        "B": "This is a burn rate of only 1, which uses about 0.14% of the budget in an hour. It pages for slow, minor errors, and a severe problem with short pauses is missed.",
+        "C": "Anomaly detection compares with past behavior. It knows nothing about the SLO or the remaining error budget."
+      }
+    },
+    {
+      "id": "d4c-009",
+      "domain": 4,
+      "topic": "Muting alarm actions in a recurring maintenance window",
+      "question": "Every Sunday from 02:00 to 04:00, a company patches its servers. About 60 metric and composite alarms go into ALARM during that time and page the on-call engineer. The company wants no alarm actions during the window. Alarm states must stay visible on dashboards. If something that was healthy before the window is still broken at 04:00, the engineer must be paged then.\n\nWhich solution meets these requirements with the LEAST operational overhead?",
+      "options": {
+        "A": "Create a CloudWatch alarm mute rule with a recurring schedule and a 2-hour duration, and select the alarms as its targets.",
+        "B": "Use Amazon EventBridge Scheduler to call DisableAlarmActions at 02:00 and EnableAlarmActions at 04:00 for the list of alarms.",
+        "C": "Set the missing data treatment of all alarms to ignore, so that they keep their state while the servers restart.",
+        "D": "Delete the alarms with a Systems Manager Automation runbook at 02:00 and create them again from a CloudFormation template at 04:00."
+      },
+      "correct": [
+        "A"
+      ],
+      "choose": 1,
+      "explanation": "An alarm mute rule stops the actions of the selected metric and composite alarms on a schedule, while the alarms continue to be evaluated. When the window ends, CloudWatch compares each alarm's state with its state at the start. If they differ, it runs the actions for the current state, so a server that is still broken causes a page.",
+      "whyWrong": {
+        "B": "Turning actions on again doesn't run them for an alarm that is already in ALARM. A server that stays broken would not cause a page.",
+        "C": "This only helps with missing data. Alarms on real values, such as failed requests or unhealthy hosts, still fire.",
+        "D": "The states aren't visible during the window, the history is broken up, and there is much more to maintain."
+      }
+    },
+    {
+      "id": "d4c-010",
+      "domain": 4,
+      "topic": "Trace context through Kinesis Data Streams",
+      "question": "An ECS service instrumented with OpenTelemetry puts order events into an Amazon Kinesis data stream. A second ECS service reads batches of records with the Kinesis Client Library and processes them. Both services send traces to AWS X-Ray, and both show complete spans of their own. However, no trace connects the producer's request with the consumer's processing. HTTP calls between other services are connected correctly.\n\nWhat should a DevOps engineer do to link the producer and the consumer?",
+      "options": {
+        "A": "Turn on active tracing for the Kinesis data stream, so that the stream adds a segment and passes the trace header to its consumers.",
+        "B": "Raise the sampling rate to 100% in both services so that the matching traces are always kept.",
+        "C": "Have the producer inject the trace context into a field of each record's data, and have the consumer extract it and add it as a parent or span link.",
+        "D": "Use the trace ID as the partition key of each record, so that X-Ray can match the producer's and the consumer's segments."
+      },
+      "correct": [
+        "C"
+      ],
+      "choose": 1,
+      "explanation": "Automatic instrumentation passes context in HTTP headers, but a Kinesis record has only data, a partition key and a sequence number. The application must carry the context itself in the payload. One batch has records from many traces, so span links are often better than a single parent.",
+      "whyWrong": {
+        "A": "Kinesis Data Streams has no active tracing setting. The stream doesn't add or forward trace headers for the application.",
+        "B": "Sampling decides whether a trace is kept. Without shared context, the consumer always starts a new trace.",
+        "D": "X-Ray doesn't read partition keys. It would also change how related orders are ordered across shards."
+      }
+    },
+    {
+      "id": "d4c-011",
+      "domain": 4,
+      "topic": "Mismatched trace propagation formats",
+      "question": "A company moves its Amazon EKS services from the AWS X-Ray SDK to OpenTelemetry, team by team. The orders service calls the inventory service directly over HTTP. Both send spans to X-Ray, but every request shows up as two separate traces: one ends at the call to inventory, and another starts in inventory. The configuration is:\n\norders:    OTEL_PROPAGATORS=xray\ninventory: OTEL_PROPAGATORS=tracecontext,baggage\n\nWhich change connects the traces and keeps working while other teams migrate?",
+      "options": {
+        "A": "Give the pods of the inventory service the xray:GetSamplingRules and xray:PutTraceSegments permissions through EKS Pod Identity.",
+        "B": "Set OTEL_TRACES_SAMPLER to always_on in the inventory service so that it doesn't make its own sampling decision.",
+        "C": "Send the spans of both services through one central collector, so that it can merge spans that belong to the same request.",
+        "D": "Set OTEL_PROPAGATORS to the same list, xray,tracecontext,baggage, in both services."
+      },
+      "correct": [
+        "D"
+      ],
+      "choose": 1,
+      "explanation": "The orders service sends its context in the X-Amzn-Trace-Id header. The inventory service only looks for the W3C traceparent header, finds nothing and starts a new trace. When both services read and write both formats, the context is understood in each direction and by services that have not migrated yet.",
+      "whyWrong": {
+        "A": "Spans from inventory already arrive in X-Ray, so its permissions are fine. The trace ID isn't being passed on.",
+        "B": "Both parts of the request are already recorded. Sampling more doesn't make inventory use the caller's trace ID.",
+        "C": "A collector doesn't merge traces with different trace IDs. The link must be made when the call happens."
+      }
+    },
+    {
+      "id": "d4c-012",
+      "domain": 4,
+      "topic": "Database Insights mode for lock and plan analysis",
+      "question": "A company runs 70 Aurora PostgreSQL clusters. After slowdowns, engineers need to see which sessions blocked others, even for incidents several weeks ago, and how the execution plan of a query changed. They also want saved views of the whole database fleet and want to see which services called a slow database. Today they use the default CloudWatch Database Insights settings and find only part of this data.\n\nWhich solution meets these requirements with the LEAST operational overhead?",
+      "options": {
+        "A": "Stay on the Standard mode of Database Insights and extend its paid retention to 24 months for all clusters.",
+        "B": "Turn on the Advanced mode of CloudWatch Database Insights for the clusters.",
+        "C": "Turn on Enhanced Monitoring with 1-second granularity on all instances, and build a dashboard from the RDSOSMetrics log group.",
+        "D": "Schedule a Lambda function that copies pg_locks and pg_stat_statements from each cluster to Amazon S3 every minute, and query it with Athena."
+      },
+      "correct": [
+        "B"
+      ],
+      "choose": 1,
+      "explanation": "Standard mode is the default. For Aurora PostgreSQL, Advanced mode adds SQL lock analysis and execution plan analysis with long retention, saved fleet-wide views, and the calling services from CloudWatch Application Signals.",
+      "whyWrong": {
+        "A": "Standard mode keeps query metrics longer, but it doesn't include lock analysis, execution plan analysis, saved fleet views or calling services.",
+        "C": "Enhanced Monitoring shows operating system metrics and processes. It has no data about SQL locks or plans.",
+        "D": "This is a lot to build and run. Snapshots every minute miss short locks, and execution plans are not included."
+      }
+    },
+    {
+      "id": "d4c-013",
+      "domain": 4,
+      "topic": "RDS for MySQL slow query log missing in CloudWatch",
+      "question": "A team wants the slow query log of an Amazon RDS for MySQL DB instance in CloudWatch Logs. The slow query log export is turned on for the instance. The custom DB parameter group is in use and in sync:\n\nslow_query_log  = 1\nlong_query_time = 2\nlog_output      = TABLE\n\nAn engineer runs SELECT SLEEP(5), but nothing arrives in CloudWatch Logs. The error log of the same instance is exported without problems.\n\nWhat should the engineer do?",
+      "options": {
+        "A": "Change log_output to FILE in the custom DB parameter group.",
+        "B": "Set long_query_time to 0 so that all statements are treated as slow queries and written to the log.",
+        "C": "Attach an IAM role to the DB instance that allows it to create log streams and put log events in CloudWatch Logs.",
+        "D": "Turn on the general log export as well, because slow queries are published through the general log."
+      },
+      "correct": [
+        "A"
+      ],
+      "choose": 1,
+      "explanation": "With log_output set to TABLE, MySQL writes slow queries to the table mysql.slow_log. RDS can only publish log files to CloudWatch Logs, so log_output must be FILE.",
+      "whyWrong": {
+        "B": "SLEEP(5) is already above the 2-second limit. The query is logged, but to a table that is not exported.",
+        "C": "RDS publishes logs with its service-linked role. The error log export works, so permissions are fine.",
+        "D": "The slow query log is exported separately. The general log records all statements and adds cost and load."
+      }
+    },
+    {
+      "id": "d4c-014",
+      "domain": 4,
+      "topic": "Capturing execution plans of slow PostgreSQL queries",
+      "question": "An Amazon RDS for PostgreSQL DB instance has a report query that is usually fast, but a few times a week it takes over 30 seconds. log_min_duration_statement is set to 5000, and the PostgreSQL log is exported to CloudWatch Logs, so the SQL text is known. When an engineer runs EXPLAIN later, the plan looks good. The team needs the plan that was used at the moment of the slow run. A short restart in the next maintenance window is acceptable.\n\nWhich solution meets the requirement?",
+      "options": {
+        "A": "Set log_statement to all, so that the log contains every statement together with the plan that the optimizer chose for it.",
+        "B": "Turn on Enhanced Monitoring at 1-second granularity and look at the process list for the time of the slow query.",
+        "C": "Add auto_explain to shared_preload_libraries, set auto_explain.log_min_duration to 5000, and reboot the instance.",
+        "D": "Create a CloudWatch Logs subscription filter that starts a Lambda function to run EXPLAIN when a slow query is logged."
+      },
+      "correct": [
+        "C"
+      ],
+      "choose": 1,
+      "explanation": "The auto_explain module writes the execution plan of each statement that runs longer than the limit to the PostgreSQL log, at the time it runs. shared_preload_libraries is a static parameter, so a reboot is needed. The existing log export then brings the plans to CloudWatch Logs.",
+      "whyWrong": {
+        "A": "log_statement writes the SQL text only. It never writes plans, and it makes the log much larger.",
+        "B": "Enhanced Monitoring shows CPU and memory per process, not how PostgreSQL ran the query.",
+        "D": "The function runs after the slow query has ended. The planner may already choose the good plan again."
+      }
+    },
+    {
+      "id": "d4c-015",
+      "domain": 4,
+      "topic": "Consumer lag after a move to enhanced fan-out",
+      "question": "A fraud detection application is the only consumer of an Amazon Kinesis data stream. An alarm on the stream's GetRecords.IteratorAgeMilliseconds metric warns the team when the application falls behind. Last week, the team moved the application to enhanced fan-out to get lower latency. Since then, the alarm has been in INSUFFICIENT_DATA. Yesterday the application was 3 hours behind and nobody was alerted.\n\nWhat should a DevOps engineer do?",
+      "options": {
+        "A": "Create the alarm on SubscribeToShardEvent.MillisBehindLatest with the stream name and the consumer name as dimensions.",
+        "B": "Turn on enhanced shard-level metrics for the stream, and create the alarm on the IteratorAgeMilliseconds metric of each shard.",
+        "C": "Set the missing data treatment of the existing alarm to breaching so that the team is always alerted.",
+        "D": "Replace the metric with IncomingRecords, and alert when it is higher than the application's normal processing rate."
+      },
+      "correct": [
+        "A"
+      ],
+      "choose": 1,
+      "explanation": "Enhanced fan-out consumers receive data through SubscribeToShard, not GetRecords. With no GetRecords calls, the iterator age metric has no data. SubscribeToShardEvent.MillisBehindLatest shows for each registered consumer how far it is behind the tip of the stream.",
+      "whyWrong": {
+        "B": "The shard-level metric also measures GetRecords calls. An enhanced fan-out consumer doesn't make these calls.",
+        "C": "The metric will never have data again with this consumer, so the alarm would be in ALARM all the time.",
+        "D": "This shows how much data comes in. It doesn't show how far behind the consumer is."
+      }
+    },
+    {
+      "id": "d4c-016",
+      "domain": 4,
+      "topic": "Queue alarms for a processing time promise",
+      "question": "Workers on Amazon ECS process messages from an Amazon SQS standard queue. The company promises customers that each message is processed within 10 minutes. The current alarm on ApproximateNumberOfMessagesVisible pages every evening during a large batch, although the workers finish it in 4 minutes. Last week, 30 messages with a broken format failed again and again for two days, and no alarm fired. The queue has no redrive policy.\n\nWhich TWO changes give alarms that match the promise? (Choose TWO.)",
+      "options": {
+        "A": "Raise the threshold of the current alarm to twice the size of the usual evening batch.",
+        "B": "Alarm on NumberOfMessagesReceived minus NumberOfMessagesSent with metric math.",
+        "C": "Replace the current alarm with one on the maximum of ApproximateAgeOfOldestMessage, with a threshold a little below 10 minutes.",
+        "D": "Add a dead-letter queue with a suitable maxReceiveCount, and alarm when it has any visible messages.",
+        "E": "Extend the message retention period to 14 days, so that the age metric can detect messages that fail over and over."
+      },
+      "correct": [
+        "C",
+        "D"
+      ],
+      "choose": 2,
+      "explanation": "The promise is about waiting time, so the alarm must use the age of the oldest message, not the depth. In a standard queue, a message that was received three or more times is no longer counted in that metric. The dead-letter queue makes these failures visible.",
+      "whyWrong": {
+        "A": "It stops the evening pages, but the depth still says nothing about how long messages wait. A small, stuck queue stays unnoticed.",
+        "B": "Receives include repeated receives of the same message, so the difference doesn't show late messages.",
+        "E": "Longer retention only keeps bad messages longer. In a standard queue the age metric leaves out messages that are received again and again."
+      }
+    },
+    {
+      "id": "d4c-017",
+      "domain": 4,
+      "topic": "Missing MSK consumer lag metrics for one group",
+      "question": "A company runs an Amazon MSK provisioned cluster. Two consumer groups read from the same topic with committed offsets, and both are stable and process messages. For the group billing, CloudWatch shows MaxOffsetLag and EstimatedMaxTimeLag. For the group named billing:eu, CloudWatch shows no consumer lag metrics. The team wants to scale both groups on MaxOffsetLag.\n\nWhat should a DevOps engineer do?",
+      "options": {
+        "A": "Change the monitoring level of the cluster to PER_TOPIC_PER_PARTITION, so that CloudWatch receives metrics for all consumer groups.",
+        "B": "Grant the second application the kafka-cluster:DescribeGroup permission so that it can publish its lag metrics.",
+        "C": "Move the second application to a consumer group name without a colon, such as billing-eu, and start it from the current offsets.",
+        "D": "Give the second application more partitions to read, because MSK reports no lag for a group that has no backlog."
+      },
+      "correct": [
+        "C"
+      ],
+      "choose": 1,
+      "explanation": "Amazon MSK doesn't emit consumer lag metrics when the group name contains a colon, when the group is unstable, or when no offset is set. The group is stable and commits offsets, so its name is the cause. Starting from the same offsets avoids skipping or repeating messages.",
+      "whyWrong": {
+        "A": "The lag metrics for billing already arrive at the current level. The level applies to the cluster, not to one group.",
+        "B": "MSK calculates and publishes the lag metrics. The consumer application doesn't publish them.",
+        "D": "A group with no backlog reports a lag near 0. It doesn't lose the metric."
+      }
+    },
+    {
+      "id": "d4c-018",
+      "domain": 4,
+      "topic": "Finding integration errors in an HTTP API",
+      "question": "An Amazon API Gateway HTTP API sends requests to AWS Lambda functions. After a release, one route returns {\"message\":\"Internal Server Error\"} with status 500. The function behind the route shows no invocations at that time. An engineer looks for execution logs for the stage but finds none. Access logging is on, with only the request ID, route and status in the log format.\n\nWhat is the best way to find the cause?",
+      "options": {
+        "A": "Turn on execution logging at INFO level for the stage, and give API Gateway an account-level CloudWatch role.",
+        "B": "Add $context.integrationErrorMessage to the access log format of the stage, and send the request again.",
+        "C": "Turn on X-Ray active tracing for the HTTP API stage, and look for the failed segment in the trace map.",
+        "D": "Set the Lambda function's application log level to DEBUG, and search its log group for the request ID."
+      },
+      "correct": [
+        "B"
+      ],
+      "choose": 1,
+      "explanation": "HTTP APIs offer only access logs. The variable $context.integrationErrorMessage holds the reason why API Gateway could not use the integration, for example missing permission to invoke the function. That error happens before Lambda runs, so only API Gateway can report it.",
+      "whyWrong": {
+        "A": "HTTP APIs don't support execution logs. This setting exists only for REST and WebSocket APIs.",
+        "C": "HTTP APIs don't support X-Ray tracing. That is a REST API feature.",
+        "D": "The function was never invoked, so it can't write anything to its log."
+      }
+    },
+    {
+      "id": "d4c-019",
+      "domain": 4,
+      "topic": "Reducing API Gateway log volume and exposure",
+      "question": "An Amazon API Gateway REST API gets 400 million requests per month. The production stage has execution logging at INFO level with data tracing on, which produces 5 TB of CloudWatch Logs data per month. An audit found customer addresses in these logs. The operations team needs one record per request with caller IP, route, status, latency and error text. It also needs details about failed requests, but no request or response bodies.\n\nWhich TWO changes meet these requirements? (Choose TWO.)",
+      "options": {
+        "A": "Turn on access logging for the stage with a JSON format that has only the needed $context fields.",
+        "B": "Keep the current logging, and add a CloudWatch Logs data protection policy that masks addresses in the log group.",
+        "C": "Turn off data tracing, and set the execution logging level of the stage to ERROR.",
+        "D": "Move the execution log group to the Essentials log class to cut the cost of ingestion.",
+        "E": "Reduce the retention of the execution log group to 1 day, and export it to Amazon S3 every night."
+      },
+      "correct": [
+        "A",
+        "C"
+      ],
+      "choose": 2,
+      "explanation": "Data tracing logs full requests and responses, which is the source of both the volume and the customer data. AWS doesn't recommend it for production. Access logs give one small record per request with exactly the chosen fields, and ERROR-level execution logs still explain failures.",
+      "whyWrong": {
+        "B": "Masking hides the data from most readers, but the full payloads are still ingested and paid for.",
+        "D": "It lowers the price per GB, but the bodies with customer data are still logged. The class of an existing log group can't be changed either.",
+        "E": "Ingestion is the main cost and stays the same. The customer data would now be stored in two places."
+      }
+    },
+    {
+      "id": "d4c-020",
+      "domain": 4,
+      "topic": "Load balancer access logs rejected by bucket encryption",
+      "question": "A DevOps engineer turns on access logs for an Application Load Balancer in eu-west-1. The request fails with \"Access Denied for bucket: alb-logs-prod. Please check S3bucket permission\". The bucket is in eu-west-1. Its policy lets the principal logdelivery.elasticloadbalancing.amazonaws.com call s3:PutObject on the correct prefix and account ID path. Block Public Access is on. The default encryption of the bucket is SSE-KMS with a customer managed key, as in the company's bucket template.\n\nWhat should the engineer do?",
+      "options": {
+        "A": "Allow the log delivery service principal to use kms:GenerateDataKey in the policy of the customer managed key.",
+        "B": "Turn off Block Public Access for the bucket, because the log delivery service writes from outside the account.",
+        "C": "Replace the service principal in the bucket policy with the ARN of the load balancer's service-linked role.",
+        "D": "Change the default encryption of this bucket to SSE-S3."
+      },
+      "correct": [
+        "D"
+      ],
+      "choose": 1,
+      "explanation": "The only server-side encryption option that ALB access logs support on the bucket is SSE-S3. A bucket with SSE-KMS default encryption causes the access check to fail even when the bucket policy is correct.",
+      "whyWrong": {
+        "A": "This helps for services that support SSE-KMS delivery. Application Load Balancer access logs support only SSE-S3.",
+        "B": "A bucket policy for an AWS service principal isn't public, so Block Public Access doesn't stop it.",
+        "C": "Access logs are written by the log delivery service principal, not by the service-linked role."
+      }
+    }
+  ]
+}

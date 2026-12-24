@@ -1,0 +1,565 @@
+{
+  "title": "Domain 1 drill C2 – 25 questions",
+  "questions": [
+    {
+      "id": "d1c-026",
+      "domain": 1,
+      "topic": "Maintenance branches for supported product versions",
+      "question": "A company sells software that customers install in their own AWS accounts. Development is trunk-based, and a new minor version is released from main every month. Contracts require security fixes for the last three minor versions, and customers must not receive new features in a security fix.\n\nA flaw was found that affects versions 7.4, 7.5 and 7.6. The main branch already has many features for 7.7.\n\nWhich release approach meets the contract requirements?",
+      "options": {
+        "A": "Fix the flaw on main first. Cherry-pick the fix to a release branch for each supported version, created from its release tag, and tag 7.4.x, 7.5.x and 7.6.x patch releases that are built by the same pipeline.",
+        "B": "Fix the flaw on main, release version 7.7 earlier than planned, and ask the customers on versions 7.4, 7.5 and 7.6 to upgrade to get the security fix.",
+        "C": "Fix the flaw on the 7.4 release branch, merge that branch into 7.5, then into 7.6 and finally into main, and move the three existing release tags to the new commits.",
+        "D": "Turn off the new features on main with feature flags, and publish the same build of main three times, under a patch version number for each supported version."
+      },
+      "correct": [
+        "A"
+      ],
+      "choose": 1,
+      "explanation": "When several versions are supported, short release branches from the release tags let you ship a fix without the new features on main. Fixing main first and then cherry-picking makes sure that the next version also has the fix. New patch numbers keep the old tags unchanged.",
+      "whyWrong": {
+        "B": "Customers would get new features together with the security fix, which the contracts don't allow.",
+        "C": "Moving published tags changes what a version means. Merging whole branches forward can also bring in unwanted changes, and the fix could be lost on the way to main.",
+        "D": "The new code would still be shipped to customers, only hidden, and the three patches wouldn't be based on the versions that customers have."
+      }
+    },
+    {
+      "id": "d1c-027",
+      "domain": 1,
+      "topic": "One image tag for a mixed-architecture cluster",
+      "question": "An Amazon EKS cluster has x86_64 node groups and is adding AWS Graviton (arm64) node groups. The pipeline builds one image for each service on x86_64. After some pods were scheduled on the new nodes, they failed with \"exec format error\".\n\nThe team wants the scheduler to be free to place any pod on either type of node. Each service must keep one Deployment manifest with one image reference per release.\n\nWhich solution meets these requirements?",
+      "options": {
+        "A": "Build the image natively for each architecture, push both images to Amazon ECR, and create and push a manifest list under the release tag that refers to both. Use that tag or its digest in the Deployment.",
+        "B": "Build and push two images with the tag suffixes -amd64 and -arm64, and create two Deployments for each service, each with a nodeSelector on the kubernetes.io/arch label and its own image reference.",
+        "C": "Push the arm64 image to the same repository with the same release tag after the x86_64 image, because Amazon ECR keeps one image for each architecture under a tag.",
+        "D": "Keep the x86_64 image and add a taint to the Graviton nodes, with a matching toleration in the pods that are known to run without native code dependencies."
+      },
+      "correct": [
+        "A"
+      ],
+      "choose": 1,
+      "explanation": "A manifest list (image index) is one tag that points to an image for each architecture. When a node pulls it, the container runtime picks the image that matches the node. The team keeps one Deployment and one reference, and pods can run on both types of node.",
+      "whyWrong": {
+        "B": "It would run, but each service would have two Deployments and two image references, and the scheduler couldn't choose the node type freely.",
+        "C": "A tag points to one manifest. The second push moves the tag to the arm64 image, and pods on x86_64 nodes would then fail.",
+        "D": "An x86_64 image doesn't run on arm64 whatever language the application uses, because its base binaries are for x86_64."
+      }
+    },
+    {
+      "id": "d1c-028",
+      "domain": 1,
+      "topic": "Runtime configuration for a front-end bundle",
+      "question": "A pipeline deploys a React application to Amazon S3 and Amazon CloudFront in a staging and a production account. The API URL and the analytics ID are written into the JavaScript bundle at build time from environment variables, so the pipeline builds the application twice, once for each environment.\n\nLast week a package was updated between the two builds. The production bundle had a bug that staging didn't have. The company wants the files that were tested in staging to be the files that are released.\n\nWhich solution meets this requirement?",
+      "options": {
+        "A": "Keep the two builds, but run them in parallel at the start of the pipeline from the same commit, and store both bundles as pipeline artifacts until they are deployed.",
+        "B": "Keep the two builds, and add a lock file and a CodeArtifact repository so that both builds install the same versions of all packages from the same source.",
+        "C": "Build once with the staging values, and have the production deploy stage replace the API URL and analytics ID in the minified JavaScript files with a search and replace script.",
+        "D": "Build the bundle once, and have the application load a small config.json file at startup. The deploy stage writes this file for each environment, next to the same bundle."
+      },
+      "correct": [
+        "D"
+      ],
+      "choose": 1,
+      "explanation": "An artifact should be built once and promoted unchanged, with the configuration kept outside it. When the application reads its settings at startup, the same bundle works in every environment, and only a small file is different. The file should have a short cache lifetime.",
+      "whyWrong": {
+        "A": "The builds are still separate, so the bundle released to production is never the one that was tested in staging.",
+        "B": "This lowers the risk of a difference, but the released files are still not the tested files.",
+        "C": "The script changes the tested files, which breaks integrity hashes and may alter code by accident."
+      }
+    },
+    {
+      "id": "d1c-029",
+      "domain": 1,
+      "topic": "Adding a release tag without rebuilding",
+      "question": "A pipeline builds a 6 GB container image for each merge, tags it with the commit SHA and pushes it to Amazon ECR. After several days of tests, a product owner may approve one of the images as a release. The approved image must then also have a version tag such as 5.8.0, and it must be the same image that was tested, with the same digest.\n\nThe approval job runs in a small AWS Lambda function that has no Docker engine and little temporary storage. The repository has tag immutability turned on.\n\nWhich approach should the DevOps engineer use?",
+      "options": {
+        "A": "Start a CodeBuild project that checks out the approved commit, runs docker build with the release version as a build argument, and pushes the new image.",
+        "B": "Read the image manifest for the commit SHA tag with BatchGetImage, and write the same manifest back with PutImage and the new version tag.",
+        "C": "Turn off tag immutability for a short time, rename the commit SHA tag to the version number, and then turn tag immutability on again for the repository.",
+        "D": "Create a second repository for releases, and add a replication rule that copies an image to it when the product owner approves the version in the console."
+      },
+      "correct": [
+        "B"
+      ],
+      "choose": 1,
+      "explanation": "In ECR a tag is a pointer to a manifest. Putting the same manifest with a new tag adds the tag without moving any layers, so it is fast, needs no Docker engine and keeps the digest. Tag immutability only prevents an existing tag from being moved to another image.",
+      "whyWrong": {
+        "A": "A rebuild creates a different image with a different digest, so the released image isn't the one that was tested.",
+        "C": "ECR has no rename operation, and removing the SHA tag loses the link to the commit. Immutability doesn't stop a new tag from being added.",
+        "D": "Replication runs when an image is pushed, not on approval, and it can't change the repository name or the tag."
+      }
+    },
+    {
+      "id": "d1c-030",
+      "domain": 1,
+      "topic": "ECS blue/green for services without a load balancer endpoint",
+      "question": "An internal pricing service runs on Amazon ECS with AWS Fargate. Other ECS services call it by a short name through Amazon ECS Service Connect. It has no load balancer. The team wants blue/green releases for it: the new version must be tested with special test requests before it gets production traffic, and it must be possible to go back quickly.\n\nAn engineer tried to set up AWS CodeDeploy, but the deployment group needs a load balancer. The team doesn't want to add one.\n\nWhich solution meets these requirements?",
+      "options": {
+        "A": "Use the ECS deployment controller with rolling updates, set the minimum healthy percent to 100 and the maximum percent to 200, and turn on the deployment circuit breaker with automatic rollback.",
+        "B": "Create a second ECS service for the new version with another Service Connect name, and update the name in the configuration of all client services after the tests.",
+        "C": "Use the ECS deployment controller with the BLUE_GREEN strategy, and configure Service Connect test traffic rules so that requests with a chosen header go to the new version.",
+        "D": "Use the EXTERNAL deployment controller with AWS CodeDeploy, and register the task IP addresses of both versions in an AWS Cloud Map namespace with weighted records."
+      },
+      "correct": [
+        "C"
+      ],
+      "choose": 1,
+      "explanation": "Amazon ECS has built-in blue/green deployments that work with Service Connect as well as with load balancers. Service Connect routes requests with a test header to the green tasks, while other requests go to blue. ECS shifts production traffic later and keeps blue during the bake time for a fast rollback.",
+      "whyWrong": {
+        "A": "A rolling update sends production requests to new tasks as soon as they're healthy. There is no separate test traffic.",
+        "B": "Every release would mean a change and a redeployment of all clients, and going back would need the same again.",
+        "D": "CodeDeploy doesn't manage services with the EXTERNAL controller. This would be a custom solution with DNS caching problems."
+      }
+    },
+    {
+      "id": "d1c-031",
+      "domain": 1,
+      "topic": "Promoting tested images to a production registry",
+      "question": "A company keeps development and production in separate AWS accounts. Developers can push to Amazon ECR in the development account. Security rules say that production workloads may pull only from the ECR registry in the production account, and that this registry may contain only images that have passed all tests. About 200 images a day are built, and around 8 are released.\n\nThe production image must have the same digest as the tested image.\n\nWhich solution meets these requirements?",
+      "options": {
+        "A": "Configure ECR cross-account replication from the development registry to the production registry, with a repository filter for each application.",
+        "B": "Grant the production account pull access in the development repositories, and make the production task definitions refer to images by the digest that the test stage recorded.",
+        "C": "After the tests pass, run a pipeline step that assumes a narrowly scoped role in the production account and copies the image from registry to registry by digest.",
+        "D": "Trigger a second build in the production account from the same Git commit after the tests pass, and push the result to the production registry."
+      },
+      "correct": [
+        "C"
+      ],
+      "choose": 1,
+      "explanation": "A copy between registries moves the existing manifest and layers, so the digest stays the same. Because the pipeline does it only after the tests, the production registry holds only approved images. A dedicated role limits who can write there.",
+      "whyWrong": {
+        "A": "Replication copies every pushed image that matches the filter, so about 190 untested images a day would also reach production.",
+        "B": "Production would still pull from the development registry, which the security rules forbid.",
+        "D": "A second build isn't guaranteed to give the same layers, so the digest would differ from the image that was tested."
+      }
+    },
+    {
+      "id": "d1c-032",
+      "domain": 1,
+      "topic": "Pause hooks for external approval in ECS deployments",
+      "question": "A bank uses the built-in Amazon ECS blue/green deployment strategy with an Application Load Balancer and a test listener. After the new version receives test traffic, a separate change management system runs its own checks, and a person approves or rejects the change there. This can take up to 6 hours. If no decision comes within 8 hours, the deployment must be rolled back.\n\nThe change management system can call AWS APIs. The team doesn't want to write or run code that keeps checking for the decision.\n\nWhich solution meets these requirements?",
+      "options": {
+        "A": "Add a Lambda hook at the POST_TEST_TRAFFIC_SHIFT stage that returns IN_PROGRESS until it finds the decision in an Amazon DynamoDB table that the change management system updates.",
+        "B": "Add a pause hook at the POST_TEST_TRAFFIC_SHIFT stage with a timeout of 480 minutes and the timeout action ROLLBACK, and have the change system call ContinueServiceDeployment.",
+        "C": "Set the bake time of the deployment to 480 minutes, and have the change management system stop the deployment if the change is rejected during that time.",
+        "D": "Set the health check grace period of the service to 480 minutes, so that the new tasks aren't sent production traffic until the change system marks them as healthy."
+      },
+      "correct": [
+        "B"
+      ],
+      "choose": 1,
+      "explanation": "A pause hook stops the deployment at a lifecycle stage until ContinueServiceDeployment is called with CONTINUE or ROLLBACK, or until the timeout. POST_TEST_TRAFFIC_SHIFT comes before production traffic is moved. The timeout action covers the case in which nobody decides.",
+      "whyWrong": {
+        "A": "This can work, but the team would have to write and run a function that checks for the decision again and again.",
+        "C": "The bake time starts after production traffic has moved. Customers would use the new version before it was approved.",
+        "D": "The grace period only tells ECS to ignore failed health checks for a time. It isn't an approval step and doesn't hold back the traffic shift."
+      }
+    },
+    {
+      "id": "d1c-033",
+      "domain": 1,
+      "topic": "ECR managed signing for all pushed images",
+      "question": "A company has 120 Amazon ECR repositories in one account. Images are pushed by CodeBuild, GitHub Actions and a Jenkins server, each with its own IAM role. A new rule says that every image in repositories that start with prod/ must be signed when it is pushed. The security team wants to manage signing centrally, and doesn't want to install or maintain signing tools in three CI systems.\n\nWhich TWO actions meet these requirements? (Choose TWO.)",
+      "options": {
+        "A": "Create an AWS Signer signing profile, and add an ECR managed signing rule that uses it with a repository filter for prod/.",
+        "B": "Give each of the CI roles that push images permission to use the signing profile, including signer:SignPayload.",
+        "C": "Install the Notation CLI and the AWS Signer plugin on all CI systems, and add a signing step after each docker push command.",
+        "D": "Create an asymmetric AWS KMS key for signing, and select it in the encryption settings of the 120 repositories.",
+        "E": "Turn on tag immutability and ECR enhanced scanning for the prod/ repositories, so that ECR attests the origin of every image."
+      },
+      "correct": [
+        "A",
+        "B"
+      ],
+      "choose": 2,
+      "explanation": "With ECR managed signing, ECR signs images as they are pushed, using an AWS Signer profile. Rules can be limited with repository filters. ECR signs with the identity of the principal that pushes, so each CI role also needs permission to use the signing profile.",
+      "whyWrong": {
+        "C": "This also signs images, but it needs tools in all three CI systems, which the company wants to avoid.",
+        "D": "The encryption settings of a repository protect images at rest. They don't sign images.",
+        "E": "Immutable tags and scans are useful, but neither creates a signature that proves who built an image."
+      }
+    },
+    {
+      "id": "d1c-034",
+      "domain": 1,
+      "topic": "CloudWatch alarm rollback for ECS rolling updates",
+      "question": "An Amazon ECS service uses rolling updates with the ECS deployment controller. The deployment circuit breaker with rollback is on. A recent release passed all container and load balancer health checks, but about 20% of the requests returned HTTP 500 because of a bug in one API path. The deployment completed, and an engineer had to roll it back by hand 40 minutes later.\n\nThe team already has a CloudWatch alarm on the target group's HTTP 5xx rate. It wants an automatic rollback in this case, and wants to keep rolling updates.\n\nWhich solution meets these requirements with the LEAST effort?",
+      "options": {
+        "A": "Add the alarm to the alarms section of the service's deployment configuration, with alarms enabled and rollback set to true.",
+        "B": "Lower the failure threshold of the deployment circuit breaker, so that a smaller number of failed tasks is enough to start the rollback of a release.",
+        "C": "Change the health check path to the API path that failed, so that the load balancer replaces the tasks that return errors on it.",
+        "D": "Create an EventBridge rule for the alarm that invokes a Lambda function, which finds the previous task definition revision and calls UpdateService with it."
+      },
+      "correct": [
+        "A"
+      ],
+      "choose": 1,
+      "explanation": "The circuit breaker sees only tasks that don't become healthy. Deployment alarms make ECS watch CloudWatch alarms during the deployment and a bake time after it. If an alarm goes off, ECS fails the deployment and, with rollback on, returns to the last completed one. Both methods can be used together.",
+      "whyWrong": {
+        "B": "The circuit breaker counts tasks that fail to start or fail health checks. These tasks were healthy, so no threshold would help.",
+        "C": "This covers just one known path. The next bug may be in another one, and a deep health check can remove healthy tasks when a dependency fails.",
+        "D": "It would work, but it's custom code for a function that ECS deployments already have."
+      }
+    },
+    {
+      "id": "d1c-035",
+      "domain": 1,
+      "topic": "Registry cache for multi-stage image builds",
+      "question": "A team builds container images on short-lived CI runners that start with an empty disk. The Dockerfile has two stages: a builder stage that compiles C++ dependencies for 18 minutes, and a small runtime stage that copies the result. The dependencies change about once a month.\n\nAn engineer added a registry cache in Amazon ECR to docker buildx build with --cache-to type=registry,mode=min and a matching --cache-from. The push of the cache works, but every build still compiles the dependencies.\n\nWhich change will fix the problem?",
+      "options": {
+        "A": "Add the --no-cache-filter option for the builder stage, so that its layers are exported to the registry separately from the layers of the runtime stage.",
+        "B": "Merge the two stages into one, so that all of the layers are part of the final image, and pull the last image before each build to fill the local cache.",
+        "C": "Turn on ECR pull through cache for the repository, so that the layers of the builder stage are kept close to the runners between the monthly dependency changes.",
+        "D": "Set mode=max in the --cache-to option, and keep image-manifest=true and oci-mediatypes=true so that the cache is stored in a format that ECR accepts."
+      },
+      "correct": [
+        "D"
+      ],
+      "choose": 1,
+      "explanation": "With mode=min, BuildKit exports only the layers that are in the final image. The builder stage isn't in the final image, so its expensive layers are never cached. mode=max exports the layers of all stages, and new runners can then reuse the compiled dependencies.",
+      "whyWrong": {
+        "A": "This option tells the builder to ignore the cache for the stage, so the dependencies would always be compiled.",
+        "B": "It could bring the cache back, but the compilers and source files would stay in the runtime image, making it larger and less secure.",
+        "C": "Pull through cache stores images from upstream registries. It has nothing to do with build cache layers."
+      }
+    },
+    {
+      "id": "d1c-036",
+      "domain": 1,
+      "topic": "ECS deployment limits for a single-task consumer",
+      "question": "An Amazon ECS service on AWS Fargate runs one task that reads from a partner's feed and writes to a database. The partner allows only one connection at a time. If two copies run together, records are processed twice. The service has a desired count of 1 and default deployment settings.\n\nDuring each deployment, duplicate records appear for about a minute. A gap in processing of a few minutes is acceptable, because the feed can be read again from the last position.\n\nWhich change solves the problem with the LEAST effort?",
+      "options": {
+        "A": "Set minimumHealthyPercent to 100 and maximumPercent to 200, and add a container health check that fails while another task is running.",
+        "B": "Change the service to the DAEMON scheduling strategy, so that ECS runs exactly one copy of the task at any time.",
+        "C": "Turn on the deployment circuit breaker with rollback, so that the new task is stopped when a second connection to the feed is refused.",
+        "D": "Set minimumHealthyPercent to 0 and maximumPercent to 100 in the service's deployment configuration."
+      },
+      "correct": [
+        "D"
+      ],
+      "choose": 1,
+      "explanation": "With the default values of 100 and 200, ECS starts the new task before it stops the old one. A maximum of 100% stops ECS from running more than the desired one task in a deployment, and a minimum of 0% lets it stop the old task first. The short gap is the accepted cost.",
+      "whyWrong": {
+        "A": "These values are the defaults and are the cause of the overlap, because the new task starts before the old one stops.",
+        "B": "DAEMON runs one task on each container instance and isn't supported on Fargate.",
+        "C": "The circuit breaker reacts to failed tasks. It doesn't stop the old and the new task from running at the same time."
+      }
+    },
+    {
+      "id": "d1c-037",
+      "domain": 1,
+      "topic": "Dockerfile structure for faster and smaller builds",
+      "question": "A Node.js service has this Dockerfile order: start from a full node image, COPY the whole source tree, run npm ci (which includes development dependencies), run the TypeScript build, and start the server. The image is 1.9 GB. A one-line code change makes the build install all packages again, although a Docker layer cache is available. Security scans also report many findings in compilers and test tools that aren't used at run time.\n\nWhich TWO changes should the DevOps engineer make? (Choose TWO.)",
+      "options": {
+        "A": "Combine the COPY, npm ci and build commands into one RUN instruction, so that the image has fewer layers to pull.",
+        "B": "Add a final RUN instruction that deletes the compilers, the source files and the development dependencies from the image.",
+        "C": "Copy package.json and package-lock.json and run npm ci before copying the rest of the source code.",
+        "D": "Use a multi-stage build that compiles in one stage, and copy only the compiled code and production dependencies to a slim runtime stage.",
+        "E": "Compress the image layers with zstd at the highest level, and raise the memory of the build environment."
+      },
+      "correct": [
+        "C",
+        "D"
+      ],
+      "choose": 2,
+      "explanation": "Docker reuses a layer until one of its inputs changes. Installing dependencies before copying the source keeps that layer valid when only code changes. A multi-stage build leaves compilers and test tools behind in the build stage, which makes the image smaller and removes the unused packages that scanners report.",
+      "whyWrong": {
+        "A": "One large layer is rebuilt after any code change, so the packages would still be installed each time.",
+        "B": "Files deleted in a later layer are still stored in the earlier layers, so the image doesn't get smaller.",
+        "E": "Better compression makes the download smaller, but the packages are still reinstalled and the unused tools are still there."
+      }
+    },
+    {
+      "id": "d1c-038",
+      "domain": 1,
+      "topic": "ECS image digest pinning for reused tags",
+      "question": "A team runs an Amazon ECS service on AWS Fargate. Its task definition uses the image tag stable. The team pushes a fixed image to Amazon ECR under the same tag and expects tasks to pick it up over time. A day later, auto scaling added 10 tasks, but all of them still run the old code, although the tag stable points to the new image.\n\nThe task definition uses the default settings. The team needs the fix in production now, and wants to understand this behavior.\n\nWhat should the DevOps engineer do?",
+      "options": {
+        "A": "Start a new deployment of the service with the force new deployment option. ECS resolved the tag to a digest in the last deployment, and it uses that digest for all tasks until the next one.",
+        "B": "Restart the 10 new tasks, because Fargate had cached the old image layers on its hosts, and replaced tasks will get the current image from Amazon ECR.",
+        "C": "Turn on tag immutability for the repository and push the image with the tag stable again, because ECR ignores a tag that has been used more than once.",
+        "D": "Wait until the ECR lifecycle policy removes the old image, because ECS uses the oldest image that has a matching tag until it is deleted."
+      },
+      "correct": [
+        "A"
+      ],
+      "choose": 1,
+      "explanation": "By default, ECS version consistency resolves an image tag to a digest when a deployment starts, and uses that digest for every task of the deployment, including tasks that are added by scaling. All tasks then run the same image. A new deployment resolves the tag again. Unique tags for each release avoid the confusion.",
+      "whyWrong": {
+        "B": "Replacement tasks in the same deployment use the same saved digest, so they'd run the old image again.",
+        "C": "ECR moves a mutable tag as expected. With immutability turned on, the second push with the same tag would be rejected.",
+        "D": "ECS doesn't choose images by age. If the old image is removed, new tasks fail to start, because their digest no longer exists."
+      }
+    },
+    {
+      "id": "d1c-039",
+      "domain": 1,
+      "topic": "Lazy loading of large images on Fargate",
+      "question": "A data science team runs an Amazon ECS service on AWS Fargate (Linux, platform version 1.4.0). The container image is 4 GB compressed and is stored in Amazon ECR with gzip layers. Scaling out is slow, because about 80 seconds of each task start is spent downloading the image. The application needs less than 10% of the files to start serving. The team has already removed all of the files that it can.\n\nThe team must stay on Fargate and doesn't want to pay for idle tasks.\n\nWhich solution reduces the task start time?",
+      "options": {
+        "A": "Set ECS_IMAGE_PULL_BEHAVIOR to prefer-cached in the task definition, so that Fargate reuses layers that earlier tasks downloaded.",
+        "B": "Recompress the image layers with zstd at a high level, and push the image to ECR again so that Fargate can start it lazily.",
+        "C": "Generate a Seekable OCI (SOCI) index for the image in the pipeline and push it with the image to Amazon ECR.",
+        "D": "Add an interface VPC endpoint for Amazon ECR in every subnet, so that Fargate can start containers before their images are downloaded."
+      },
+      "correct": [
+        "C"
+      ],
+      "choose": 1,
+      "explanation": "When an image has a SOCI index, Fargate on Linux platform version 1.4.0 can start the container after fetching only what it needs and load the rest in the background. AWS suggests it for images over about 250 MiB compressed. It fits here because only a small part of the image is needed at the start.",
+      "whyWrong": {
+        "A": "This is an agent setting for ECS on EC2 instances that you manage. Fargate tasks don't share an image cache that you can control.",
+        "B": "Smaller layers can shorten the download, but the whole image is still pulled first. Lazy loading with SOCI doesn't support zstd layers.",
+        "D": "Endpoints give a private network path. They don't let a container start before its image has been pulled."
+      }
+    },
+    {
+      "id": "d1c-040",
+      "domain": 1,
+      "topic": "Consumer-driven contract tests between services",
+      "question": "A company has 14 microservices owned by different teams, each with its own pipeline. Several times, a team renamed or removed a field in its API response. All of its own tests passed, but other services failed in production. The company tried a full end-to-end test environment with all 14 services. The tests take 90 minutes, fail often for unrelated reasons, and block independent releases.\n\nThe company wants to find breaking API changes before deployment, and wants teams to keep releasing independently.\n\nWhich solution meets these requirements?",
+      "options": {
+        "A": "Have each provider add more unit tests for its own response classes, and require 95% code coverage as a condition in its pipeline.",
+        "B": "Have each consumer publish a contract with the requests and response fields that it uses, and verify all consumer contracts in the provider's pipeline before it deploys.",
+        "C": "Run the end-to-end suite every night instead of in each pipeline, and let the teams release during the day if the last run was successful.",
+        "D": "Deploy all 14 services together from one shared pipeline, so that the versions that were tested together are always released together."
+      },
+      "correct": [
+        "B"
+      ],
+      "choose": 1,
+      "explanation": "A contract test checks only what consumers really use from an API. The provider runs the contracts of all consumers against its new version in its own pipeline, without the other services running. A removed field fails the provider's build in minutes, and each team can still release alone.",
+      "whyWrong": {
+        "A": "The provider's own tests pass after a rename because they're changed with the code. They don't show what the consumers rely on.",
+        "C": "Breaking changes made during the day would reach production before the next nightly run.",
+        "D": "This would keep the versions in step, but the teams could no longer release independently."
+      }
+    },
+    {
+      "id": "d1c-041",
+      "domain": 1,
+      "topic": "Lambda dependencies above the zip size limit",
+      "question": "A team is moving a document classification job to AWS Lambda. The function uses a Python runtime with scientific libraries and a model file. The unzipped package is 1.8 GB. The team tried to split the libraries over several Lambda layers, but the deployment fails with an error that the unzipped size is too large.\n\nThe function runs a few hundred times a day. The team already has a pipeline that builds and scans container images. It wants to keep the libraries versioned together with the code, and wants no extra infrastructure to look after.\n\nWhich solution meets these requirements?",
+      "options": {
+        "A": "Upload the zip file to Amazon S3 and refer to it from the function, because the larger unzipped limit applies to packages that are deployed from Amazon S3.",
+        "B": "Package the function, its libraries and the model as a container image that implements the Lambda runtime API, and deploy the function from Amazon ECR.",
+        "C": "Put the libraries on an Amazon EFS file system, mount it in the function through a VPC, and update the files on it with a separate deployment job.",
+        "D": "Ask for a quota increase for the unzipped size of the deployment package, and spread the libraries over the five layers that a function can use."
+      },
+      "correct": [
+        "B"
+      ],
+      "choose": 1,
+      "explanation": "A zip-based function, including all of its layers, can't be larger than 250 MB unzipped. A container image can be up to 10 GB. The image holds code, libraries and model as one version, and the team can reuse the pipeline it has for images.",
+      "whyWrong": {
+        "A": "Using S3 only helps with the size limit for direct uploads of the zip file. The unzipped limit of 250 MB doesn't change.",
+        "C": "It would work technically, but it adds a VPC and a file system to manage, and the libraries are no longer versioned with the code.",
+        "D": "This quota can't be increased, and the layers count toward the same 250 MB total."
+      }
+    },
+    {
+      "id": "d1c-042",
+      "domain": 1,
+      "topic": "Rebalancing a slow pipeline test strategy",
+      "question": "A pipeline runs these steps in order for each commit: build, deploy to a test environment, 1,400 browser-based end-to-end tests (70 minutes), 300 unit tests (1 minute), and deploy to production. Developers often learn about a simple logic error after more than an hour. Most of the end-to-end tests check business rules, such as discount calculations, through the user interface, and around 3% fail at random.\n\nThe team wants fast feedback and must keep confidence in the critical user journeys.\n\nWhich TWO changes should the team make? (Choose TWO.)",
+      "options": {
+        "A": "Run the unit tests and static checks right after the build, before anything is deployed, and stop the pipeline if they fail.",
+        "B": "Run the full end-to-end suite only after the production deployment, and use the results to decide on a rollback.",
+        "C": "Repeat each failed end-to-end test up to five times, and mark the step as successful if one of the attempts passes.",
+        "D": "Remove the unit tests, because the end-to-end tests already cover the same rules, and use the time that is saved to add more browser tests.",
+        "E": "Move the business rule checks to unit and integration tests, and keep a small set of end-to-end tests for the critical user journeys."
+      },
+      "correct": [
+        "A",
+        "E"
+      ],
+      "choose": 2,
+      "explanation": "Tests should run in order of speed and cost, so that cheap tests fail first. Rules such as discounts can be checked in milliseconds without a browser. A few end-to-end tests are still useful to prove that the main journeys work.",
+      "whyWrong": {
+        "B": "Customers would be affected before the errors are found, and more than an hour would still pass before the feedback.",
+        "C": "Retries make the suite even slower and can hide real errors that occur only sometimes.",
+        "D": "The unit tests take one minute and give the fastest feedback. Removing them makes the problem worse."
+      }
+    },
+    {
+      "id": "d1c-043",
+      "domain": 1,
+      "topic": "Sharing Lambda layers across an organization",
+      "question": "A platform team publishes a Lambda layer with a monitoring agent from a shared services account. Functions in about 150 accounts of the same AWS organization must use it. New accounts must get access without extra work, and accounts outside the organization must have none. The layer gets a new version every two weeks.\n\nAt present, a script adds one permission statement per account, and it regularly misses new accounts.\n\nWhich TWO actions should the platform team take? (Choose TWO.)",
+      "options": {
+        "A": "Set the permission once on the layer without a version number, so that all future versions inherit the same access.",
+        "B": "Use add-layer-version-permission with the principal * and the organization ID, to allow lambda:GetLayerVersion to the whole organization.",
+        "C": "Add the permission step to the pipeline that publishes the layer, so that it runs for every new layer version.",
+        "D": "Share the layer with the organization by creating a resource share in AWS Resource Access Manager and turning on sharing with AWS Organizations.",
+        "E": "Attach a service control policy to the organization root that allows lambda:GetLayerVersion on the ARN of the layer."
+      },
+      "correct": [
+        "B",
+        "C"
+      ],
+      "choose": 2,
+      "explanation": "A layer version has its own resource-based policy, which can grant access to a whole organization by its ID. This covers new accounts automatically and keeps others out. Because the policy applies to only one version, the publishing pipeline must add it each time.",
+      "whyWrong": {
+        "A": "Layer permissions belong to one version. A statement on one version isn't inherited by the next one.",
+        "D": "Lambda layers are shared with resource-based policies on the layer version, not with AWS RAM.",
+        "E": "SCPs never grant permissions. The layer version must still have a policy that lets other accounts use it."
+      }
+    },
+    {
+      "id": "d1c-044",
+      "domain": 1,
+      "topic": "Splitting a test suite across CodeBuild environments",
+      "question": "An AWS CodeBuild project runs 900 independent integration test files one after the other in 48 minutes. Using a larger compute type made no real difference, because each test mostly waits for network calls. The test framework can't run the tests in parallel in one environment without conflicts on local ports and files.\n\nThe team wants to finish in about 10 minutes. It doesn't want to keep lists of which tests run where, because test files are added every week.\n\nWhich solution meets these requirements?",
+      "options": {
+        "A": "Use a batch build with a build-list of five builds, and give each build an environment variable that names the test directories it should run.",
+        "B": "Turn on Amazon S3 caching for the project, and save the results of tests that have passed, so that later builds run only the tests that failed before.",
+        "C": "Raise the concurrent build limit of the project to 5, so that CodeBuild divides the test files of one build between five environments automatically.",
+        "D": "Use a batch build with build-fanout and a parallelism of 5 or more, and run the tests with the codebuild-tests-run command, which divides the test files between the environments."
+      },
+      "correct": [
+        "D"
+      ],
+      "choose": 1,
+      "explanation": "With build-fanout, a batch build starts several identical environments. The codebuild-tests-run command gives each one a share of the test files, so new files are included automatically. Separate environments also avoid the conflicts on ports and files.",
+      "whyWrong": {
+        "A": "It runs in parallel, but somebody has to maintain the lists and balance them when test files are added.",
+        "B": "A cache of old results doesn't prove that the new code works, and CodeBuild has no such function.",
+        "C": "The limit controls how many separate builds can run at once. It doesn't split the work of one build."
+      }
+    },
+    {
+      "id": "d1c-045",
+      "domain": 1,
+      "topic": "Image Builder pipelines for container base images",
+      "question": "A platform team uses EC2 Image Builder to create hardened AMIs. Its hardening and test steps are written as Image Builder components. Forty application teams now need a hardened Linux container base image as well, in Amazon ECR in two Regions. It should be rebuilt on a weekly schedule, but only if the parent image or a component has changed, and it must be tested before it is distributed.\n\nThe team wants to reuse its present components and doesn't want to maintain another build system.\n\nWhich solution meets these requirements?",
+      "options": {
+        "A": "Create an Image Builder container recipe with the parent image and the present components, a target ECR repository and distribution settings for both Regions. Schedule the pipeline to run only when dependency updates are available.",
+        "B": "Launch an instance from the hardened AMI every week, export its root volume as a tar file, turn it into an image with docker import, and push it to ECR in both Regions.",
+        "C": "Rewrite the components as shell scripts, and run them from a Dockerfile in an AWS CodeBuild project that an EventBridge schedule starts every week.",
+        "D": "Add the ECR repositories to the distribution settings of the present AMI pipeline, so that it creates both an AMI and a container image from the same image recipe."
+      },
+      "correct": [
+        "A"
+      ],
+      "choose": 1,
+      "explanation": "Image Builder can build container images as well as AMIs. A container recipe uses a Dockerfile template with the same type of components, runs the tests and pushes the result to ECR. The schedule can be set to start a build only if there are updates to the parent image or components.",
+      "whyWrong": {
+        "B": "This makes a very large image with a full operating system, and needs custom scripts for tests, schedule and change detection.",
+        "C": "It can work, but it means a second build system and rewriting components, and the project would run even if nothing changed.",
+        "D": "An image recipe creates AMIs. Container output needs a container recipe of its own."
+      }
+    },
+    {
+      "id": "d1c-046",
+      "domain": 1,
+      "topic": "Masked production data for staging tests",
+      "question": "A release passed all tests in staging, but one database query took 40 seconds in production. The staging database has 1% of the rows of production, all generated by a script, with an even distribution of values. Production is an Amazon Aurora PostgreSQL cluster with 2 TB of data, including personal data that must never leave the production account in readable form.\n\nThe company wants staging tests to show such problems before a release.\n\nWhich solution meets these requirements?",
+      "options": {
+        "A": "Share the encrypted production snapshot and its KMS key with the staging account, restore it there, and run the masking script as the first step of the test pipeline, before any test job can connect.",
+        "B": "Change the script to generate 2 TB of random data with the same table sizes as production, and load it to the staging cluster before each release.",
+        "C": "Regularly restore a production snapshot to a temporary cluster in the production account, mask the personal data there, and share a new snapshot of the masked cluster with the staging account.",
+        "D": "Run the staging tests against an Aurora read replica of the production cluster, so that the queries use the real data without a copy being made."
+      },
+      "correct": [
+        "C"
+      ],
+      "choose": 1,
+      "explanation": "Query plans depend on the amount and the distribution of data. Masked production data keeps both. Masking in the production account before sharing makes sure that readable personal data never leaves it.",
+      "whyWrong": {
+        "A": "The unmasked personal data would be readable in the staging account until the script had finished, which breaks the rule.",
+        "B": "The size would be right, but random data doesn't have the uneven distribution of real data, which strongly affects query plans.",
+        "D": "Staging would read real personal data, and the load of the tests could affect production."
+      }
+    },
+    {
+      "id": "d1c-047",
+      "domain": 1,
+      "topic": "One template for all environments",
+      "question": "A company has separate CloudFormation templates for development, staging and production, which were copied from one another two years ago. Changes are often made in one and forgotten in the others. Last month, a release worked in staging but failed in production, because only the production template had a proxy and a different security group layout.\n\nThe environments need different instance sizes and task counts, and production must have the larger ones. Everything else should be the same.\n\nWhich approach BEST prevents this type of failure?",
+      "options": {
+        "A": "Keep the three templates, and add a pipeline step that runs a text comparison between them and emails the list of differences to the team for review before each production release.",
+        "B": "Keep the three templates, and turn on CloudFormation drift detection for all of the stacks, with an alarm when a stack no longer matches its template.",
+        "C": "Copy the production template to staging before each release and change the sizes by hand, so that staging always starts from the present production version.",
+        "D": "Use one template for all environments, put the few allowed differences in a small parameter file for each environment, and have one pipeline deploy the same commit to each in turn."
+      },
+      "correct": [
+        "D"
+      ],
+      "choose": 1,
+      "explanation": "With one template, a structural change such as a proxy goes to every environment and is tested in staging before production. Parameters limit the differences to the ones that are intended, such as sizes and counts, and make them easy to review.",
+      "whyWrong": {
+        "A": "The differences would still exist, and an email that lists many expected differences will soon be ignored.",
+        "B": "Drift detection compares a stack with its own template. It doesn't find differences between the templates of two environments.",
+        "C": "Manual copies and edits before each release are slow and are how the templates became different in the first place."
+      }
+    },
+    {
+      "id": "d1c-048",
+      "domain": 1,
+      "topic": "Separate roles for pipeline actions",
+      "question": "A pipeline in AWS CodePipeline has one service role with the AdministratorAccess policy. All of its actions use that role: a Lambda invoke action, a CloudFormation deploy action and an S3 deploy action. The CodeBuild project uses the same role as its service role. A penetration test showed that a harmful package in the build could have used the role to change any resource in the account.\n\nThe company wants each step to have only the permissions that it needs.\n\nWhich solution meets this requirement?",
+      "options": {
+        "A": "Keep the shared role, and attach a permissions boundary that denies IAM actions, so that a harmful package can't create new users, roles or access keys in the account.",
+        "B": "Give the CodeBuild project its own minimal service role, set a dedicated role with narrow permissions on each action, and reduce the pipeline's service role to assuming these roles and handling artifacts.",
+        "C": "Keep the shared role, and run the CodeBuild project in a private subnet with no internet access, so that a harmful package can't send data to an outside address.",
+        "D": "Split the pipeline into three pipelines with one action each, and attach the AdministratorAccess policy to a different role in each of them so that their actions can be told apart in the CloudTrail logs."
+      },
+      "correct": [
+        "B"
+      ],
+      "choose": 1,
+      "explanation": "A build runs code from outside the company, so it should have the fewest rights, usually just logs, artifacts and package access. CodePipeline lets you set a role for each action. A problem in one step is then limited to the permissions of that step.",
+      "whyWrong": {
+        "A": "The build could still change or delete all of the non-IAM resources in the account. The steps still have far more access than they need.",
+        "C": "Limiting the network helps, but a package could still use the role to change resources through AWS endpoints that can be reached.",
+        "D": "The logs would be clearer, but every role would still have administrator access."
+      }
+    },
+    {
+      "id": "d1c-049",
+      "domain": 1,
+      "topic": "Protecting the buildspec of a privileged deploy project",
+      "question": "A company's CodeBuild project deploys to production with a powerful service role. It uses the buildspec.yml file from the application repository. All 60 developers can merge to the repository after one peer review. A security engineer points out that a developer could change buildspec.yml to run any AWS CLI command with the production role.\n\nDevelopers must keep control of their application code and build steps. Only the platform team may change the commands that run with the production role.\n\nWhich solution meets these requirements?",
+      "options": {
+        "A": "Keep one project, and move buildspec.yml to another folder of the application repository whose path is known only to the platform team and is set in the project.",
+        "B": "Keep one project, and turn on AWS CloudTrail and a CloudWatch alarm that tells the platform team when the production role is used for an unexpected API call.",
+        "C": "Use two projects: a build project with a low-privilege role and the repository's buildspec, and a deploy project whose buildspec the platform team defines in the project itself. Limit who can update or start the deploy project.",
+        "D": "Keep one project, and encrypt the build artifacts with a customer managed KMS key that only the platform team and the production role are allowed to use."
+      },
+      "correct": [
+        "C"
+      ],
+      "choose": 1,
+      "explanation": "Whoever controls the buildspec controls the service role. Splitting build and deploy keeps the production role away from commands that developers can edit. The buildspec of the deploy project is stored in the project. StartBuild can override a buildspec, so the right to start the project must be limited too.",
+      "whyWrong": {
+        "A": "Hiding a file isn't a control. Developers can read the project settings or the logs, and can still change the file.",
+        "B": "This may show misuse after it has happened, but it doesn't stop a developer from running commands with the role.",
+        "D": "Encrypting artifacts doesn't affect which commands the buildspec runs with the role."
+      }
+    },
+    {
+      "id": "d1c-050",
+      "domain": 1,
+      "topic": "Preventing tampering with pipeline artifacts",
+      "question": "A pipeline in AWS CodePipeline stores build output in an S3 artifact bucket. The build stage writes a ZIP file and, after an approval that can take days, the deploy stage reads it. A threat review found that 25 engineers have an IAM policy with s3:PutObject on all buckets in the account. One of them could replace the ZIP file between the approval and the deployment.\n\nThe company wants to prevent this, and wants a record of each object-level write to the bucket that shows who made it.\n\nWhich TWO actions meet these requirements? (Choose TWO.)",
+      "options": {
+        "A": "Turn on default encryption for the bucket with S3 managed keys (SSE-S3), so that engineers can't create a valid object.",
+        "B": "Add an S3 lifecycle rule that deletes artifacts after one day, so that there is less time to replace a file.",
+        "C": "Add a bucket policy that explicitly denies object writes and deletes to every principal except the roles used by the pipeline and the build project.",
+        "D": "Turn on S3 server access logging, and store the logs under a prefix in the same artifact bucket.",
+        "E": "Log S3 data events for the artifact bucket with AWS CloudTrail, and deliver the logs to a bucket in a separate account."
+      },
+      "correct": [
+        "C",
+        "E"
+      ],
+      "choose": 2,
+      "explanation": "An explicit deny in the bucket policy overrides the engineers' broad IAM permissions, so only the pipeline and build roles can write. CloudTrail data events record object-level calls such as PutObject with the identity of the caller. Logs in another account can't be changed by the engineers.",
+      "whyWrong": {
+        "A": "With SSE-S3, anyone with s3:PutObject can still write objects. S3 encrypts them automatically.",
+        "B": "The approval can take days, so valid artifacts would be deleted before they were deployed. It also doesn't prevent a change.",
+        "D": "Server access logs are delivered on a best-effort basis, and the same engineers could write to logs kept in this bucket."
+      }
+    }
+  ]
+}

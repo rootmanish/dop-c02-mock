@@ -187,7 +187,7 @@
       "id": "d4a-034",
       "domain": 4,
       "topic": "Firehose decompression of CloudWatch Logs",
-      "question": "A company sends application logs from CloudWatch Logs to a third-party log platform through a subscription filter and an Amazon Data Firehose stream with an HTTP endpoint destination. The platform expects one plain log line per record. Because subscription data arrives gzip-compressed and wrapped in a JSON envelope, a Lambda transformation function currently decompresses the data and extracts the messages. The team wants to remove this custom code.\n\nWhat should a DevOps engineer do?",
+      "question": "A company sends application logs from CloudWatch Logs to a third-party log platform through a subscription filter and an Amazon Data Firehose stream with an HTTP endpoint destination. The platform expects plain log lines. Because subscription data arrives gzip-compressed and wrapped in a JSON envelope, a Lambda transformation function currently decompresses the data and extracts the messages. The team wants to remove this custom code.\n\nWhat should a DevOps engineer do?",
       "options": {
         "A": "Turn on decompression of CloudWatch Logs data and message extraction in the Firehose stream settings, and remove the Lambda transformation.",
         "B": "Change the subscription filter's distribution setting from ByLogStream to Random so that CloudWatch Logs sends uncompressed records to Firehose.",
@@ -201,7 +201,7 @@
       "explanation": "Firehose can decompress CloudWatch Logs subscription data natively and, with message extraction, deliver only the log message text. That replaces the Lambda function with a stream setting.",
       "whyWrong": {
         "B": "The distribution setting controls how events are spread across shards. It doesn't change compression or format.",
-        "C": "Content encoding compresses what Firehose sends. The platform would still get the CloudWatch Logs envelope, not one line per record.",
+        "C": "Content encoding compresses what Firehose sends. The platform would still get the CloudWatch Logs envelope, not plain log lines.",
         "D": "Daily exports are far from near real time and change how the platform receives data."
       }
     },
@@ -354,9 +354,9 @@
         "B"
       ],
       "choose": 1,
-      "explanation": "The alert manager in Amazon Managed Service for Prometheus supports Amazon SNS as its receiver. The SNS topic policy must allow the aps.amazonaws.com service to publish. From SNS you can forward to Slack, for example through Amazon Q Developer in chat applications or a Lambda function.",
+      "explanation": "The alert manager in Amazon Managed Service for Prometheus supports only Amazon SNS and PagerDuty as receivers, so Slack has to be reached through SNS. The SNS topic policy must allow the aps.amazonaws.com service to publish. From SNS you can forward to Slack, for example through Amazon Q Developer in chat applications or a Lambda function.",
       "whyWrong": {
-        "A": "Webhook receivers aren't supported, and the workspace isn't in your VPC.",
+        "A": "Generic webhook receivers aren't supported, and the workspace isn't in your VPC.",
         "C": "slack_configs isn't a supported receiver type, wherever the URL is stored.",
         "D": "Logging settings don't add new receiver types."
       }
@@ -414,7 +414,7 @@
       "question": "Support engineers often run CloudWatch Logs Insights queries such as filter requestId = 'abc-123' across 25 log groups and the last 30 days, about 20 TB of logs. Each query takes several minutes and the scanned bytes make Logs Insights a top line on the bill. Almost every query filters on requestId or customerId with an exact match.\n\nWhich solution reduces the query time and cost with the LEAST effort?",
       "options": {
         "A": "Create metric filters for requestId and customerId on every log group so that Logs Insights can read the values from the metrics instead of the raw events.",
-        "B": "Move the log groups to the Infrequent Access log class so that Logs Insights queries are charged at a lower rate per GB scanned.",
+        "B": "Move the log groups to the Essentials (formerly Infrequent Access) log class so that Logs Insights queries are charged at a lower rate per GB scanned.",
         "C": "Create a field index policy for requestId and customerId, and keep using equality filters on those fields so that queries skip log events that don't contain the value.",
         "D": "Raise the Logs Insights concurrent query quota and use a Lambda function to split each search into 25 parallel queries, one per log group, then merge the results for the support engineer."
       },
@@ -422,10 +422,10 @@
         "C"
       ],
       "choose": 1,
-      "explanation": "Field indexes let Logs Insights skip log events that can't match an equality filter on an indexed field. Queries that filter on requestId or customerId scan much less data, so they run faster and cost less.",
+      "explanation": "Field indexes let Logs Insights skip log events that can't match an equality filter on an indexed field. Queries that filter on requestId or customerId scan much less data, so they run faster and cost less. Only log events ingested after the policy is created are indexed, so the benefit grows as new logs arrive.",
       "whyWrong": {
         "A": "Metric filters create numeric metrics. Logs Insights doesn't use them to find matching log events.",
-        "B": "A log group's class can't be changed, and the queries would still scan the same volume.",
+        "B": "A log group's class can't be changed, Logs Insights charges are the same in both classes, and Essentials doesn't support field indexes.",
         "D": "Parallel queries scan the same data, so cost stays the same, and you add custom code."
       }
     },

@@ -51,18 +51,18 @@
       "id": "d5a-028",
       "domain": 5,
       "topic": "DevOps Guru anomaly insights for serverless stacks",
-      "question": "A company runs a serverless order platform built from 14 AWS CloudFormation stacks with API Gateway, Lambda, Amazon DynamoDB and Amazon SQS. Incidents are usually found by customers, because the team has never had time to tune static alarm thresholds for hundreds of metrics. The team wants ML-based detection of unusual behavior with likely causes and recommendations, sent to the on-call channel, with minimal setup.\n\nWhich solution meets these requirements?",
+      "question": "A company runs a serverless order platform built from 14 AWS CloudFormation stacks with API Gateway, Lambda, Amazon DynamoDB and Amazon SQS. Incidents are usually found by customers, because the team has never had time to tune static alarm thresholds for hundreds of metrics. The company's other workloads already use Amazon DevOps Guru, Amazon GuardDuty and AWS Trusted Advisor. The team wants ML-based detection of unusual behavior with likely causes and recommendations, sent to the on-call channel, with minimal setup.\n\nWhich solution meets these requirements?",
       "options": {
         "A": "Turn on CloudWatch anomaly detection for every metric in every stack, create an alarm on each anomaly detection band, and send the alarms to an Amazon SNS topic for on-call.",
         "B": "Enable Amazon DevOps Guru with resource coverage set to the 14 CloudFormation stacks, and add an Amazon SNS topic for insight notifications.",
-        "C": "Enable Amazon GuardDuty Lambda Protection and runtime monitoring for the account, and send high-severity findings to the on-call channel through an EventBridge rule.",
-        "D": "Run AWS Trusted Advisor operational excellence checks every hour from a scheduled Lambda function, and send any checks that change to warning to the on-call channel."
+        "C": "Enable Amazon GuardDuty Lambda Protection and runtime monitoring, and send high-severity findings to the on-call channel.",
+        "D": "Run AWS Trusted Advisor operational excellence checks every hour, and send any new warnings to the on-call channel."
       },
       "correct": [
         "B"
       ],
       "choose": 1,
-      "explanation": "DevOps Guru uses machine learning to find anomalous behavior across the resources it covers, which can be selected by CloudFormation stack or tag. It groups related anomalies into insights with likely causes and recommendations, and it can notify an SNS topic.",
+      "explanation": "DevOps Guru uses machine learning to find anomalous behavior across the resources it covers, which can be selected by CloudFormation stack or tag. It groups related anomalies into insights with likely causes and recommendations, and it can notify an SNS topic. DevOps Guru is closed to new customers and support ends in September 2027, so AWS points new designs to CloudWatch and AWS DevOps Agent.",
       "whyWrong": {
         "A": "Anomaly detection helps, but you still build and maintain hundreds of alarms, and you get no grouped insights or recommendations.",
         "C": "GuardDuty finds security threats, not operational problems such as latency or errors.",
@@ -98,8 +98,8 @@
       "question": "An Amazon ECS cluster runs on c5.xlarge EC2 container instances, and every task definition uses the awsvpc network mode. CPU and memory use on the instances is below 30 percent, yet new tasks often stay in PROVISIONING or fail to place, and the service events show that no container instance met all requirements. Each instance never runs more than three tasks. The team does not want to change instance types or network mode.\n\nWhat should a DevOps engineer do?",
       "options": {
         "A": "Switch the task definitions to the bridge network mode with dynamic host port mapping, so that more tasks can share the network interface of each container instance.",
-        "B": "Raise the ECS service's maximumPercent to 400 so that the scheduler is allowed to place more tasks on each container instance during deployments and scaling events.",
-        "C": "Add a secondary CIDR block to the VPC, because the subnets have run out of IP addresses and tasks cannot get network interfaces in the existing subnets.",
+        "B": "Raise the ECS service's maximumPercent to 400 so that the scheduler can place more tasks on each container instance.",
+        "C": "Add a secondary CIDR block to the VPC, because the subnets have run out of IP addresses for the tasks.",
         "D": "Turn on the awsvpcTrunking account setting for ECS and replace the container instances so that they start with a trunk network interface."
       },
       "correct": [
@@ -121,8 +121,8 @@
       "options": {
         "A": "Attach the function to private subnets whose route tables send 0.0.0.0/0 to a NAT gateway in a public subnet.",
         "B": "Turn on the option to assign a public IPv4 address to the function's elastic network interfaces in the public subnets, so that traffic can leave through the internet gateway.",
-        "C": "Increase the function timeout to 15 minutes, because functions in a VPC need extra time to create an elastic network interface before every outbound connection.",
-        "D": "Add an interface VPC endpoint for the payment API's domain name in the function's subnets, so that the calls stay on the AWS network instead of crossing the internet."
+        "C": "Increase the function timeout to 15 minutes, because each connection creates a network interface.",
+        "D": "Add an interface VPC endpoint for the payment API's domain name in the function's subnets."
       },
       "correct": [
         "A"
@@ -143,8 +143,8 @@
       "options": {
         "A": "Increase the health check grace period on the service, so that tasks that are busy running a large report are not stopped by the load balancer health checks.",
         "B": "Increase the task and container memory, and make sure the JVM maximum heap fits inside the container memory limit.",
-        "C": "Raise the nofile ulimit in the container definition, because exit code 137 means the process ran out of file descriptors while writing large reports.",
-        "D": "Increase the task's ephemeral storage to 100 GiB, because large reports are written to local disk and a full disk causes the container to be killed."
+        "C": "Raise the container's nofile ulimit, because exit code 137 means no file descriptors were left.",
+        "D": "Increase the task's ephemeral storage to 100 GiB, because a full disk causes the container to be killed."
       },
       "correct": [
         "B"
@@ -164,9 +164,9 @@
       "question": "An Amazon ECS service runs a Spring Boot application behind an Application Load Balancer. After a recent change, the application takes about 3 minutes to warm its caches before it answers the health check path. Since then, new tasks are marked unhealthy and replaced before they finish starting, and the deployment never stabilizes. The target group checks every 30 seconds with an unhealthy threshold of 2.\n\nWhich change will fix the deployment with the LEAST impact on failure detection for running tasks?",
       "options": {
         "A": "Raise the target group health check interval to 300 seconds and the unhealthy threshold to 10 checks, so that new tasks have time to warm up before being marked unhealthy.",
-        "B": "Change the target group health check path to a static file served by the web server, so that it returns success before the application has finished warming its caches.",
-        "C": "Set healthCheckGracePeriodSeconds on the ECS service to about 240 seconds.",
-        "D": "Turn off the ECS deployment circuit breaker so that the service keeps waiting for the new tasks instead of rolling back the deployment while the caches warm up."
+        "B": "Change the health check path to a static file, so that it returns success before the caches are warm.",
+        "C": "Set healthCheckGracePeriodSeconds on the ECS service to about 240 seconds, so that early health check failures are ignored while a new task warms up.",
+        "D": "Turn off the ECS deployment circuit breaker so that the service keeps waiting for new tasks instead of rolling back."
       },
       "correct": [
         "C"
@@ -185,10 +185,10 @@
       "topic": "EKS pods Pending at node group maximum",
       "question": "An Amazon EKS cluster uses a managed node group with a minimum of 2, a desired size of 6 and a maximum of 6 nodes. The Cluster Autoscaler is installed. After a traffic spike, the Horizontal Pod Autoscaler raised the replica count, but many new pods stay Pending with the event 0/6 nodes are available: 6 Insufficient cpu. The Cluster Autoscaler logs show it wants to scale up but cannot.\n\nWhat should a DevOps engineer do to let the pods be scheduled?",
       "options": {
-        "A": "Raise the CPU requests in the deployment so that the scheduler reserves more CPU for each pod, which spreads the pods more evenly across the existing nodes.",
-        "B": "Restart the kubelet on every node so that the nodes report their real free CPU capacity to the scheduler, which clears the Insufficient cpu event.",
+        "A": "Raise the CPU requests in the deployment so that the scheduler spreads the pods more evenly.",
+        "B": "Restart the kubelet on every node so that the nodes report their real free CPU capacity.",
         "C": "Lower the Horizontal Pod Autoscaler's maximum replicas to the number of pods that are already running, so that it stops creating pods that cannot be scheduled.",
-        "D": "Raise the managed node group's maximum size so that the Cluster Autoscaler can add nodes."
+        "D": "Raise the managed node group's maximum size so that the Cluster Autoscaler can add nodes for the pending pods."
       },
       "correct": [
         "D"
@@ -255,8 +255,8 @@
       "options": {
         "A": "Add the kms:CreateGrant and kms:Decrypt permissions to the IAM role in the instance profile that the launch template attaches to the instances, so that they can read the volume.",
         "B": "Update the key policy so that the Auto Scaling service-linked role can use the key, including creating grants.",
-        "C": "Change the launch template to use the AWS managed aws/ebs key, because Auto Scaling cannot launch instances with volumes encrypted by a customer managed KMS key.",
-        "D": "Raise the account's EBS volume quota for the Region, because Client.InternalError means the group tried to create more volumes than the account allows."
+        "C": "Use the AWS managed aws/ebs key, because Auto Scaling can't use customer managed KMS keys.",
+        "D": "Raise the account's EBS volume quota for the Region, because the group reached the limit."
       },
       "correct": [
         "B"
@@ -321,9 +321,9 @@
       "topic": "API Gateway 502 from malformed Lambda proxy response",
       "question": "An Amazon API Gateway REST API uses Lambda proxy integration. After a refactor, every call returns HTTP 502 within 200 ms. The Lambda function's logs show that each invocation completes successfully and returns a dictionary with statusCode 200, a headers map and a body that is a nested JSON object. API Gateway execution logs show Execution failed due to configuration error: Malformed Lambda proxy response.\n\nWhat should a DevOps engineer do?",
       "options": {
-        "A": "Raise the integration timeout on the method to 29 seconds, because a 502 response means that API Gateway gave up waiting for the Lambda function's response to arrive.",
+        "A": "Raise the integration timeout to 29 seconds, because API Gateway gave up waiting.",
         "B": "Add a resource-based policy to the Lambda function that allows apigateway.amazonaws.com to invoke it, because API Gateway can't read the response without that permission.",
-        "C": "Switch the method from Lambda proxy integration to a non-proxy Lambda integration, and add a mapping template that passes the function's response through unchanged.",
+        "C": "Switch to a non-proxy Lambda integration with a pass-through mapping template.",
         "D": "Change the function to serialize the body to a JSON string before it returns the response object."
       },
       "correct": [
@@ -345,7 +345,7 @@
       "options": {
         "A": "The Auto Scaling group is not attached to the target group, so no instances are registered.",
         "B": "All registered targets are failing health checks because the security group on the instances does not allow traffic from the load balancer on the health check port.",
-        "C": "The ALB has reached its connection limit, because ALBs need to be pre-warmed by AWS Support before they can serve traffic from a new set of instances.",
+        "C": "The ALB has reached its connection limit, because AWS Support has not pre-warmed it.",
         "D": "The listener's default action points to a fixed-response action that returns 503, which CloudFormation set by default when the template updated the listener."
       },
       "correct": [
@@ -435,8 +435,8 @@
       "topic": "SNS to SQS delivery failing on an encrypted queue",
       "question": "To meet a compliance rule, a team enabled server-side encryption on an Amazon SQS queue that subscribes to an Amazon SNS topic. They chose the AWS managed aws/sqs key. Since then no messages arrive in the queue. Publishing to the topic still succeeds, and the queue policy still allows the topic to send messages.\n\nWhat should a DevOps engineer do to restore delivery while keeping the queue encrypted?",
       "options": {
-        "A": "Enable server-side encryption on the SNS topic with the same aws/sqs key, so that SNS and SQS use a matching key and can exchange encrypted messages with each other.",
-        "B": "Turn on raw message delivery for the subscription, so that SNS sends the message without the JSON envelope, which the encrypted queue can then decrypt and store.",
+        "A": "Enable server-side encryption on the SNS topic with the same aws/sqs key, so that the keys match.",
+        "B": "Turn on raw message delivery for the subscription, so that SNS sends messages without the JSON envelope.",
         "C": "Encrypt the queue with a customer managed KMS key whose key policy allows the SNS service principal to use it.",
         "D": "Add kms:Decrypt and kms:GenerateDataKey for the aws/sqs key to the IAM role that the publishing application uses when it calls the SNS Publish API on the topic."
       },
@@ -459,8 +459,8 @@
       "options": {
         "A": "Turn off content-based deduplication and set a 10-minute delay on the queue, so that retried messages have time to be detected and removed before the consumer receives them.",
         "B": "Have the consumer store each processed order ID in an Amazon DynamoDB table with a conditional write and skip any order ID that it has already processed before.",
-        "C": "Set the message group ID to the order ID, so that each order has its own message group and the second copy of a message is automatically dropped by the queue.",
-        "D": "Set the MessageDeduplicationId on each send to the order ID."
+        "C": "Set the message group ID to the order ID, so that the queue drops the second copy of a message.",
+        "D": "Set the MessageDeduplicationId on each send to the order ID, so that every retry of an order carries the same ID."
       },
       "correct": [
         "D"
@@ -501,10 +501,10 @@
       "topic": "EKS load balancer subnet discovery tags",
       "question": "A team installed the AWS Load Balancer Controller on an Amazon EKS cluster and created an Ingress for a public web application. No Application Load Balancer appears. The controller logs show unable to resolve at least one subnet. The cluster's VPC was created by another team with public and private subnets in three Availability Zones. The controller's IAM permissions are correct.\n\nWhat should a DevOps engineer do?",
       "options": {
-        "A": "Add an inbound rule to the cluster security group that allows traffic from 0.0.0.0/0 on ports 80 and 443, so that the controller can create the internet-facing load balancer.",
-        "B": "Tag the public subnets with kubernetes.io/role/elb set to 1.",
+        "A": "Add an inbound rule to the cluster security group that allows traffic from 0.0.0.0/0 on ports 80 and 443.",
+        "B": "Tag the public subnets with kubernetes.io/role/elb set to 1, so that the controller can discover them for internet-facing load balancers.",
         "C": "Change the Ingress to a Kubernetes Service of type LoadBalancer, because the controller can only create Network Load Balancers for internet-facing applications.",
-        "D": "Add a NAT gateway to each public subnet, so that the controller can reach the Elastic Load Balancing API endpoints to create the load balancer for the Ingress."
+        "D": "Add a NAT gateway to each public subnet, so that the controller can reach the Elastic Load Balancing API."
       },
       "correct": [
         "B"
@@ -523,10 +523,10 @@
       "topic": "ECS ResourceInitializationError when fetching secrets",
       "question": "An Amazon ECS task definition for a Fargate service was updated to inject a database password from AWS Secrets Manager with the secrets parameter. The secret is encrypted with a customer managed KMS key. New tasks now stop before the container starts with ResourceInitializationError: unable to pull secrets or registry auth. A DevOps engineer already added secretsmanager:GetSecretValue to the task role.\n\nWhat should the engineer do?",
       "options": {
-        "A": "Add a VPC endpoint policy for Secrets Manager that allows the task role, because Fargate tasks can only reach Secrets Manager through an endpoint policy that names the role.",
+        "A": "Add a VPC endpoint policy for Secrets Manager that allows the task role to read the secret.",
         "B": "Move the password into an environment variable in the task definition, because Fargate can only inject secrets from Systems Manager Parameter Store and not from Secrets Manager.",
         "C": "Give the task execution role secretsmanager:GetSecretValue on the secret and kms:Decrypt on the key.",
-        "D": "Add kms:Decrypt for the customer managed key to the task role, because the task role already has GetSecretValue and only needs to decrypt the secret value at startup."
+        "D": "Add kms:Decrypt for the customer managed key to the task role, which already has GetSecretValue."
       },
       "correct": [
         "C"
@@ -545,7 +545,7 @@
       "topic": "EKS nodes failing to join a private cluster",
       "question": "A team created an Amazon EKS cluster with only the private API server endpoint enabled. A new managed node group in private subnets fails with NodeCreationFailure: Instances failed to join the kubernetes cluster. The subnets have no NAT gateway, and company policy does not allow internet access. The only VPC endpoint is a gateway endpoint for Amazon S3. The node IAM role has AmazonEC2ContainerRegistryReadOnly only.\n\nWhich actions are required for the nodes to join? (Choose TWO.)",
       "options": {
-        "A": "Create interface VPC endpoints for Amazon EC2, ECR API, ECR Docker and AWS STS in the node subnets.",
+        "A": "Create interface VPC endpoints for Amazon EC2, ECR API and ECR Docker in the node subnets, plus AWS STS if the VPC CNI uses an IRSA role.",
         "B": "Turn on the public API server endpoint for the cluster with an allowed CIDR range of 0.0.0.0/0, so that nodes can reach the control plane while the private endpoint stays enabled.",
         "C": "Attach AmazonEKSWorkerNodePolicy and AmazonEKS_CNI_Policy to the node IAM role, or give the VPC CNI its own role.",
         "D": "Add the node IAM role to the cluster's aws-auth ConfigMap by hand, because managed node groups need a manual mapping before their nodes can register with the cluster.",
@@ -556,7 +556,7 @@
         "C"
       ],
       "choose": 2,
-      "explanation": "Without internet access, nodes need interface endpoints for the services they call while joining, such as EC2, ECR and STS, plus the S3 gateway endpoint for image layers. The node role also needs the worker node policy and CNI permissions so the kubelet and VPC CNI can work.",
+      "explanation": "Without internet access, nodes need interface endpoints for the services they call while joining, such as EC2 and ECR, plus the S3 gateway endpoint for image layers. An STS endpoint is needed when pods such as the VPC CNI use IAM roles for service accounts (IRSA). The node role also needs the worker node policy and CNI permissions so the kubelet and VPC CNI can work.",
       "whyWrong": {
         "B": "Nodes in the VPC reach the private API endpoint directly. Opening the public endpoint to everyone weakens security and does not fix the missing endpoints or permissions.",
         "D": "EKS adds the access mapping for managed node group roles automatically.",

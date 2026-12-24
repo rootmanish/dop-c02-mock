@@ -330,7 +330,7 @@
         "A"
       ],
       "choose": 1,
-      "explanation": "With AZ rebalancing turned on, ECS watches the spread of a service's tasks and, when it's uneven, starts tasks in the under-used AZ and stops tasks in the over-used one. It does this without a deployment.",
+      "explanation": "With AZ rebalancing turned on, ECS watches the spread of a service's tasks and, when it's uneven, starts tasks in the under-used AZ and stops tasks in the over-used one. It does this without a deployment. ECS now turns this on by default for new eligible services, but a service can still have it turned off, as this one does.",
       "whyWrong": {
         "B": "Placement strategies only apply when tasks are placed. They don't move tasks that are already running. Fargate also spreads across AZs by default.",
         "C": "This is custom code that copies a built-in feature, and stopping tasks before replacements start can drop capacity.",

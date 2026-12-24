@@ -40,7 +40,7 @@
         "D"
       ],
       "choose": 2,
-      "explanation": "A tag policy standardizes the key's capitalization and the allowed values, and enforcement rejects tagging operations with non-compliant values. A tag policy doesn't stop a resource from being created with no tag at all. An SCP with a Null condition on aws:RequestTag/CostCenter blocks those untagged launches.",
+      "explanation": "A tag policy standardizes the key's capitalization and the allowed values, and enforcement rejects tagging operations with non-compliant values. This enforcement doesn't stop a resource from being created with no tag at all. (The newer required tag key option in tag policies only covers IaC tools such as CloudFormation and Terraform, not every launch.) An SCP with a Null condition on aws:RequestTag/CostCenter blocks those untagged launches.",
       "whyWrong": {
         "A": "Tag policies check the tags you apply. A launch request with no CostCenter tag is not blocked by the tag policy.",
         "C": "AWS Config is detective. The untagged instance is still launched before it is stopped.",
@@ -116,25 +116,25 @@
       }
     },
     {
-      "id": "d2a-031",
+      "id": "d2a-051",
       "domain": 2,
-      "topic": "Resource control policies for a data perimeter",
-      "question": "A company wants a data perimeter: Amazon S3 buckets in any member account must only be accessible by principals that belong to the company's organization. Developers sometimes write bucket policies that grant a partner's AWS account access, and these grants must not work. AWS services that act on the company's behalf, such as CloudTrail delivering logs, must keep working.\n\nThe control must be central and must apply even if a bucket policy allows the access. Which solution meets these requirements?",
+      "topic": "RetainExceptOnCreate deletion policy",
+      "question": "A platform team's CloudFormation template creates Amazon S3 buckets and DynamoDB tables with fixed names and DeletionPolicy: Retain, because production data must survive if a stack is deleted.\n\nWhen the first deployment of a new stack fails and rolls back, the empty buckets and tables stay behind. The next attempt then fails because resources with those names already exist, and an engineer has to delete them by hand.\n\nThe team wants failed first deployments to clean up after themselves, while data in stacks that deployed successfully is still kept on deletion. Which solution meets these requirements with the LEAST effort?",
       "options": {
-        "A": "Attach an SCP to all OUs that denies s3:PutBucketPolicy, so developers can no longer write bucket policies that grant access to accounts outside the organization.",
-        "B": "Attach an SCP to all OUs that denies s3:* when aws:PrincipalOrgID does not match the organization ID, so outside principals are blocked from every bucket.",
-        "C": "Turn on IAM Access Analyzer with the organization as the zone of trust, and send its external-access findings for S3 buckets to the security team for review.",
-        "D": "Attach a resource control policy that denies s3:* when aws:PrincipalOrgID does not match the organization ID and aws:PrincipalIsAWSService is false."
+        "A": "Set DeletionPolicy to Delete on the resources, and turn on termination protection for every stack after its first successful deployment.",
+        "B": "Keep DeletionPolicy: Retain, and add UpdateReplacePolicy: Delete to each resource.",
+        "C": "Deploy new stacks with the option to preserve successfully provisioned resources on failure.",
+        "D": "Change the DeletionPolicy of the buckets and tables from Retain to RetainExceptOnCreate."
       },
       "correct": [
         "D"
       ],
       "choose": 1,
-      "explanation": "Resource control policies (RCPs) set the maximum permissions on resources in member accounts, whoever is calling. A deny for principals outside the organization overrides any bucket policy grant. The aws:PrincipalIsAWSService exception keeps AWS service deliveries working.",
+      "explanation": "RetainExceptOnCreate works like Retain, with one exception: if the stack operation that created the resource is rolled back, CloudFormation deletes the resource. New, empty resources are cleaned up, and resources in use are still kept when a stack is deleted.",
       "whyWrong": {
-        "A": "It blocks every bucket policy change, including valid ones, and does nothing about grants that already exist.",
-        "B": "SCPs only limit principals in your own organization. They have no effect on calls from a partner's account.",
-        "C": "Access Analyzer only finds and reports external access. It doesn't block it."
+        "A": "Failed creations are cleaned up, but the data is lost if someone turns off termination protection and deletes the stack, or removes the resource from the template.",
+        "B": "UpdateReplacePolicy applies when an update replaces a resource. It has no effect when a stack creation rolls back.",
+        "C": "This keeps the resources that were created, so the engineer can fix the stack and continue. It doesn't clean them up."
       }
     },
     {
@@ -310,7 +310,7 @@
       "choose": 1,
       "explanation": "Inventory collects installed applications and versions on a schedule. Resource data sync writes inventory from many accounts and Regions to one S3 bucket in a format that Athena can query with SQL. Everything is built in, with no scripts.",
       "whyWrong": {
-        "A": "This is a custom script and log parsing job, and Logs Insights isn't SQL over structured inventory data.",
+        "A": "This is a custom script and log parsing job, and Logs Insights would query raw script output rather than structured inventory data.",
         "B": "This is manual daily work across 100 account-Region pairs.",
         "C": "Patch compliance shows patch status, not a full list of installed packages and their versions."
       }

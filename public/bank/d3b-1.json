@@ -1,0 +1,565 @@
+{
+  "title": "Domain 3 drill B1 – 25 questions",
+  "questions": [
+    {
+      "id": "d3b-001",
+      "domain": 3,
+      "topic": "Multi-Region API Gateway behind one domain",
+      "question": "A company serves api.example.com from an Amazon API Gateway REST API in us-east-1, backed by AWS Lambda and Amazon DynamoDB global tables. The same stack has now been deployed in eu-west-1. Clients must keep using the same hostname and be sent to the nearest Region.\n\nDuring the last incident, API Gateway itself was up in us-east-1, but every request failed because of a broken Lambda dependency. Traffic must move to the other Region automatically in that situation.\n\nWhich combination of steps meets these requirements? (Choose TWO.)",
+      "options": {
+        "A": "Create an edge-optimized custom domain name for api.example.com in both Regions, using one ACM certificate that is stored in us-east-1.",
+        "B": "Create latency alias records for both Regional domain names, and rely only on Evaluate Target Health being set to Yes.",
+        "C": "In each Region, create a Regional custom domain name for api.example.com with an ACM certificate from that same Region, and map it to the local API.",
+        "D": "Create one Regional API in us-east-1 whose integrations call the Lambda functions in both Regions, and retry in eu-west-1 on errors.",
+        "E": "Create latency alias records for both Regional domain names, and attach Route 53 health checks that call a deep health route on each Region's API."
+      },
+      "correct": [
+        "C",
+        "E"
+      ],
+      "choose": 2,
+      "explanation": "The same Regional custom domain name can exist in several Regions, each with its own certificate from ACM in that Region. Route 53 then picks the lowest-latency record that is healthy. Evaluate Target Health only detects an API Gateway service outage, so custom health checks on a route that exercises the dependencies are needed.",
+      "whyWrong": {
+        "A": "An edge-optimized domain name sits on a CloudFront distribution, and the same alternate name can't be used on two of them. Regional endpoints are the pattern for multi-Region DNS routing.",
+        "B": "For API Gateway aliases, this fails only when the API Gateway service is unavailable in the Region. It would not have caught the broken Lambda dependency.",
+        "D": "All requests still enter through us-east-1, so distant users get no latency benefit and that Region stays a single point of failure."
+      }
+    },
+    {
+      "id": "d3b-002",
+      "domain": 3,
+      "topic": "RDS Blue/Green Deployments for a major version upgrade",
+      "question": "A retailer runs a 3 TB Amazon RDS for MySQL Multi-AZ DB instance. The team must move to the next major engine version. They want to run the full regression suite against a copy that stays in sync with production, and then cut over with about a minute of downtime. The application's connection string must not change. If the new environment isn't ready at cutover, production must be left as it is.\n\nWhich approach meets these requirements with the LEAST operational effort?",
+      "options": {
+        "A": "Restore a snapshot to a new instance, upgrade it, load ongoing changes with AWS DMS, and then rename both instances during a maintenance window.",
+        "B": "Create an RDS blue/green deployment with the new engine version, test on the green environment, and then switch over with a timeout.",
+        "C": "Modify the DB instance to the new major version with Apply Immediately, because Multi-AZ upgrades the standby first.",
+        "D": "Create a read replica, upgrade it to the new version, promote it, and then update the application's endpoint."
+      },
+      "correct": [
+        "B"
+      ],
+      "choose": 1,
+      "explanation": "A blue/green deployment builds a synchronized green environment, which can run a higher major version. Switchover runs guardrail checks, usually takes about a minute, and renames the instances so the endpoints stay the same. If the switchover exceeds the timeout, the changes are rolled back and neither environment is altered.",
+      "whyWrong": {
+        "A": "This can work, but the team has to build and watch the DMS replication and do the renames by hand.",
+        "C": "A Multi-AZ DB instance major upgrade takes both the primary and the standby down at the same time. There is also no synchronized copy to test on.",
+        "D": "The upgrade works, but the promoted replica has a different endpoint, so the connection string must change. There are also no cutover checks."
+      }
+    },
+    {
+      "id": "d3b-003",
+      "domain": 3,
+      "topic": "Schema freeze and recovery window around an RDS switchover",
+      "question": "A team is using an Amazon RDS blue/green deployment to move a PostgreSQL DB instance from major version 15 to 17. Two days after the green environment was created, its status changed to Replication degraded, shortly after the nightly application pipeline had run its schema migrations. The team must start again.\n\nThe company also has a rule that production data must be recoverable to any point in the previous 14 days, including straight after the switchover.\n\nWhich combination of actions should the team take? (Choose TWO.)",
+      "options": {
+        "A": "Run each schema migration on the blue database first and then on the green database, so that logical replication sees matching schemas.",
+        "B": "Pause DDL and GRANT or REVOKE statements on the blue database from the time the deployment is created until the switchover has finished.",
+        "C": "Set the backup retention period on the green DB instance to 14 days, because the point-in-time history of blue moves over at switchover.",
+        "D": "Keep the old blue DB instance and its automated backups for at least 14 days after the switchover, and don't delete it sooner.",
+        "E": "Increase the switchover timeout to 3,600 seconds so that RDS has enough time to replay the schema changes that logical replication skipped."
+      },
+      "correct": [
+        "B",
+        "D"
+      ],
+      "choose": 2,
+      "explanation": "A PostgreSQL major version upgrade with blue/green uses logical replication, which doesn't carry DDL or DCL. Such statements on blue degrade the replication, and the deployment has to be recreated. After switchover, the new production instance has only its own, short restore history. The blue instance keeps the older history until it is deleted.",
+      "whyWrong": {
+        "A": "RDS marks the green databases as degraded when it detects DDL on blue. Repeating the DDL on green doesn't repair that state.",
+        "C": "The history doesn't carry over. The new production instance can only be restored to times after the green environment was created.",
+        "E": "The timeout only controls how long a switchover may take. Skipped DDL is never replayed."
+      }
+    },
+    {
+      "id": "d3b-004",
+      "domain": 3,
+      "topic": "Cross-Region replication of RDS automated backups",
+      "question": "A company runs an encrypted Amazon RDS for PostgreSQL Multi-AZ DB instance in eu-west-1. A new disaster recovery policy says the database must be recoverable in eu-central-1 to any chosen second within the last 7 days, with an RPO of minutes. An RTO of several hours is acceptable. The database is small, and the finance team doesn't want to pay for database compute in eu-central-1 while there is no disaster.\n\nWhich solution is the MOST cost-effective?",
+      "options": {
+        "A": "Create a cross-Region read replica in eu-central-1 on the smallest supported instance class.",
+        "B": "Schedule an AWS Lambda function that copies the latest automated snapshot to eu-central-1 every night and deletes copies older than 7 days.",
+        "C": "Convert the DB instance to a Multi-AZ DB cluster with one readable standby in eu-central-1.",
+        "D": "Turn on automated backup replication to eu-central-1 with 7 days' retention and a KMS key in that Region."
+      },
+      "correct": [
+        "D"
+      ],
+      "choose": 1,
+      "explanation": "RDS can replicate automated backups, both snapshots and transaction logs, to another Region. The instance can then be restored there to a point in time. You pay for transfer and storage, not for a running database. For an encrypted source, you choose a KMS key in the destination Region.",
+      "whyWrong": {
+        "A": "A replica runs all the time, so the company pays for compute in eu-central-1 during normal operation.",
+        "B": "Nightly snapshots give an RPO of up to a day, and you can't restore to a chosen second between them.",
+        "C": "A Multi-AZ DB cluster spans Availability Zones in one Region. It can't put a standby in another Region."
+      }
+    },
+    {
+      "id": "d3b-005",
+      "domain": 3,
+      "topic": "Delayed read replica for human error",
+      "question": "An Amazon RDS for MySQL database supports a warehouse system. Twice this year, an operator ran a destructive statement by mistake. Each time, the team noticed within 20 minutes, but a point-in-time restore of the 6 TB database took several hours. The team wants to be able to bring back a copy from just before the mistake much faster. They accept the cost of one more DB instance.\n\nWhich solution meets these requirements?",
+      "options": {
+        "A": "Convert the database to a Multi-AZ DB instance deployment, and force a failover to the standby as soon as a destructive statement is noticed.",
+        "B": "Create a read replica with replication delayed by one hour. After a mistake, roll it forward to just before the bad statement and promote it.",
+        "C": "Create a normal read replica in another Availability Zone, and promote it as soon as an operator reports that a destructive statement was run.",
+        "D": "Turn on RDS Optimized Writes and increase the backup retention period to 35 days so that point-in-time restores have more recovery points."
+      },
+      "correct": [
+        "B"
+      ],
+      "choose": 1,
+      "explanation": "With delayed replication, the replica stays a set time behind the source. If the mistake is found within the delay, the team can stop the replica just before the bad statement's position and promote it. That avoids a full restore. RDS for MySQL sets this up through stored procedures.",
+      "whyWrong": {
+        "A": "Multi-AZ replication is synchronous. The standby has the same destructive change straight away.",
+        "C": "A normal replica usually lags by seconds. After 20 minutes, it has already applied the mistake.",
+        "D": "Longer retention gives older recovery points, not faster restores. Optimized Writes speeds up write transactions."
+      }
+    },
+    {
+      "id": "d3b-006",
+      "domain": 3,
+      "topic": "Cross-account Aurora clones for test data",
+      "question": "A platform team needs a writable copy of a 20 TB Amazon Aurora PostgreSQL production cluster for a release rehearsal. Production and test are separate AWS accounts in the same Region. For the last rehearsal, the team shared a snapshot and restored it, which took hours and stored a full second copy. The production cluster is encrypted with the default aws/rds KMS key. The team can prepare the production cluster in advance. On the day, it wants the copy in minutes, and it wants to pay extra storage only for data that changes.\n\nWhat should the team do?",
+      "options": {
+        "A": "Move the cluster to a customer managed KMS key, share the key and the cluster with the test account by using AWS RAM and the key policy, and clone it there.",
+        "B": "Share the existing cluster with the test account through AWS RAM, add the test account to the key policy of the aws/rds key, and create the clone in the test account.",
+        "C": "Create an Aurora Replica of the production cluster in the test account, and promote it to a standalone cluster on the day of the release rehearsal.",
+        "D": "Turn on Aurora Backtrack for the production cluster, and let the test account rewind a shared reader endpoint to a chosen time whenever it needs a fresh copy."
+      },
+      "correct": [
+        "A"
+      ],
+      "choose": 1,
+      "explanation": "Aurora cloning uses copy-on-write, so a clone is ready quickly and uses extra storage only for changed data. Cross-account clones are shared with AWS RAM, and the KMS key must be shared too. A cluster that uses the default RDS key must first be recreated with a customer managed key, from a snapshot copy.",
+      "whyWrong": {
+        "B": "The key policy of an AWS managed key can't be edited. Clusters encrypted with the default key can't be cloned across accounts.",
+        "C": "Aurora Replicas belong to the same cluster and account. You can't create one in a different account and promote it alone.",
+        "D": "Backtrack isn't available for Aurora PostgreSQL. It also rewinds a whole cluster in place, which would affect production."
+      }
+    },
+    {
+      "id": "d3b-007",
+      "domain": 3,
+      "topic": "Aurora MySQL Backtrack after a bad batch job",
+      "question": "An Aurora MySQL cluster was created with Backtrack enabled and a target window of 24 hours. At 10:00, a batch job corrupted rows in dozens of tables. The team stopped the application at 10:15, and no other writes matter after 10:00. Binary logging is off. The business wants the service back in minutes, on the same cluster endpoint.\n\nWhich action should the team take?",
+      "options": {
+        "A": "Restore the cluster to 09:59 with point-in-time recovery, and switch the application to it.",
+        "B": "Create a clone of the cluster, backtrack the clone to 09:59, and then swap the two clusters by renaming their endpoints.",
+        "C": "Backtrack the cluster to a time just before 10:00, check the data, and restart the application.",
+        "D": "Fail over to an Aurora Replica that has not yet applied the batch job's changes."
+      },
+      "correct": [
+        "C"
+      ],
+      "choose": 1,
+      "explanation": "Backtrack rewinds the whole cluster in place, usually in minutes, without a new cluster or endpoint. It suits this case because everything after 10:00 can be thrown away. It can only be used if the cluster was created or restored with the feature enabled, and the window is limited to 72 hours.",
+      "whyWrong": {
+        "A": "This recovers the data, but it creates a new cluster with a new endpoint and can take hours.",
+        "B": "A clone can't be backtracked to a time before the clone was created, so the clone can't reach 09:59.",
+        "D": "Aurora Replicas share the writer's storage volume, so they show the same corrupted rows."
+      }
+    },
+    {
+      "id": "d3b-008",
+      "domain": 3,
+      "topic": "DynamoDB incremental export to Amazon S3",
+      "question": "An order service uses a 4 TB DynamoDB table in provisioned mode with point-in-time recovery turned on. The analytics team needs the items that changed each day in an S3 bucket in the analytics account, ready for loading into its data lake. A nightly AWS Glue job that scans the table is causing throttling for customers and costs more each month. Data that is a few hours old is fine.\n\nWhich solution meets these requirements with the LEAST operational overhead?",
+      "options": {
+        "A": "Use DynamoDB Streams and a Lambda function to write changes to the analytics account's S3 bucket.",
+        "B": "Use EventBridge Scheduler to start a daily DynamoDB incremental export to the analytics account's S3 bucket.",
+        "C": "Switch the table to on-demand capacity, and run the nightly AWS Glue scan from the analytics account.",
+        "D": "Schedule a daily on-demand backup of the table with AWS Backup, and copy each backup to an S3 bucket that the analytics account can query."
+      },
+      "correct": [
+        "B"
+      ],
+      "choose": 1,
+      "explanation": "Export to S3 reads from the point-in-time recovery data, so it uses no read capacity and doesn't affect the table. An incremental export writes only items that changed in a period of 15 minutes to 24 hours. The target bucket can belong to another account.",
+      "whyWrong": {
+        "A": "This avoids the scan, but the team has to run, monitor and tune custom code for batching and retries.",
+        "C": "The job still reads all 4 TB every night and pays for every read. It doesn't pick out only the changed items.",
+        "D": "DynamoDB backups can't be read as files in your bucket. They can only be restored to a table."
+      }
+    },
+    {
+      "id": "d3b-009",
+      "domain": 3,
+      "topic": "Bulk loading a new DynamoDB table from Amazon S3",
+      "question": "A company is replacing a legacy catalog database with DynamoDB. The old system has produced 900 GB of gzip-compressed CSV files in an S3 bucket. The new table doesn't exist yet and needs two global secondary indexes. The data must be loaded once before launch. The team doesn't want to write loader code or work out temporary write capacity.\n\nWhich solution is the MOST operationally efficient?",
+      "options": {
+        "A": "Create the table with both indexes, and then run a DynamoDB import from S3 into it.",
+        "B": "Create the table in provisioned mode, and use an S3 Batch Operations job that invokes a Lambda function to write each file with BatchWriteItem.",
+        "C": "Create the table with both indexes, and run an Amazon EMR cluster with the DynamoDB connector to write the CSV rows at a set write percentage.",
+        "D": "Start a DynamoDB import from S3 that creates the new table with both global secondary indexes."
+      },
+      "correct": [
+        "D"
+      ],
+      "choose": 1,
+      "explanation": "Import from S3 is fully managed and creates the target table, including its global secondary indexes, as part of the import. It supports CSV, DynamoDB JSON and Amazon Ion, with optional GZIP or ZSTD compression. It doesn't use the table's write capacity.",
+      "whyWrong": {
+        "A": "Import from S3 always creates a new table. It can't load data into an existing one.",
+        "B": "This needs loader code with retry handling, and it uses write capacity on the table and both indexes.",
+        "C": "The team would have to run a cluster and plan write capacity for a one-time load."
+      }
+    },
+    {
+      "id": "d3b-010",
+      "domain": 3,
+      "topic": "Cross-Region AMI copies with Data Lifecycle Manager",
+      "question": "A company has 60 long-lived EC2 instances in us-east-1 that can't yet be rebuilt from code. All their EBS volumes are encrypted with a customer managed KMS key in us-east-1. Every day, a launchable image of each instance must be created and copied to us-west-2. Images are kept for 14 days in us-east-1 and 5 days in us-west-2. New instances must be included as soon as they have the tag dr=true.\n\nWhich combination of steps meets these requirements with the LEAST operational overhead? (Choose TWO.)",
+      "options": {
+        "A": "Create an Amazon Data Lifecycle Manager AMI policy in us-east-1 that targets dr=true, with a cross-Region copy rule for us-west-2 and its own 5-day retention.",
+        "B": "Create an Amazon Data Lifecycle Manager AMI policy in us-west-2 that targets instances tagged dr=true in us-east-1 and stores the images locally.",
+        "C": "Set a KMS key from us-west-2 in the cross-Region copy rule, and allow the policy's IAM role to use that key.",
+        "D": "Set the ARN of the us-east-1 KMS key in the cross-Region copy rule, so that both sets of images are protected by one single-Region key.",
+        "E": "Create an EBS snapshot policy that targets volumes tagged dr=true, and add a Lambda function that registers an AMI from each copied snapshot."
+      },
+      "correct": [
+        "A",
+        "C"
+      ],
+      "choose": 2,
+      "explanation": "Data Lifecycle Manager has a policy type for EBS-backed AMIs. It selects instances by tag, and each cross-Region copy rule has its own retention. The copied snapshots are encrypted with a key in the destination Region, and the policy's role needs permission to use it.",
+      "whyWrong": {
+        "B": "A lifecycle policy only targets resources in its own Region. Copies to another Region are set up in the source policy.",
+        "D": "A single-Region KMS key can't encrypt resources in another Region. The copy needs a key in the destination Region.",
+        "E": "Snapshots aren't launchable images. The custom registration step adds work that the AMI policy type avoids."
+      }
+    },
+    {
+      "id": "d3b-011",
+      "domain": 3,
+      "topic": "Application-consistent EBS snapshots with pre and post scripts",
+      "question": "A self-managed PostgreSQL database runs on an EC2 instance. Its data and write-ahead log are on four EBS volumes. Amazon Data Lifecycle Manager takes hourly snapshots with a policy that targets the volumes by tag. A restore test needed long crash recovery, and one tablespace didn't match the others in time. The company wants snapshots that are consistent across all volumes and at the database level, without building its own scheduler.\n\nWhich solution meets these requirements?",
+      "options": {
+        "A": "Keep the policy that targets volumes, and enable fast snapshot restore so that all four volumes are fully initialized as soon as they are created.",
+        "B": "Keep the policy that targets volumes, but give all four volumes the same schedule and start time so that their snapshots are created at the same moment.",
+        "C": "Change to a snapshot policy that targets the instance, and enable pre and post scripts with an SSM document that freezes and thaws database I/O.",
+        "D": "Change to a snapshot policy that targets the instance, and rely on its multi-volume snapshots, which are application-consistent by default."
+      },
+      "correct": [
+        "C"
+      ],
+      "choose": 1,
+      "explanation": "A policy that targets instances creates a multi-volume snapshot set. Pre and post scripts run through Systems Manager: the pre script flushes and freezes I/O before the snapshots start, and the post script thaws it afterwards. The SSM Agent must be running on the instance.",
+      "whyWrong": {
+        "A": "Fast snapshot restore removes the slow first read after a restore. It does nothing for consistency.",
+        "B": "Separate volume snapshots aren't coordinated with each other, even with the same schedule. The database also isn't quiesced.",
+        "D": "Multi-volume snapshots are crash-consistent across the volumes. The database still has unflushed writes at that point."
+      }
+    },
+    {
+      "id": "d3b-012",
+      "domain": 3,
+      "topic": "Recycle Bin retention for AMIs and their snapshots",
+      "question": "A cleanup script deregistered 30 golden AMIs and deleted the snapshots behind them. The AMIs were still used by launch templates, and rebuilding them took two days. The platform team wants every EBS-backed AMI that is deleted in the Region to be recoverable for 14 days, whoever or whatever deletes it. The normal cleanup scripts must continue to work.\n\nWhich solution meets these requirements?",
+      "options": {
+        "A": "Create Region-level Recycle Bin retention rules: 14 days for AMIs, and 14 days or longer for snapshots.",
+        "B": "Create Region-level Recycle Bin retention rules: 14 days for AMIs, and 7 days for snapshots to reduce the storage cost.",
+        "C": "Create a Region-level Recycle Bin retention rule of 14 days for AMIs only, because an AMI retains its own snapshots.",
+        "D": "Turn on deregistration protection for every AMI, and remove the ec2:DeleteSnapshot permission from the cleanup script's role."
+      },
+      "correct": [
+        "A"
+      ],
+      "choose": 1,
+      "explanation": "Recycle Bin keeps deleted AMIs and snapshots for the time set in a retention rule. A recovered AMI needs its snapshots, which must be restored first. The snapshot retention must therefore be as long as the AMI retention, or longer.",
+      "whyWrong": {
+        "B": "After 7 days, the snapshots would be permanently deleted. An AMI can't be recovered without its snapshots.",
+        "C": "A rule covers only its own resource type. The script also deletes the snapshots, and those would be gone.",
+        "D": "This blocks the normal cleanup, and it only covers one role. The requirement is to recover whatever was deleted."
+      }
+    },
+    {
+      "id": "d3b-013",
+      "domain": 3,
+      "topic": "Preparing an EKS control plane for an in-place upgrade",
+      "question": "A team plans an in-place upgrade of a production Amazon EKS cluster to the next Kubernetes minor version. In a rehearsal, two problems appeared. Some manifests used an API that the new version removes, so later deployments failed. The control plane update itself was also rejected at first, because the cluster's subnets were almost full.\n\nWhich combination of actions should the team take BEFORE starting the production control plane update? (Choose TWO.)",
+      "options": {
+        "A": "Upgrade the managed node groups to the new minor version first, and then upgrade the control plane to match the new kubelet version.",
+        "B": "Review the EKS upgrade insights for deprecated API use, and update the affected manifests and controllers.",
+        "C": "Scale the cluster's nodes to zero so that no kubelet calls the API server while the control plane instances are being replaced.",
+        "D": "Add larger subnets to the managed node groups, because the control plane takes its network interfaces from the node group subnets.",
+        "E": "Make sure that the subnets chosen for the cluster have at least five free IP addresses, and that the security group rules allow cluster communication."
+      },
+      "correct": [
+        "B",
+        "E"
+      ],
+      "choose": 2,
+      "explanation": "Upgrade insights scan the cluster for problems such as calls to deprecated APIs. During the update, EKS creates new network interfaces in the cluster's subnets and needs up to five free addresses there. If the addresses or the security group rules are missing, the update can fail.",
+      "whyWrong": {
+        "A": "A kubelet must not be newer than the API server. The control plane is upgraded first, and the nodes afterwards.",
+        "C": "EKS replaces the API servers in a rolling update, and running workloads aren't affected. Removing the nodes would cause an outage.",
+        "D": "Control plane network interfaces are created in the subnets that are set on the cluster, not in the node group subnets."
+      }
+    },
+    {
+      "id": "d3b-014",
+      "domain": 3,
+      "topic": "Blue/green EKS clusters to jump several versions",
+      "question": "A company's Amazon EKS cluster is four Kubernetes minor versions behind. All workloads are stateless and are deployed from Git with Argo CD. The company wants to reach the target version in one move. It wants to shift a small share of user traffic first. For three weeks after the change, it must be possible to send all traffic back to the old version within minutes.\n\nWhich upgrade strategy meets these requirements?",
+      "options": {
+        "A": "Upgrade the control plane four times in a row, and use the EKS version rollback feature if problems are found during the three weeks.",
+        "B": "Upgrade the control plane directly to the target version, and keep the old node group running so that traffic can be sent back to its pods.",
+        "C": "Add a new managed node group at the target version to the existing cluster, move a few pods there first, and upgrade the control plane at the end.",
+        "D": "Create a new cluster at the target version, deploy the same Git configuration to it, and shift traffic between the clusters with weighted DNS records."
+      },
+      "correct": [
+        "D"
+      ],
+      "choose": 1,
+      "explanation": "An in-place upgrade goes one minor version at a time and has only a short rollback option. With a second cluster, the company can go straight to the target version, send it a small share of traffic, and keep the old cluster as a fast way back. Stateless workloads managed from Git make this practical. The cost is running two clusters for a while.",
+      "whyWrong": {
+        "A": "Rollback is available for only 7 days after an upgrade and goes back only one minor version.",
+        "B": "EKS moves the control plane one minor version at a time. Old nodes also don't bring back the old control plane.",
+        "C": "Nodes can't run a newer Kubernetes version than the control plane."
+      }
+    },
+    {
+      "id": "d3b-015",
+      "domain": 3,
+      "topic": "Per-customer limits with API Gateway usage plans",
+      "question": "A SaaS company offers a REST API through Amazon API Gateway. Customers are on a Basic or a Premium tier. Last month, one Basic customer's faulty script used most of the account's request rate, and other customers received 429 errors. The company wants a different request rate and monthly quota for each tier, applied to each customer separately. Authentication already uses a Lambda authorizer.\n\nWhich solution meets these requirements with the LEAST development effort?",
+      "options": {
+        "A": "Create a usage plan for each tier with throttling and a quota, and give each customer an API key that belongs to a plan.",
+        "B": "Set stage method throttling to the Basic rate, and create a second stage with the Premium rate.",
+        "C": "Move to an HTTP API, and set route-level throttling for each customer by using the identity that the Lambda authorizer returns.",
+        "D": "Count requests per customer in DynamoDB in the Lambda authorizer, and deny customers over the limit."
+      },
+      "correct": [
+        "A"
+      ],
+      "choose": 1,
+      "explanation": "Usage plans apply a rate, a burst and a quota to each API key. One noisy customer then uses up its own allowance and not everyone else's. The key only identifies the client, and the Lambda authorizer still handles authentication. AWS applies these limits on a best-effort basis, so they aren't a hard cost or security control.",
+      "whyWrong": {
+        "B": "Stage throttling is shared by everyone who calls the stage. One Basic customer could still use it all, and there is no monthly quota.",
+        "C": "HTTP APIs don't support usage plans, API keys or per-client throttling. Route throttling is shared by all callers.",
+        "D": "This is custom code to maintain. Authorizer results are also often cached, so many requests would not be counted."
+      }
+    },
+    {
+      "id": "d3b-016",
+      "domain": 3,
+      "topic": "Method-level throttling for an expensive route",
+      "question": "A public REST API in Amazon API Gateway has 25 methods that all call the same service on Amazon ECS. The method GET /reports runs heavy database queries. When many anonymous visitors call it at once, the shared service slows down and checkout requests fail. The service can handle about 20 report requests per second in total. The other methods must not be limited further. The API has no API keys, and the code can't be changed this week.\n\nWhich solution meets these requirements?",
+      "options": {
+        "A": "Create a usage plan with a limit of 20 requests per second for GET /reports, and associate it with the stage.",
+        "B": "Add an AWS WAF rate-based rule for /reports with a low limit per IP address.",
+        "C": "In the stage settings, override throttling for GET /reports with a low rate and burst.",
+        "D": "Ask AWS to lower the account-level throttling rate in the Region."
+      },
+      "correct": [
+        "C"
+      ],
+      "choose": 1,
+      "explanation": "Stage settings can be overridden for a single method. The low limit then applies to all callers of GET /reports together, and the rest of the API keeps its normal limits. Requests above the limit get a 429 error before they reach the ECS service.",
+      "whyWrong": {
+        "A": "Usage plan limits apply to callers that send an API key from the plan. These visitors are anonymous.",
+        "B": "The rule counts each IP address separately. Many visitors with a few requests each would still overload the service.",
+        "D": "The account limit is shared by all methods and all APIs in the Region. Checkout requests would be throttled too."
+      }
+    },
+    {
+      "id": "d3b-017",
+      "domain": 3,
+      "topic": "API Gateway stage cache with query string keys",
+      "question": "A REST API method, GET /rates?currency=XXX, calls a legacy pricing system that fails above 50 requests per second. The API receives 2,000 requests per second for about 30 currencies. Rates may be up to 5 minutes old. An engineer turned on the API Gateway stage cache. The load on the legacy system dropped, but customers started to see rates for the wrong currency, so the cache was turned off again.\n\nWhat should the engineer do?",
+      "options": {
+        "A": "Turn the stage cache back on with a larger cache capacity, so that all 30 currencies fit in it and don't overwrite each other's entries.",
+        "B": "Turn the stage cache back on with a 300-second TTL, and add the currency query string as a cache key parameter for the method.",
+        "C": "Leave the cache off, and add method throttling of 50 requests per second with a burst of 50 to protect the legacy pricing system.",
+        "D": "Turn the stage cache back on with a TTL of 1 second, so that a wrong rate is only shown for a moment before it is replaced."
+      },
+      "correct": [
+        "B"
+      ],
+      "choose": 1,
+      "explanation": "API Gateway builds the cache key from the resource and from the parameters that you mark as cache keys. If a parameter changes the response but isn't part of the key, callers get each other's responses. With currency in the key, there are about 30 entries, and the backend gets roughly 30 requests every 5 minutes.",
+      "whyWrong": {
+        "A": "Capacity isn't the problem. Without the currency in the cache key, all currencies share one entry at any size.",
+        "C": "This protects the backend, but most of the 2,000 requests per second would get 429 errors.",
+        "D": "Customers could still get another currency's rate. A shorter TTL also sends more load to the legacy system."
+      }
+    },
+    {
+      "id": "d3b-018",
+      "domain": 3,
+      "topic": "Stopping retry storms across service layers",
+      "question": "A web tier calls an order service, which calls an inventory service, which calls a database. Each layer retries a failed call three times, straight away. After a 30-second database slowdown, the database received many times its normal load and stayed overloaded for 40 minutes. The team wants short faults to be hidden from users, but the system must recover quickly after a slowdown.\n\nWhich combination of changes should the team make? (Choose TWO.)",
+      "options": {
+        "A": "Retry at only one layer of the call chain, and let the other layers return the error straight away.",
+        "B": "Replace the immediate retries at each layer with a fixed wait of 2 seconds, so that the database has time to recover between attempts.",
+        "C": "Raise the retry count at each layer from three to ten, so that requests can outlast a slowdown without showing errors to users.",
+        "D": "Use exponential backoff with random jitter, and a maximum number of attempts, for the retries that remain.",
+        "E": "Increase the client timeouts at every layer to 60 seconds, so that slow calls finish and don't need a retry."
+      },
+      "correct": [
+        "A",
+        "D"
+      ],
+      "choose": 2,
+      "explanation": "Retries at several layers multiply: four attempts at each of three layers can turn one request into 64 database calls. Retrying at a single layer removes that. Backoff gives the dependency time to recover, and jitter spreads out clients that failed at the same time. A cap on attempts keeps the extra load limited.",
+      "whyWrong": {
+        "B": "All clients that failed together would retry together 2 seconds later. The retries would also still multiply across the layers.",
+        "C": "More attempts at every layer multiply the load on a database that is already overloaded.",
+        "E": "Long timeouts tie up threads and connections at every layer, which spreads the slowdown upstream."
+      }
+    },
+    {
+      "id": "d3b-019",
+      "domain": 3,
+      "topic": "Idempotent payment processing from a standard queue",
+      "question": "An AWS Lambda function reads payment requests from an Amazon SQS standard queue and charges cards through a provider. A few customers have been charged twice. The logs show that the same payment ID was processed by two invocations, sometimes many minutes apart. The queue receives thousands of messages per second, and message order doesn't matter.\n\nWhich change prevents double charges MOST reliably?",
+      "options": {
+        "A": "Replace the queue with an SQS FIFO queue that uses the payment ID as the deduplication ID, so that each payment is delivered only once.",
+        "B": "Keep recently processed payment IDs in a global variable in the function, and skip any payment ID that is already in the list.",
+        "C": "Set the function's reserved concurrency to 1 and the batch size to 1, so that two invocations never process the same payment together.",
+        "D": "Before charging, record the payment ID in DynamoDB with a conditional write, and return the stored result if the ID already exists."
+      },
+      "correct": [
+        "D"
+      ],
+      "choose": 1,
+      "explanation": "Standard queues deliver at least once, so the consumer has to be idempotent. A conditional write in a shared store lets only one invocation claim a payment ID. Later deliveries find the record and return the saved result. The idempotency utility in Powertools for AWS Lambda uses this pattern.",
+      "whyWrong": {
+        "A": "FIFO deduplication covers only sends within a 5-minute window. A message can also be received again if its visibility timeout runs out.",
+        "B": "Each execution environment has its own memory. Another environment, or a new one, doesn't see the list.",
+        "C": "The duplicates are minutes apart, so they aren't caused by overlap. This would also cut throughput far below what is needed."
+      }
+    },
+    {
+      "id": "d3b-020",
+      "domain": 3,
+      "topic": "Client tokens for safe EC2 launch retries",
+      "question": "A provisioning service calls the EC2 RunInstances API once for each customer order. When the call times out, the service retries it. Sometimes the first call had in fact worked, so the order ends up with two instances. The operations team has to find and terminate the extra ones. The service keeps a record of every order in a database.\n\nWhich change prevents the duplicates with the LEAST effort?",
+      "options": {
+        "A": "Generate a new random client token for every RunInstances attempt, so that EC2 can tell the original call and each retry apart.",
+        "B": "Generate one client token per order, store it with the order, and send the same token and parameters on every retry.",
+        "C": "Tag each instance with the order ID, and call DescribeInstances before every retry to check whether an instance already exists.",
+        "D": "Send every RunInstances call with the DryRun parameter first, and launch the instance only if the dry run reports success."
+      },
+      "correct": [
+        "B"
+      ],
+      "choose": 1,
+      "explanation": "RunInstances supports idempotency through a client token. If a request with the same token and the same parameters has already succeeded, a retry returns success without launching anything more. The token has to stay the same for all attempts of one order, so it is stored with the order.",
+      "whyWrong": {
+        "A": "A new token makes each attempt a new request. EC2 would launch another instance.",
+        "C": "The EC2 API is eventually consistent. A new instance might not appear yet, so the check can miss it.",
+        "D": "A dry run only checks permissions and parameters. It doesn't show whether an earlier call created an instance."
+      }
+    },
+    {
+      "id": "d3b-021",
+      "domain": 3,
+      "topic": "Circuit breaker for a failing external provider",
+      "question": "An order function on AWS Lambda calls an external tax provider. When the provider has an outage, each call hangs until its 25-second timeout. Concurrency then climbs to the account limit, and unrelated functions are throttled. Outages last from 5 to 30 minutes. The business accepts tax rates from a local table, up to a day old, during an outage. Calls to the provider should start again automatically once it has recovered.\n\nWhich solution meets these requirements?",
+      "options": {
+        "A": "Shorten the provider timeout to 5 seconds, and retry each failed call three times with exponential backoff before using the local rates.",
+        "B": "Set reserved concurrency on the order function, so that it can't use up the account limit while its calls to the provider are hanging.",
+        "C": "Keep a circuit state in DynamoDB. After repeated failures, use the local rates and skip the provider, and send a trial call after a cooling-off time.",
+        "D": "Send orders to an SQS queue, and move the ones that fail to a dead-letter queue that is redriven when the provider is available again."
+      },
+      "correct": [
+        "C"
+      ],
+      "choose": 1,
+      "explanation": "A circuit breaker stops calls to a dependency that keeps failing. While the circuit is open, the function answers at once from the fallback, so invocations stay short and concurrency stays low. After a cooling-off time, a trial call decides whether to close the circuit again. The state is shared in DynamoDB because Lambda environments don't share memory.",
+      "whyWrong": {
+        "A": "Every order still waits for four failing calls during the outage. The function also keeps sending load to a provider that is down.",
+        "B": "This protects the other functions, but orders are still slow and are then throttled. The local rates are never used.",
+        "D": "Orders would wait for up to 30 minutes and need a redrive. The business asked to use the local rates in an outage."
+      }
+    },
+    {
+      "id": "d3b-022",
+      "domain": 3,
+      "topic": "Cell-based architecture to limit blast radius",
+      "question": "A B2B platform serves 4,000 tenants from one large stack that already spans three Availability Zones: an ALB, Amazon ECS services and an Aurora cluster. In the last year, a bad deployment, a harmful query from one tenant and a full connection pool each caused an outage for every tenant. Management wants any such failure to affect no more than about 5% of tenants. The platform must also be able to grow without exceeding the largest size it has been tested at.\n\nWhich design meets these requirements?",
+      "options": {
+        "A": "Run about 20 independent copies of the whole stack, each serving a fixed group of tenants behind a thin routing layer, and deploy to them one at a time.",
+        "B": "Add a second full stack in another Region with an Aurora global database, and use Route 53 failover records to move all tenants when the first one fails.",
+        "C": "Split the application into 20 microservices with their own Auto Scaling settings, and let all of the services share a larger Aurora cluster with more readers.",
+        "D": "Add more ECS tasks and Aurora Replicas in all three Availability Zones, and use ECS rolling updates with the deployment circuit breaker turned on."
+      },
+      "correct": [
+        "A"
+      ],
+      "choose": 1,
+      "explanation": "Cells are complete, independent copies of the workload that share nothing with each other. With 20 cells, a bad deployment or harmful tenant affects about 5% of tenants. Each cell has a tested maximum size, and the platform grows by adding cells. The router in front should be as simple as possible, because all tenants share it.",
+      "whyWrong": {
+        "B": "All tenants still share one active stack. A bad query or deployment affects everyone, and it can follow them after a failover.",
+        "C": "Every tenant uses every service and the same database. One failing part still affects all tenants.",
+        "D": "More capacity in the shared stack doesn't contain a fault. A harmful query would still reach all tenants."
+      }
+    },
+    {
+      "id": "d3b-023",
+      "domain": 3,
+      "topic": "Shuffle sharding to isolate a harmful customer",
+      "question": "An event service has eight identical workers behind a routing layer. Any worker can serve any customer. One customer sometimes sends requests that crash the worker that handles them. Clients retry on another worker, so all eight workers soon go down. The company tried fixed pairs of workers, but then a quarter of all customers lost service together. It wants to reduce the number of customers who are fully affected, without adding workers.\n\nWhich approach meets these requirements?",
+      "options": {
+        "A": "Give each customer one dedicated worker chosen by hashing the customer ID, and turn off client retries completely.",
+        "B": "Use the least outstanding requests algorithm across all eight workers, so that crashed workers receive fewer requests.",
+        "C": "Put all eight workers in an Auto Scaling group with ELB health checks, so that a crashed worker is replaced automatically.",
+        "D": "Give each customer its own combination of two of the eight workers, and have clients retry only within that pair."
+      },
+      "correct": [
+        "D"
+      ],
+      "choose": 1,
+      "explanation": "With shuffle sharding, each customer gets a different mix of workers. Eight workers give 28 possible pairs. A harmful customer can crash its own two workers, but only customers with exactly the same pair lose both. That is about 1 in 28. Customers who share one worker can still use their other one. This is much better than 1 in 4 with fixed pairs.",
+      "whyWrong": {
+        "A": "One crashed worker would take down about an eighth of all customers, with no second worker to use.",
+        "B": "The harmful requests would still move to healthy workers and crash them one after the other.",
+        "C": "Replacing workers takes minutes, while the retries keep crashing the others. The harmful customer isn't isolated."
+      }
+    },
+    {
+      "id": "d3b-024",
+      "domain": 3,
+      "topic": "Static stability across Availability Zones",
+      "question": "A payments service runs on EC2 instances in an Auto Scaling group across three Availability Zones. It needs 12 instances to handle peak load. The group runs 12 instances at peak, four in each zone. During a recent zonal event, the group tried to launch replacements, but capacity in the other zones was short for 25 minutes and requests failed. The service must keep handling peak load through the loss of one zone without launching anything.\n\nWhich configuration meets the requirement MOST cost-effectively?",
+      "options": {
+        "A": "Run 36 instances at peak, 12 in each Availability Zone.",
+        "B": "Run 12 instances at peak, with a warm pool of six stopped instances.",
+        "C": "Run 18 instances at peak, six in each Availability Zone.",
+        "D": "Run 12 instances at peak, and set the group's maximum size to 24."
+      },
+      "correct": [
+        "C"
+      ],
+      "choose": 1,
+      "explanation": "A statically stable design already has the capacity it needs before a failure. When one of three zones is lost, the other two must carry the full load, so each zone needs 12 ÷ 2 = 6 instances. That makes 18 in total, or 50% more than peak. Nothing has to be launched during the event.",
+      "whyWrong": {
+        "A": "This works, but 24 instances would remain after losing a zone, when only 12 are needed. It costs twice as much as necessary.",
+        "B": "Starting stopped instances needs available capacity and a working control plane during the event. That is what failed last time.",
+        "D": "A higher maximum only allows more launches. The group would still depend on getting capacity during the event."
+      }
+    },
+    {
+      "id": "d3b-025",
+      "domain": 3,
+      "topic": "DNS failover driven by an internal business metric",
+      "question": "An internal order-processing application runs in private subnets in two Regions and is reached through a Route 53 private hosted zone with failover records. In the last incident, the application's HTTPS port answered normally, but no orders were being completed. The application already publishes a custom CloudWatch metric, OrdersCompleted, every minute. DNS must fail over when that metric shows that processing has stopped, and also when the metric stops arriving.\n\nWhich solution meets these requirements with the LEAST operational overhead?",
+      "options": {
+        "A": "Create a Route 53 private endpoint health check that opens a TCP connection to the application's private address from inside the VPC every 10 seconds.",
+        "B": "Create a CloudWatch alarm on OrdersCompleted, and a Route 53 health check on that alarm that treats insufficient data as unhealthy.",
+        "C": "Put a public Network Load Balancer in front of the application, and create an HTTPS health check from the Route 53 health checkers to its address.",
+        "D": "Create a CloudWatch alarm on OrdersCompleted that notifies an SNS topic, and have a Lambda function rewrite the failover records in the hosted zone."
+      },
+      "correct": [
+        "B"
+      ],
+      "choose": 1,
+      "explanation": "A Route 53 health check can follow the data behind a CloudWatch alarm. This lets DNS failover react to any metric, including for private resources. The health check also has a setting for when there is not enough data, which covers the case where the metric stops. The health check is attached to the primary failover record.",
+      "whyWrong": {
+        "A": "The port kept answering during the incident. A connection check would have reported the application as healthy.",
+        "C": "This exposes an internal application to the internet. It also only shows that HTTPS answers, not that orders complete.",
+        "D": "This is custom code to maintain. It also depends on the Route 53 control plane at the time of failover."
+      }
+    }
+  ]
+}

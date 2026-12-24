@@ -73,6 +73,7 @@ if (withAuth) {
   const p = await (await req("/api/progress")).json();
   check("retry not double-counted", p.attempts.length === 1 && p.qstats[ids[0]]?.seen === 1, JSON.stringify(p.qstats[ids[0]]));
   check("missed question recorded", p.qstats[ids[2]]?.last_ok === 0);
+  if (manifest.retired?.length) check("retired question id still syncs", (await post("/api/attempts", { attempts: [{ ...attempt, id: `smoke-r-${now}`, results: { [manifest.retired[0]]: 1 } }] })).status === 200);
   check("unknown question id rejected", (await post("/api/attempts", { attempts: [{ ...attempt, id: `smoke-x-${now}`, results: { "not-in-bank": 1 } }] })).status === 400);
   check("impossible score rejected", (await post("/api/attempts", { attempts: [{ ...attempt, id: `smoke-y-${now}`, c: 9 }] })).status === 400);
   check("oversized batch rejected", (await post("/api/attempts", { attempts: Array(21).fill(attempt) })).status === 400);

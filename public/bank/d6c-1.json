@@ -1,0 +1,637 @@
+{
+  "title": "Domain 6 drill C1 – 28 questions",
+  "questions": [
+    {
+      "id": "d6c-001",
+      "domain": 6,
+      "topic": "MFA deny policy that skips long-term access keys",
+      "question": "A company attaches this statement to a group of IAM users to protect production instances:\n\n{\n  \"Effect\": \"Deny\",\n  \"Action\": \"ec2:TerminateInstances\",\n  \"Resource\": \"*\",\n  \"Condition\": {\"Bool\": {\"aws:MultiFactorAuthPresent\": \"false\"}}\n}\n\nUsers who sign in to the console without MFA are blocked. However, AWS CloudTrail shows that a user terminated an instance from the AWS CLI with a long-term access key and no MFA.\n\nWhich change closes the gap and still blocks console users who haven't used MFA?",
+      "options": {
+        "A": "Replace the condition with a Null check that denies the action when aws:MultiFactorAuthPresent isn't in the request.",
+        "B": "Change the condition operator from Bool to BoolIfExists and keep the value false.",
+        "C": "Keep the Bool operator and change the value to true, so that the Deny applies to every caller who isn't authenticated with MFA.",
+        "D": "Keep the statement, and add aws:MultiFactorAuthAge with NumericLessThan 3600 so that long-term keys no longer match."
+      },
+      "correct": [
+        "B"
+      ],
+      "choose": 1,
+      "explanation": "The aws:MultiFactorAuthPresent key is missing from requests made with long-term access keys. A plain Bool test on a missing key doesn't match, so the Deny is skipped. BoolIfExists treats a missing key as a match, so the Deny covers both long-term keys and sessions without MFA.",
+      "whyWrong": {
+        "A": "This blocks access keys but not console sessions without MFA. In those sessions the key is present with the value false.",
+        "C": "This would deny the users who did use MFA and leave all the others unaffected.",
+        "D": "Extra conditions in a Deny are combined with AND, so they make it narrower. The age key is also missing for long-term keys."
+      }
+    },
+    {
+      "id": "d6c-002",
+      "domain": 6,
+      "topic": "Re-encrypting traffic from an ALB to containers",
+      "question": "An internet-facing Application Load Balancer ends TLS and forwards HTTP to Amazon ECS tasks on AWS Fargate. A new rule says that traffic must be encrypted all the way to the container. The company relies on path-based routing and an AWS WAF web ACL on the load balancer.\n\nThe team wants the LEAST effort for managing certificates on the tasks. The rule doesn't require the load balancer to verify the identity of the tasks.\n\nWhich solution meets these requirements?",
+      "options": {
+        "A": "Replace the ALB with a Network Load Balancer that has a TCP listener on port 443, and serve the public certificate from the containers.",
+        "B": "Attach the listener's ACM certificate to the target groups as well, so that the load balancer installs it on each registered task.",
+        "C": "Set the target group protocol version to HTTP/2, because the load balancer always encrypts HTTP/2 connections to its targets.",
+        "D": "Use HTTPS target groups, and have each container serve TLS with a self-signed certificate that is created at startup."
+      },
+      "correct": [
+        "D"
+      ],
+      "choose": 1,
+      "explanation": "With an HTTPS target group, the load balancer opens a new TLS connection to each target. It doesn't validate the target's certificate, so self-signed certificates work and nothing has to be renewed. Path routing and WAF stay on the ALB.",
+      "whyWrong": {
+        "A": "A Network Load Balancer has no path-based routing and can't be associated with a WAF web ACL.",
+        "B": "Target groups don't have certificates, and a load balancer never installs one on a target.",
+        "C": "The protocol version doesn't turn on encryption. The target group's protocol must be HTTPS."
+      }
+    },
+    {
+      "id": "d6c-003",
+      "domain": 6,
+      "topic": "Separate Lambda execution environments for each tenant",
+      "question": "A SaaS platform runs an AWS Lambda function that executes scripts supplied by its customers. A review finds that one customer's script can read files that another customer's run left in /tmp, because execution environments are reused.\n\nCustomers must never share an execution environment. The company has 3,000 customers and wants to keep one function. Scripts must also not be able to use AWS permissions to reach another customer's data in Amazon S3.\n\nWhich TWO actions meet these requirements? (Choose TWO.)",
+      "options": {
+        "A": "Create a new function with tenant isolation mode turned on, and pass the customer's ID as the tenant ID in every invocation.",
+        "B": "Update the existing function's configuration to turn on tenant isolation mode, and publish a new version for the callers.",
+        "C": "Keep S3 permissions out of the execution role, and pass in credentials that are limited to the customer's own prefix.",
+        "D": "Set the function's reserved concurrency to 1, so that only one customer's script can run at any time.",
+        "E": "Rely on tenant isolation mode for S3 as well, because Lambda gives the execution role a separate session policy for each tenant ID."
+      },
+      "correct": [
+        "A",
+        "C"
+      ],
+      "choose": 2,
+      "explanation": "In tenant isolation mode, Lambda uses an execution environment for only one tenant ID, so data in memory and /tmp isn't shared between customers. The mode must be chosen when the function is created. All tenants still share the execution role, so S3 access must be limited with separate, scoped credentials.",
+      "whyWrong": {
+        "B": "Tenant isolation can only be turned on when a function is created. It can't be added to an existing function.",
+        "D": "The same environment would still be reused by one customer after another. Throughput would also collapse.",
+        "E": "The execution role is the same for all tenants. Tenant isolation mode doesn't limit its permissions."
+      }
+    },
+    {
+      "id": "d6c-004",
+      "domain": 6,
+      "topic": "Cutting off active AWS sessions of a departing employee",
+      "question": "Engineers reach 50 member accounts through AWS IAM Identity Center with permission sets that have 8-hour sessions. An employee is dismissed during the working day. The administrator removes the person's assignments, but AWS CloudTrail shows that role sessions that the employee already started are still making API calls.\n\nThe company needs a process that stops such activity right away and doesn't affect other engineers who use the same permission set.\n\nWhich TWO steps should be part of the process? (Choose TWO.)",
+      "options": {
+        "A": "Delete the permission set from every account, because this ends the role sessions of the dismissed person at once.",
+        "B": "Put the person's Identity Center user ID in an SCP, prepared in advance, that denies all actions when identitystore:userId matches.",
+        "C": "Shorten the permission set's session duration to 1 hour, so that sessions that are already running end within the hour.",
+        "D": "Disable the user's sign-in and end the active AWS access portal sessions, so that no new role sessions can be started.",
+        "E": "Rotate the signing certificate of the external identity provider, so that all role sessions based on earlier sign-ins are rejected."
+      },
+      "correct": [
+        "B",
+        "D"
+      ],
+      "choose": 2,
+      "explanation": "Removing an assignment doesn't cancel temporary credentials that were already issued. A Deny on the identitystore:userId condition key stops one person's sessions and leaves other users of the same role alone. Disabling the user and ending portal sessions stops the person from getting new credentials.",
+      "whyWrong": {
+        "A": "This takes access away from all the other engineers who use the permission set.",
+        "C": "The new duration only applies to sessions that start later. Running sessions keep their original 8-hour limit.",
+        "E": "AWS doesn't check the SAML certificate again after a role session starts. The temporary credentials stay valid."
+      }
+    },
+    {
+      "id": "d6c-005",
+      "domain": 6,
+      "topic": "Replacing an IAM user access key without an outage",
+      "question": "A legacy on-premises application uses an IAM user's access key. It is installed on 35 servers, and each server is updated by hand over several days. The key is 400 days old and must be replaced. The application can't use roles yet. Any failed API call causes a customer-visible error.\n\nWhich sequence replaces the key with the LOWEST risk?",
+      "options": {
+        "A": "Create a second key and roll it out. When the last used information shows that the old key is idle, deactivate it, and delete it later.",
+        "B": "Deactivate the old key, create a new key, and then roll it out to the servers in order of importance over the following days.",
+        "C": "Create a second IAM user with the same policies and a new key, delete the first user, and then update the servers in one batch.",
+        "D": "Create a second key, roll it out, and delete the old key as soon as the last server's change ticket is closed by the operations team."
+      },
+      "correct": [
+        "A"
+      ],
+      "choose": 1,
+      "explanation": "An IAM user can have two access keys, so both can work during the rollout. The last used information shows whether anything still uses the old key. Deactivating it first gives a quick way back if something was missed. It is deleted only when no problems appear.",
+      "whyWrong": {
+        "B": "Every server that hasn't been updated fails as soon as the old key is deactivated.",
+        "C": "Deleting the first user removes its key at once, so all servers fail until they are updated.",
+        "D": "A closed ticket doesn't prove that nothing uses the old key. A deleted key can't be restored, but a deactivated key can be turned on again."
+      }
+    },
+    {
+      "id": "d6c-006",
+      "domain": 6,
+      "topic": "Isolating SFTP partners in one bucket",
+      "question": "Sixty partners send files over SFTP to a company's EC2-based server. Every partner has a shared operating system account, and one partner was able to browse another partner's folder. The files are later copied to Amazon S3.\n\nThe company wants to stop running servers. Partners must keep using SFTP with SSH keys. Each partner must see only its own files, shown as the root folder, and must have no way to reach another partner's prefix.\n\nWhich solution meets these requirements with the LEAST operational overhead?",
+      "options": {
+        "A": "Mount the bucket on two EC2 instances with Mountpoint for Amazon S3 behind a Network Load Balancer, and set up a chroot jail with a separate Linux user and SSH key for each partner.",
+        "B": "Give each partner an IAM user whose policy covers only its own prefix, and ask the partners to upload with the AWS CLI over HTTPS in place of their current client.",
+        "C": "Use AWS Transfer Family with S3. Give each partner a user with a logical home directory mapped to its prefix, and a session policy that limits S3 access to that prefix.",
+        "D": "Use AWS Transfer Family with S3 and one shared user for all partners. Add each partner's SSH key to that user, and give every partner a different folder name to use."
+      },
+      "correct": [
+        "C"
+      ],
+      "choose": 1,
+      "explanation": "Transfer Family is a managed SFTP endpoint in front of Amazon S3. A logical directory mapping shows each user its own prefix as the root folder. The session policy adds a second limit at the storage level, so a mapping mistake can't expose another partner's files.",
+      "whyWrong": {
+        "A": "The company would still run and patch servers, which it wants to stop doing.",
+        "B": "The partners must keep using SFTP. This would also create 60 sets of long-term access keys.",
+        "D": "All partners would have the same access, so each one could read the other folders. This is the current problem again."
+      }
+    },
+    {
+      "id": "d6c-007",
+      "domain": 6,
+      "topic": "Resource ARN for IAM database authentication",
+      "question": "An application role must connect to an Amazon RDS for MySQL DB instance with IAM database authentication. The feature is turned on for the instance, and the database user app_user was created with the AWS authentication plugin. The application generates a token for app_user and connects over TLS, but gets \"Access denied for user 'app_user'\".\n\nThe role's policy contains:\n\n{\n  \"Effect\": \"Allow\",\n  \"Action\": \"rds-db:connect\",\n  \"Resource\": \"arn:aws:rds:eu-west-1:111122223333:db:orders\"\n}\n\nWhat should a DevOps engineer change?",
+      "options": {
+        "A": "Change the action to rds:GenerateDBAuthToken on the same ARN, because the role must be allowed to create the token.",
+        "B": "Add secretsmanager:GetSecretValue for the instance's master user secret, because the token is exchanged for that password.",
+        "C": "Use the resource arn:aws:rds-db:eu-west-1:111122223333:dbuser:db-ID/app_user, where db-ID is the instance's resource ID.",
+        "D": "Keep the ARN and add the condition rds:DatabaseEngine with the value mysql, because the engine must be named for the user."
+      },
+      "correct": [
+        "C"
+      ],
+      "choose": 1,
+      "explanation": "The rds-db:connect action uses its own ARN format. It starts with arn:aws:rds-db and names the dbuser, the DB instance's resource ID (such as db-ABCDEFGHIJKL01234) and the database user. The normal instance ARN never matches, so the login is refused.",
+      "whyWrong": {
+        "A": "Tokens are signed locally with the caller's credentials. There is no such permission, and the connection is checked with rds-db:connect.",
+        "B": "IAM database authentication doesn't use a stored password. The token itself is the credential.",
+        "D": "The ARN has the wrong format for this action, so the statement never matches. A condition doesn't change that."
+      }
+    },
+    {
+      "id": "d6c-008",
+      "domain": 6,
+      "topic": "Encrypting an existing EFS file system",
+      "question": "A company finds an Amazon EFS file system with 6 TB of data that isn't encrypted at rest. Forty Amazon EC2 instances mount it. A new policy requires encryption with a customer managed KMS key. The application can accept an outage of up to 30 minutes. File permissions must be kept.\n\nWhich solution meets these requirements with the LEAST operational overhead?",
+      "options": {
+        "A": "Set up EFS replication in the same Region to a new file system that uses the KMS key. In a short window, stop writes, delete the replication after it catches up, and mount the new file system.",
+        "B": "Turn on encryption at rest in the file system's settings and choose the customer managed key. EFS encrypts the existing data in the background while clients stay connected.",
+        "C": "Mount the file system with the EFS mount helper and the tls option on all instances, and add a file system policy that denies any client that doesn't use a secure connection.",
+        "D": "Create an encrypted file system, start an EC2 instance that mounts both, and run several rsync passes over a few days before a final pass in the outage window."
+      },
+      "correct": [
+        "A"
+      ],
+      "choose": 1,
+      "explanation": "You can't encrypt an existing EFS file system in place. A replication destination is always encrypted, and you can choose the KMS key. EFS keeps the destination in sync, so only a short stop is needed. Deleting the replication configuration makes the destination writable.",
+      "whyWrong": {
+        "B": "Encryption at rest can only be chosen when a file system is created. It can't be turned on later.",
+        "C": "This encrypts data in transit. The data stored in the file system stays unencrypted.",
+        "D": "This can work, but the team must run, tune and check the copy itself. EFS replication does the same work as a managed feature."
+      }
+    },
+    {
+      "id": "d6c-009",
+      "domain": 6,
+      "topic": "Central security standards for different organizational units",
+      "question": "A company has 90 accounts in AWS Organizations and works in six Regions. All accounts must use the AWS Foundational Security Best Practices standard in AWS Security Hub CSPM. Accounts in the Payments OU must also use the PCI DSS standard.\n\nAccount administrators keep turning off controls in their own accounts. New accounts must get the right standards when they join an OU.\n\nWhich solution meets these requirements with the LEAST operational overhead?",
+      "options": {
+        "A": "Turn on auto-enable for new accounts with default standards, and add an SCP on the Payments OU that requires the PCI DSS standard.",
+        "B": "Turn on central configuration with a home Region, and associate one configuration policy with the root and a second one with the Payments OU.",
+        "C": "Deploy the standards with service-managed StackSets that target each OU in the six Regions, and run drift detection every night.",
+        "D": "Set up cross-Region aggregation in the delegated administrator account, and pick the standards for all accounts in the linked Regions."
+      },
+      "correct": [
+        "B"
+      ],
+      "choose": 1,
+      "explanation": "With central configuration, the delegated administrator defines configuration policies in a home Region and associates them with accounts, OUs or the root. New accounts inherit the policy of their OU. In centrally managed accounts, local administrators can't change the settings. The Payments OU policy includes both standards.",
+      "whyWrong": {
+        "A": "Auto-enable applies the same default standards everywhere and only to new accounts. An SCP can't turn a standard on.",
+        "C": "New accounts are covered, but administrators can still turn off controls. Drift detection only reports it later.",
+        "D": "Cross-Region aggregation brings findings together. It doesn't configure standards or controls in member accounts."
+      }
+    },
+    {
+      "id": "d6c-010",
+      "domain": 6,
+      "topic": "Cross-account producer for an encrypted SQS queue",
+      "question": "An application role in account A sends messages to an Amazon SQS queue in account B. The queue uses SSE-KMS with a customer managed key in account B. The role's IAM policy allows sqs:SendMessage on the queue, and kms:GenerateDataKey and kms:Decrypt on the key.\n\nEvery request fails with AccessDenied. The queue has no queue policy, and the key policy has only the default statement for account B.\n\nWhich TWO changes in account B are required? (Choose TWO.)",
+      "options": {
+        "A": "Share the queue and the key with account A through AWS Resource Access Manager, and accept the invitation in account A.",
+        "B": "Add a key policy statement that allows the sqs.amazonaws.com service principal to call kms:Encrypt for account A.",
+        "C": "Add a queue policy that allows the application role in account A to call sqs:SendMessage.",
+        "D": "Change the queue's encryption to the AWS managed key alias/aws/sqs, and allow account A's role in the policy of that key.",
+        "E": "Add a key policy statement that allows the application role in account A to call kms:GenerateDataKey and kms:Decrypt."
+      },
+      "correct": [
+        "C",
+        "E"
+      ],
+      "choose": 2,
+      "explanation": "Cross-account access must be allowed on both sides. The role's IAM policy in account A is already correct. In account B, the queue policy must allow SendMessage and the key policy must allow the KMS actions. A producer needs kms:GenerateDataKey to encrypt and kms:Decrypt to verify the data key.",
+      "whyWrong": {
+        "A": "AWS RAM can't share SQS queues or KMS keys. Access is given with the queue policy and the key policy.",
+        "B": "For a message sent by a role, SQS uses the sender's KMS permissions. The application role itself needs access to the key.",
+        "D": "The policy of an AWS managed key can't be changed, so a role in another account can't be allowed to use it."
+      }
+    },
+    {
+      "id": "d6c-011",
+      "domain": 6,
+      "topic": "Reading an encoded authorization failure message",
+      "question": "A deployment role launches Amazon EC2 instances from a pipeline. The launch fails with:\n\n\"You are not authorized to perform this operation. Encoded authorization failure message: 4GIOHlTkIaWHQD0Q0m6XSnuUMCm-abcd...\"\n\nThe role's policies, a permissions boundary and several SCPs all have conditions on instance type, subnet and tags. The team wants to know whether an explicit deny matched and which request values were evaluated, without weakening any policy.\n\nWhat should a DevOps engineer do?",
+      "options": {
+        "A": "Decode the text with a Base64 tool, and then compare the policy document it contains with the role's current policies.",
+        "B": "Pass the text to aws kms decrypt with the AWS managed key for Amazon EC2, by using a role that has kms:Decrypt on that key.",
+        "C": "Find the RunInstances event in AWS CloudTrail, where the errorMessage field shows the same failure details in plain text.",
+        "D": "Use a role that is allowed sts:DecodeAuthorizationMessage to run aws sts decode-authorization-message on the text."
+      },
+      "correct": [
+        "D"
+      ],
+      "choose": 1,
+      "explanation": "Some services, such as Amazon EC2, return an encoded message because the details could be sensitive. The STS DecodeAuthorizationMessage API returns whether an explicit deny applied, the principal, the action, the resource and the condition values. The caller needs permission for sts:DecodeAuthorizationMessage.",
+      "whyWrong": {
+        "A": "The message is encoded by AWS and can't be read with a Base64 tool. Only the STS API can decode it.",
+        "B": "The message isn't KMS ciphertext that customers can decrypt. STS has its own API for it.",
+        "C": "CloudTrail records the same encoded message. It still has to be decoded with STS."
+      }
+    },
+    {
+      "id": "d6c-012",
+      "domain": 6,
+      "topic": "AWS Config delivery to an encrypted central bucket",
+      "question": "AWS Config in 40 member accounts uses the Config service-linked role. It delivers configuration snapshots to one S3 bucket in a log archive account. The bucket policy allows this, and delivery worked.\n\nThe security team then set the bucket's default encryption to SSE-KMS with a customer managed key in the log archive account. Now every member account reports a delivery channel failure. The key policy only allows the log archive account's own roles.\n\nWhat should a DevOps engineer do?",
+      "options": {
+        "A": "Attach a customer managed policy with kms:GenerateDataKey and kms:Decrypt on the central key to the Config service-linked role in each of the 40 accounts, by using a StackSet.",
+        "B": "Create a KMS key with the same alias in every member account, so that Config in each account finds a local key when it writes to the central bucket.",
+        "C": "Turn off default encryption on the bucket, and have Config encrypt each snapshot with the member account's aws/s3 key before it is delivered.",
+        "D": "Allow the config.amazonaws.com service principal to use kms:GenerateDataKey and kms:Decrypt in the key policy, limited to the member accounts by aws:SourceAccount."
+      },
+      "correct": [
+        "D"
+      ],
+      "choose": 1,
+      "explanation": "The Config service-linked role has no access to the KMS key. When that role is used, Config delivers as the config.amazonaws.com service principal, so the key policy must allow that principal. The aws:SourceAccount condition stops other accounts from using the permission through the service.",
+      "whyWrong": {
+        "A": "You can't attach your own policies to a service-linked role. With this role, Config writes as its service principal anyway.",
+        "B": "The bucket's default encryption names one key in the log archive account. Keys with the same alias in other accounts are never used.",
+        "C": "You can't turn off default encryption in S3. An aws/s3 key can't be shared, so the central team couldn't read those files."
+      }
+    },
+    {
+      "id": "d6c-013",
+      "domain": 6,
+      "topic": "Blocking production changes made outside the pipeline",
+      "question": "A company deploys production infrastructure only through a pipeline. In each production account, the pipeline passes the role cfn-deploy to AWS CloudFormation. Engineers have administrator access in these accounts for support work. Some of them change security groups and databases by hand, or create their own CloudFormation stacks.\n\nThe company wants to block such changes for a defined list of write actions. An emergency role must still be able to make them. Another SCP already stops engineers from assuming, passing or editing these two roles.\n\nWhich solution meets these requirements?",
+      "options": {
+        "A": "Attach an SCP to the production OU that denies the listed actions unless aws:CalledVia includes cloudformation.amazonaws.com.",
+        "B": "Attach an SCP to the production OU that denies the listed actions unless aws:PrincipalArn matches the cfn-deploy role or the emergency role.",
+        "C": "Run CloudFormation drift detection every hour with an EventBridge schedule, and start a pipeline run that restores each drifted stack.",
+        "D": "Add an inline policy that denies the listed actions to the engineers' administrator permission set in the production accounts."
+      },
+      "correct": [
+        "B"
+      ],
+      "choose": 1,
+      "explanation": "An SCP applies to every principal in the member accounts, including administrators. For an assumed role, aws:PrincipalArn holds the role's ARN, so the condition can exempt just the two approved roles. A stack that an engineer creates uses another role or the engineer's own permissions, so it is blocked too.",
+      "whyWrong": {
+        "A": "Engineers could still make the changes by creating their own CloudFormation stacks. The emergency role would also be blocked.",
+        "C": "This corrects some changes later but doesn't block them. It also misses resources that aren't in one of the pipeline's stacks.",
+        "D": "As administrators, engineers could create another role without the deny and use it. An SCP limits every principal in the account."
+      }
+    },
+    {
+      "id": "d6c-014",
+      "domain": 6,
+      "topic": "KMS permissions for multipart uploads",
+      "question": "An application uploads files to an Amazon S3 bucket whose default encryption is SSE-KMS with a customer managed key. The application's role allows s3:PutObject on the bucket and kms:GenerateDataKey on the key. The key policy delegates access control to IAM policies in the account.\n\nFiles of 2 MB upload without errors. Files of 300 MB fail with AccessDenied. The application uses the AWS SDK transfer manager with default settings, and the error names the KMS key.\n\nWhat is the cause, and what should a DevOps engineer do?",
+      "options": {
+        "A": "The KMS request quota is exceeded because each part needs a data key. Turn on S3 Bucket Keys and request a higher quota for the Region.",
+        "B": "KMS can only encrypt 4 KB in one request, so large files need more calls. Add kms:Encrypt and kms:ReEncrypt* on the key to the role.",
+        "C": "The SDK switches to multipart upload for large files, which also needs kms:Decrypt. Add kms:Decrypt on the key to the role.",
+        "D": "The bucket policy must allow multipart uploads separately. Add s3:CreateMultipartUpload and s3:UploadPart for the role to the bucket policy."
+      },
+      "correct": [
+        "C"
+      ],
+      "choose": 1,
+      "explanation": "S3 must decrypt the encrypted parts before it can complete a multipart upload. The caller therefore needs kms:Decrypt as well as kms:GenerateDataKey. Small files use a single PutObject request, which only needs kms:GenerateDataKey.",
+      "whyWrong": {
+        "A": "Going over the KMS quota gives a throttling error, not AccessDenied. The role would still lack a permission.",
+        "B": "S3 uses envelope encryption with a data key, so the 4 KB limit doesn't apply. S3 doesn't need these actions for the upload.",
+        "D": "These aren't IAM actions. s3:PutObject already covers creating a multipart upload and uploading its parts."
+      }
+    },
+    {
+      "id": "d6c-015",
+      "domain": 6,
+      "topic": "Client certificate checks on an Application Load Balancer",
+      "question": "A company's partners call an API that runs on Amazon EC2 behind an Application Load Balancer. Each partner has a client certificate issued by the company's private CA. Today the load balancer accepts any client, and the application checks an API key.\n\nThe company wants the load balancer to reject clients without a valid certificate, and to reject certificates that have been revoked. The application needs the certificate's subject to identify the partner. The application code should change as little as possible.\n\nWhich solution meets these requirements?",
+      "options": {
+        "A": "Turn on mutual TLS in verify mode on the HTTPS listener, with a trust store that holds the CA bundle and a certificate revocation list.",
+        "B": "Turn on mutual TLS in passthrough mode, and let the application read the certificate chain from the header that the load balancer adds.",
+        "C": "Import the partners' certificates into ACM, add them to the listener's certificate list, and turn on Server Name Indication for each partner.",
+        "D": "Add an AWS WAF rule that only allows requests whose certificate subject header matches a list of partners, and keep the listener as it is."
+      },
+      "correct": [
+        "A"
+      ],
+      "choose": 1,
+      "explanation": "In verify mode the ALB checks the client certificate against the CA bundle in the trust store during the TLS handshake. A revocation list added to the trust store blocks revoked certificates. The ALB passes details such as the subject to the target in X-Amzn-Mtls headers, so the application only reads a header.",
+      "whyWrong": {
+        "B": "In passthrough mode the load balancer doesn't check the certificate. The application would have to validate the chain and revocation itself.",
+        "C": "Listener certificates identify the server to clients. They aren't used to authenticate clients.",
+        "D": "Without mutual TLS the load balancer never requests a client certificate. Any client could send a false header."
+      }
+    },
+    {
+      "id": "d6c-016",
+      "domain": 6,
+      "topic": "Fixing a managed rule false positive with labels",
+      "question": "A company uses the AWS WAF core rule set (AWSManagedRulesCommonRuleSet) on an Application Load Balancer. After a release, users can't upload documents to /documents/upload. The AWS WAF logs show that the rule SizeRestrictions_BODY blocks these requests, because the bodies are larger than 8 KB.\n\nThe upload path must work. The size limit must still be enforced on all other paths, and all other rules in the group must still protect the upload path.\n\nWhich solution meets these requirements?",
+      "options": {
+        "A": "Override SizeRestrictions_BODY to Count, and add a later rule that blocks requests with that rule's label unless the path is /documents/upload.",
+        "B": "Override the action of the whole rule group to Count, and add a rule before it that blocks bodies over 8 KB on all other paths.",
+        "C": "Add a rule with a higher priority that allows all requests to /documents/upload, so that they never reach the managed rule group.",
+        "D": "Add a scope-down statement to the rule group that excludes the /documents/upload path from inspection."
+      },
+      "correct": [
+        "A"
+      ],
+      "choose": 1,
+      "explanation": "A rule in Count mode doesn't block the request, but it still adds its label. A later custom rule can check for the label and the path together. The size limit is then enforced everywhere except the upload path, and the other rules in the group keep working on every path.",
+      "whyWrong": {
+        "B": "This turns off blocking for every rule in the group, so all paths lose their protection.",
+        "C": "Allow ends the evaluation. The upload path would no longer be checked by any of the other rules.",
+        "D": "This removes the whole rule group from the upload path, not only the size rule."
+      }
+    },
+    {
+      "id": "d6c-017",
+      "domain": 6,
+      "topic": "Bucket ARN versus object ARN in an S3 policy",
+      "question": "A reporting job runs under an IAM role with this statement in its only policy:\n\n{\n  \"Effect\": \"Allow\",\n  \"Action\": [\"s3:ListBucket\", \"s3:GetObject\"],\n  \"Resource\": \"arn:aws:s3:::finance-data/reports/*\"\n}\n\nThe job can download reports/2026/q1.csv when it is given the full key. When it tries to list the keys under reports/, it gets AccessDenied. The bucket is in the same account and has no bucket policy. The job must not be able to list keys outside reports/.\n\nWhich change fixes the job with the LEAST privilege?",
+      "options": {
+        "A": "Change the Resource element to arn:aws:s3:::finance-data* so that one entry covers both the bucket and every object in it.",
+        "B": "Add s3:ListAllMyBuckets on all resources, because the job must find the bucket before it can list the keys under a prefix.",
+        "C": "Allow s3:ListBucket on arn:aws:s3:::finance-data in its own statement, with a condition that s3:prefix matches reports/*.",
+        "D": "Add a bucket policy that allows the role to call s3:ListBucket on arn:aws:s3:::finance-data/reports/, with no trailing wildcard."
+      },
+      "correct": [
+        "C"
+      ],
+      "choose": 1,
+      "explanation": "s3:ListBucket is a bucket-level action, so its resource must be the bucket ARN. s3:GetObject is an object-level action and already matches the object ARN. The s3:prefix condition key keeps listing limited to reports/.",
+      "whyWrong": {
+        "A": "This lets the role list the whole bucket and read every object. It also matches other buckets whose names start with finance-data.",
+        "B": "That action returns the names of the buckets in the account. It doesn't allow listing the keys in a bucket.",
+        "D": "That is still an object ARN. s3:ListBucket is only evaluated against the bucket ARN, so the statement never matches."
+      }
+    },
+    {
+      "id": "d6c-018",
+      "domain": 6,
+      "topic": "Rotation blocked by a leftover AWSPENDING label",
+      "question": "Automatic rotation of an AWS Secrets Manager secret failed last week because of a bug in the custom rotation Lambda function. The bug is fixed. When an engineer calls RotateSecret again, Secrets Manager returns an error saying that a previous rotation isn't complete.\n\nListSecretVersionIds shows that AWSCURRENT is on version A and AWSPENDING is on version B. The value in version B was never set in the database. The application works with version A.\n\nWhat should the engineer do to restore rotation without affecting the application?",
+      "options": {
+        "A": "Move the AWSCURRENT label to version B, so that both labels are on the same version and Secrets Manager treats the rotation as finished.",
+        "B": "Delete the secret with a 7-day recovery window, restore it, and then turn rotation on again with the same schedule and the same function.",
+        "C": "Raise the rotation function's timeout and reserved concurrency, so that the unfinished rotation can complete its remaining steps.",
+        "D": "Remove the AWSPENDING staging label from version B with update-secret-version-stage, and then start the rotation again."
+      },
+      "correct": [
+        "D"
+      ],
+      "choose": 1,
+      "explanation": "If AWSPENDING is on a different version from AWSCURRENT, Secrets Manager assumes that a rotation is still in progress and returns an error. Version B was never used, so removing its AWSPENDING label is safe. AWSCURRENT stays on version A, and a new rotation can start.",
+      "whyWrong": {
+        "A": "The application would then read a password that the database doesn't know, and its new connections would fail.",
+        "B": "The application can't read the secret while it is scheduled for deletion. Restoring it doesn't clean up the staging labels.",
+        "C": "The function isn't short of time or concurrency. The leftover label is what makes Secrets Manager reject new rotations."
+      }
+    },
+    {
+      "id": "d6c-019",
+      "domain": 6,
+      "topic": "Binding IAM Roles Anywhere roles to certificate subjects",
+      "question": "A company uses IAM Roles Anywhere with its own certificate authority for 90 on-premises servers. A review finds two problems:\n\n- The trust policy of each role only allows the rolesanywhere.amazonaws.com principal. A server with any certificate from the CA can use any role in the profile.\n- A server was stolen, and its certificate is valid for 10 more months.\n\nWhich TWO actions fix these problems? (Choose TWO.)",
+      "options": {
+        "A": "Add conditions to each trust policy on aws:PrincipalTag/x509Subject/CN and on the trust anchor's ARN in aws:SourceArn.",
+        "B": "Shorten the maximum session duration in the profile to 15 minutes, so that the stolen server's credentials soon stop working.",
+        "C": "Publish the revocation through an OCSP responder, because Roles Anywhere checks the responder URL in each certificate it gets.",
+        "D": "Import a certificate revocation list that includes the stolen server's certificate into IAM Roles Anywhere.",
+        "E": "Add an external ID condition to each trust policy, and store a different external ID on every server next to its private key."
+      },
+      "correct": [
+        "A",
+        "D"
+      ],
+      "choose": 2,
+      "explanation": "Roles Anywhere turns certificate fields into principal tags, so the trust policy can require a certain subject common name. The aws:SourceArn condition limits which trust anchor may be used. An imported revocation list makes Roles Anywhere reject the stolen certificate before it expires.",
+      "whyWrong": {
+        "B": "The stolen server can use its certificate to get new credentials for the next 10 months.",
+        "C": "Roles Anywhere doesn't call OCSP responders. It uses revocation lists that are imported into the service.",
+        "E": "External IDs aren't part of the Roles Anywhere session request. A stolen server would have the value as well."
+      }
+    },
+    {
+      "id": "d6c-020",
+      "domain": 6,
+      "topic": "Keeping GuardDuty findings longer than 90 days",
+      "question": "A company uses Amazon GuardDuty with a delegated administrator account for 60 member accounts in three Regions. Investigators found that findings from five months ago are no longer available. Findings must now be kept for 2 years in the log archive account and be encrypted with a customer managed key.\n\nWhich solution meets these requirements with the LEAST operational overhead?",
+      "options": {
+        "A": "Raise the finding retention period to 730 days in the GuardDuty settings of the administrator account, and choose the KMS key there.",
+        "B": "In the administrator account, set up findings export to an S3 bucket in each Region, with a KMS key in the bucket's Region and a 2-year lifecycle rule.",
+        "C": "In every member account, set up findings export to its own S3 bucket, and copy the objects to the log archive account with S3 replication.",
+        "D": "Create an EventBridge rule and a Lambda function in each member account that write every finding to an encrypted DynamoDB table with a TTL."
+      },
+      "correct": [
+        "B"
+      ],
+      "choose": 1,
+      "explanation": "GuardDuty keeps findings for 90 days. The built-in export writes them to S3, encrypted with a KMS key that must be in the same Region as the bucket. GuardDuty is a Regional service, so the export is set up in each Region. In the administrator account it also covers the member accounts.",
+      "whyWrong": {
+        "A": "GuardDuty keeps findings for 90 days, and this can't be changed. Longer storage needs an export.",
+        "C": "An export in the administrator account already includes findings from its member accounts. This adds 60 setups for each Region.",
+        "D": "This could store findings, but the team must build and run code in 60 accounts. GuardDuty has a built-in export."
+      }
+    },
+    {
+      "id": "d6c-021",
+      "domain": 6,
+      "topic": "Encrypting an RDS instance with a short cutover",
+      "question": "A company has an unencrypted Amazon RDS for PostgreSQL Multi-AZ DB instance with 4 TB of data. An audit requires encryption at rest with a customer managed KMS key within a month.\n\nThe application can't be down for more than a few minutes, and its connection string must not change. The team wants to test the encrypted database before cutover, with the LEAST operational overhead.\n\nWhich solution meets these requirements?",
+      "options": {
+        "A": "Modify the DB instance to turn on storage encryption with the KMS key, and apply the change in the next maintenance window.",
+        "B": "Create an RDS blue/green deployment that specifies the KMS key for the green environment, test green, and then switch over.",
+        "C": "Stop the application, take a snapshot, restore it as an encrypted instance with the KMS key, and then rename both instances.",
+        "D": "Create an encrypted DB instance, run an AWS DMS full load with change data capture into it, and then change the application's endpoint."
+      },
+      "correct": [
+        "B"
+      ],
+      "choose": 1,
+      "explanation": "A blue/green deployment can create the green environment with a different encryption state by naming a target KMS key. RDS keeps green in sync until switchover, so the team can test first. Switchover usually takes under a minute, and green takes over the original endpoint names.",
+      "whyWrong": {
+        "A": "You can't turn on encryption by modifying an existing DB instance. A new instance has to be created.",
+        "C": "This encrypts the data, but the application is down while 4 TB is snapshotted and restored. That is much more than a few minutes.",
+        "D": "This keeps downtime short, but the team must run DMS and move schema objects separately. The connection string changes too."
+      }
+    },
+    {
+      "id": "d6c-022",
+      "domain": 6,
+      "topic": "Patch approval delays by severity",
+      "question": "A company patches its Amazon Linux 2023 instances with AWS Systems Manager Patch Manager and the AWS predefined patch baseline. Its new vulnerability policy says:\n\n- Critical security patches must be approved on the day of release.\n- Other security patches must wait 10 days, so that problems can show up elsewhere first.\n- One kernel package must never be updated automatically.\n\nWhich solution meets these requirements with the LEAST operational overhead?",
+      "options": {
+        "A": "Keep the predefined baseline, and use two maintenance windows. Run the first one every day for Critical patches, and run the second one every 10 days for the other severities and the kernel package.",
+        "B": "Turn on automatic updates in the operating system for Critical patches. Use the predefined baseline for everything else, and add a State Manager association that pins the kernel package version.",
+        "C": "Run the AWS-RunPatchBaseline document in Scan mode every day. Have a Lambda function read the results, sort the missing patches by severity, and install them with Run Command.",
+        "D": "Create a custom patch baseline with one approval rule for Critical patches at 0 days and another for the other severities at 10 days, and list the kernel package as a rejected patch."
+      },
+      "correct": [
+        "D"
+      ],
+      "choose": 1,
+      "explanation": "A custom baseline can have several approval rules, each with its own severity filter and auto-approval delay. The rejected patches list blocks a package even if a rule would approve it. Predefined baselines can't be changed, and the Amazon Linux 2023 one waits 7 days.",
+      "whyWrong": {
+        "A": "A maintenance window sets when patching runs. The predefined baseline still approves patches after 7 days and can't be edited.",
+        "B": "This adds a second patching process that Patch Manager doesn't control, and the 7-day delay stays the same.",
+        "C": "This rebuilds features that a custom baseline already has, and the team must maintain the code."
+      }
+    },
+    {
+      "id": "d6c-023",
+      "domain": 6,
+      "topic": "Trusting user identity headers from an ALB",
+      "question": "An internal web application runs on Amazon EC2 behind an Application Load Balancer. The load balancer signs users in through the company's OIDC identity provider. The application reads the user's ID from the x-amzn-oidc-identity header and gives access based on it.\n\nA tester who was inside the VPC sent a request straight to an instance with a false header and got in as another user.\n\nWhich TWO changes fix the problem? (Choose TWO.)",
+      "options": {
+        "A": "Read the user from the x-amzn-oidc-accesstoken header instead, because the load balancer signs that value for its targets.",
+        "B": "Verify the signature of the JWT in x-amzn-oidc-data, check that its signer is this load balancer's ARN, and take the user ID from it.",
+        "C": "Shorten the authentication session timeout on the listener rule to 5 minutes, so that false headers soon stop working.",
+        "D": "Change the target group protocol to HTTPS, so that the instances only accept connections that the load balancer encrypted.",
+        "E": "Allow inbound traffic to the instances only from the load balancer's security group."
+      },
+      "correct": [
+        "B",
+        "E"
+      ],
+      "choose": 2,
+      "explanation": "The ALB signs only the x-amzn-oidc-data header. If the application checks the signature and the signer, a false header is rejected. Limiting the instances' security group to the load balancer also removes the direct path. AWS recommends using both controls.",
+      "whyWrong": {
+        "A": "The load balancer doesn't sign that header. A caller who reaches the instance directly could send any value in it.",
+        "C": "The session timeout applies to users who go through the load balancer. The tester went around it.",
+        "D": "Any client in the VPC can open an HTTPS connection to the instance. Encryption doesn't prove who the caller is."
+      }
+    },
+    {
+      "id": "d6c-024",
+      "domain": 6,
+      "topic": "Policy type named in access denied messages",
+      "question": "Two roles in a member account can't create Amazon SQS queues. Both roles have an identity-based policy that allows sqs:* on all resources. The errors are:\n\nRole etl: \"... is not authorized to perform: sqs:CreateQueue on resource: ... with an explicit deny in a service control policy\"\n\nRole web: \"... is not authorized to perform: sqs:CreateQueue on resource: ... because no permissions boundary allows the sqs:CreateQueue action\"\n\nThe security team has agreed that both roles should be able to create queues.\n\nWhich TWO actions fix the errors? (Choose TWO.)",
+      "options": {
+        "A": "Attach the AWS managed policy AmazonSQSFullAccess to both roles, so that they have a clear Allow for the action.",
+        "B": "Add an Allow statement for sqs:CreateQueue to another SCP that is attached to the same account as the denying SCP.",
+        "C": "In the management account, change the SCP statement that denies the action so that its condition exempts the etl role.",
+        "D": "Add sqs:CreateQueue to the managed policy that is set as the permissions boundary of the web role.",
+        "E": "Add a queue policy that names both roles as principals, because a resource-based policy can grant access past other limits."
+      },
+      "correct": [
+        "C",
+        "D"
+      ],
+      "choose": 2,
+      "explanation": "The message names the type of policy that caused the denial. \"With an explicit deny in\" means a matching Deny statement must be changed. \"Because no ... allows\" means an Allow is missing in that policy type. So the SCP deny must exempt etl, and the boundary of web must include the action.",
+      "whyWrong": {
+        "A": "Both roles already have an Allow from their identity-based policy. It can't override an SCP deny or a boundary.",
+        "B": "An explicit deny in any SCP wins. A second SCP with an Allow doesn't cancel it.",
+        "E": "The queue doesn't exist yet, so it can't have a policy. A resource-based policy can't override an explicit deny either."
+      }
+    },
+    {
+      "id": "d6c-025",
+      "domain": 6,
+      "topic": "Automation rules that adjust Security Hub finding severity",
+      "question": "A security team uses AWS Security Hub CSPM with a delegated administrator for 120 accounts. Analysts spend hours every day on two repeated tasks. They suppress low-value findings from ten sandbox accounts, and they raise the severity of findings on payment systems in five production accounts.\n\nThe team wants both tasks done automatically for new and updated findings, with no code to maintain.\n\nWhich solution meets these requirements?",
+      "options": {
+        "A": "In the administrator account, create Security Hub CSPM automation rules that match on account ID and other finding fields, and set the workflow status or severity.",
+        "B": "In each member account, create Security Hub CSPM automation rules for that account's findings, and deploy them with a StackSet from the administrator account.",
+        "C": "Create an EventBridge rule for imported findings that invokes a Lambda function, which calls BatchUpdateFindings to change the status or the severity.",
+        "D": "Create Security Hub CSPM insights that group findings by account ID, and have the analysts work only from the production insight each day."
+      },
+      "correct": [
+        "A"
+      ],
+      "choose": 1,
+      "explanation": "Automation rules update finding fields such as severity and workflow status as findings arrive or change. The administrator account manages them, and they apply to all member accounts. They match on criteria such as account ID, so no Lambda function is needed.",
+      "whyWrong": {
+        "B": "Automation rules can only be created in the administrator account. They already apply to findings from the member accounts.",
+        "C": "This works, but the team would own code, permissions and error handling for something that is built in.",
+        "D": "Insights are saved filters and groupings. They don't change a finding's status or severity."
+      }
+    },
+    {
+      "id": "d6c-026",
+      "domain": 6,
+      "topic": "Monthly compliance evidence without screenshots",
+      "question": "Auditors ask a company for proof, for each month, that 30 AWS Config rules were evaluated in all 75 accounts, and what the results were. Today engineers take screenshots of the console. The evidence must be kept for 7 years, and nobody may be able to change it.\n\nAn organization conformance pack already deploys the rules, and an AWS Config aggregator collects the results in the audit account.\n\nWhich solution meets these requirements with the LEAST operational overhead?",
+      "options": {
+        "A": "Give the auditors read-only access to the aggregator, and ask them to use the compliance timeline of each resource to look up the state in the month that they are interested in.",
+        "B": "Send AWS CloudTrail management events from all accounts to an S3 bucket with log file validation, and query the PutEvaluations events with Amazon Athena when the auditors ask.",
+        "C": "Use a monthly EventBridge schedule to run a Lambda function that writes the aggregator's compliance results to an S3 bucket with Object Lock in compliance mode for 7 years.",
+        "D": "Build an Amazon QuickSight dashboard on the delivered Config snapshots, and email a PDF to a shared mailbox every month with a 7-year retention setting on the mailbox."
+      },
+      "correct": [
+        "C"
+      ],
+      "choose": 1,
+      "explanation": "The aggregator already holds results for all accounts, so one scheduled function can export them. Each export is a dated record for its month. Object Lock in compliance mode stops everyone, including the root user, from changing or deleting an object before its retention period ends.",
+      "whyWrong": {
+        "A": "This depends on Config keeping its history unchanged for 7 years, and gives no fixed record for each month.",
+        "B": "CloudTrail records API calls. It isn't a complete record of the compliance results of managed rules.",
+        "D": "A mailbox isn't tamper-proof storage, and the team would have to maintain a dashboard and mail delivery."
+      }
+    },
+    {
+      "id": "d6c-027",
+      "domain": 6,
+      "topic": "Cross-account replication of SSE-KMS objects",
+      "question": "Account A replicates an Amazon S3 bucket to a bucket in account B in another Region. Versioning is on in both buckets, and the destination bucket policy lets the replication role write replicas. Objects encrypted with SSE-S3 replicate correctly.\n\nAccount A now uploads objects with SSE-KMS and a customer managed key. None of the new objects appear in account B. The replicas must be encrypted with a customer managed key that account B owns.\n\nWhich TWO actions are required? (Choose TWO.)",
+      "options": {
+        "A": "In the replication rule, turn on replication of SSE-KMS objects and set the replica key to account B's key in the destination Region.",
+        "B": "Set the destination bucket's default encryption to the aws/s3 key in account B, and grant account A access to that key.",
+        "C": "Turn off S3 Bucket Keys on both buckets, because objects that use a bucket key are skipped by every replication rule.",
+        "D": "Allow s3.amazonaws.com to use both KMS keys in their key policies, because replication runs as the S3 service principal.",
+        "E": "Let the replication role use kms:Decrypt on the source key and kms:Encrypt on the destination key, and allow the role in account B's key policy."
+      },
+      "correct": [
+        "A",
+        "E"
+      ],
+      "choose": 2,
+      "explanation": "By default, replication skips objects encrypted with SSE-KMS. The rule must opt in with SseKmsEncryptedObjects and name a replica key in the destination Region. The replication role then needs to decrypt with the source key and encrypt with the destination key. Because the destination key is in another account, its key policy must also allow the role.",
+      "whyWrong": {
+        "B": "The policy of an AWS managed key can't be changed, so another account can't be given access. The requirement also asks for a customer managed key.",
+        "C": "S3 replication supports objects that use S3 Bucket Keys. They don't cause objects to be skipped.",
+        "D": "Replication uses the IAM role in the replication configuration. That role is the principal that needs the key permissions."
+      }
+    },
+    {
+      "id": "d6c-028",
+      "domain": 6,
+      "topic": "Verified TLS connections to RDS for PostgreSQL",
+      "question": "An application on Amazon ECS connects to an Amazon RDS for PostgreSQL 14 DB instance. A penetration test shows two problems. Some clients still connect without TLS. A tester on the network path could also pose as the database, because clients accept any server certificate.\n\nWhich TWO actions fix both problems? (Choose TWO.)",
+      "options": {
+        "A": "Connect with sslmode=require in every client, so that the PostgreSQL driver refuses a server whose certificate doesn't match the host.",
+        "B": "Set rds.force_ssl to 1 in a custom DB parameter group that is attached to the DB instance.",
+        "C": "Add the RDS certificate authority bundle to the container image, and connect with sslmode=verify-full.",
+        "D": "Request a public ACM certificate for the database's DNS name, and attach it to the DB instance in place of the RDS certificate.",
+        "E": "Turn on storage encryption with a customer managed KMS key, so that data is also protected on the way to the clients."
+      },
+      "correct": [
+        "B",
+        "C"
+      ],
+      "choose": 2,
+      "explanation": "rds.force_ssl set to 1 makes the server reject connections without TLS. In version 14 the default is 0, so it must be set. The verify-full mode checks that the certificate comes from a trusted CA and that the host name matches, which stops impersonation.",
+      "whyWrong": {
+        "A": "The require mode encrypts the connection but doesn't check the server's identity, so impersonation is still possible.",
+        "D": "You can't attach an ACM certificate to an RDS DB instance. RDS uses certificates from its own certificate authorities.",
+        "E": "Storage encryption protects data at rest. It has no effect on network connections."
+      }
+    }
+  ]
+}

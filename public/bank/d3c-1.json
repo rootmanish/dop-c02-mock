@@ -1,0 +1,453 @@
+{
+ "title": "Domain 3 drill C1 – 20 questions",
+ "questions": [
+  {
+   "id": "d3c-001",
+   "domain": 3,
+   "topic": "Multi-Region KMS keys for client-side encrypted items",
+   "question": "A healthcare application encrypts sensitive attributes in its own code with the AWS Database Encryption SDK before it writes items to an Amazon DynamoDB global table. The table has replicas in us-east-1 and us-west-2. The SDK uses a customer managed, single-Region AWS KMS key in us-east-1.\n\nIn a game day, the team blocked all traffic from us-west-2 to us-east-1 and sent users to us-west-2. The items were present in the us-west-2 replica, but every read failed because the application couldn't decrypt the attributes.\n\nWhich change lets the application decrypt items in us-west-2 without depending on us-east-1?",
+   "options": {
+    "A": "In us-west-2, create a customer managed key with the same alias and key policy as the us-east-1 key, and set the SDK to use the alias instead of the key ARN.",
+    "B": "Create a multi-Region KMS key in us-east-1 with a replica key in us-west-2. Point the SDK in each Region at the local key, and re-encrypt the existing items.",
+    "C": "Turn on the multi-Region property of the existing us-east-1 key, then create a replica of that key in us-west-2 so that no items need to be encrypted again.",
+    "D": "Change the global table to use a customer managed KMS key for encryption at rest in each Region, so DynamoDB decrypts the attributes before it returns the items."
+   },
+   "correct": [
+    "B"
+   ],
+   "choose": 1,
+   "explanation": "Related multi-Region keys share the same key ID and key material, so ciphertext made in one Region can be decrypted by the replica key in another Region with no cross-Region call. An existing single-Region key can't be converted, so data protected by the old key must be re-encrypted under the new one.",
+   "whyWrong": {
+    "A": "A matching alias and policy don't give the key the same key material. The new key can't decrypt data that was protected by the us-east-1 key.",
+    "C": "The multi-Region property is set when a key is created. A single-Region key can't be converted later.",
+    "D": "Encryption at rest is a separate layer. DynamoDB never removes encryption that the client added, so the application would still receive ciphertext."
+   }
+  },
+  {
+   "id": "d3c-002",
+   "domain": 3,
+   "topic": "Outbound IP allow lists in a standby Region",
+   "question": "A payments application runs in private subnets in eu-west-1. It calls three partner banks, which accept connections only from the Elastic IP addresses of the application's NAT gateways. The banks need five business days to change an allow list.\n\nThe DR design is a warm standby in eu-central-1 with an RTO of 30 minutes. In the last drill, the standby served users correctly, but every call to the banks timed out.\n\nWhat should the team do to meet the RTO?",
+   "options": {
+    "A": "Add a failover step that disassociates the Elastic IP addresses from the NAT gateways in eu-west-1 and associates them with new NAT gateways in eu-central-1.",
+    "B": "Create the NAT gateways in eu-central-1 as part of the failover runbook, and send the new Elastic IP addresses to the banks through an automated email from the runbook.",
+    "C": "Peer the two VPCs and route the bank traffic from eu-central-1 through the NAT gateways in eu-west-1, so that the banks always see the same source addresses.",
+    "D": "Create the NAT gateways and their Elastic IP addresses in eu-central-1 now, keep them allocated, and have the banks add those addresses to their allow lists in advance."
+   },
+   "correct": [
+    "D"
+   ],
+   "choose": 1,
+   "explanation": "Anything that a third party must approve has to be in place before the disaster. Allocated Elastic IP addresses stay fixed, so the banks can allow them today and the standby can call out as soon as it takes traffic.",
+   "whyWrong": {
+    "A": "An Elastic IP address belongs to one Region and can't be moved to another. The step would also depend on the failed Region's control plane.",
+    "B": "The banks take five business days to update an allow list, so the RTO of 30 minutes can't be met.",
+    "C": "The standby would depend on the Region that has failed. VPC peering also doesn't let one VPC use a NAT gateway in the other."
+   }
+  },
+  {
+   "id": "d3c-003",
+   "domain": 3,
+   "topic": "Cutting DNS failover time for non-alias records",
+   "question": "A company runs a licensed proxy on EC2 instances in two Regions. Each proxy has an Elastic IP address. The name proxy.example.com uses Amazon Route 53 failover routing with these settings:\n\nPrimary:   A 203.0.113.10   TTL 900   health check HC1\nSecondary: A 198.51.100.20  TTL 900\nHC1: HTTPS /status, request interval 30 seconds, failure threshold 3\n\nIn a test, some clients kept going to the failed Region for about 17 minutes. The business wants most clients to move within about 2 minutes.\n\nWhich TWO changes will reduce the failover time the most? (Choose TWO.)",
+   "options": {
+    "A": "Lower the TTL of both failover records from 900 seconds to 60 seconds.",
+    "B": "Set Evaluate Target Health to Yes on both A records so that Route 53 follows the EC2 status checks of the proxy instances.",
+    "C": "Replace HC1 with a health check that uses the fast 10-second request interval and keeps a failure threshold of 3.",
+    "D": "Raise the failure threshold of HC1 to 10 so that Route 53 is certain about the failure before it changes its answer.",
+    "E": "Attach a second health check to the secondary record so that Route 53 can compare both endpoints before it fails over."
+   },
+   "correct": [
+    "A",
+    "C"
+   ],
+   "choose": 2,
+   "explanation": "Failover time is roughly the detection time plus the time resolvers keep the old answer. Detection falls from about 90 seconds to about 30 seconds, and the cached answer expires after 60 seconds instead of 15 minutes. The TTL is the larger part of the delay here.",
+   "whyWrong": {
+    "B": "Evaluate Target Health is only for alias records. These records hold Elastic IP addresses, and an Elastic IP address isn't an alias target.",
+    "D": "A higher threshold makes detection slower, not faster.",
+    "E": "A health check on the secondary doesn't speed up detection of a primary failure, and it doesn't change how long resolvers cache the old answer."
+   }
+  },
+  {
+   "id": "d3c-004",
+   "domain": 3,
+   "topic": "Preparing S3 replication for failback",
+   "question": "An application stores documents in an S3 bucket in us-east-1. A replication rule copies new objects to a versioned bucket in us-west-2. The application also changes object tags often, because the tags drive its workflow.\n\nAfter a Regional failover, the application will write new objects and change tags in the us-west-2 bucket, possibly for days. Before failing back, the us-east-1 bucket must contain the new objects and the current tags, without a manual copy. The team wants to set this up now.\n\nWhich TWO actions should the team take? (Choose TWO.)",
+   "options": {
+    "A": "Enable S3 Replication Time Control on the existing rule from us-east-1 to us-west-2.",
+    "B": "Create a second replication rule that copies objects from the us-west-2 bucket to the us-east-1 bucket.",
+    "C": "Enable delete marker replication on the existing rule so that the two buckets hold the same versions.",
+    "D": "Enable S3 Transfer Acceleration on the us-east-1 bucket so that the application can write to it from us-west-2 during the outage.",
+    "E": "Enable replica modification sync in the replication rules on both buckets."
+   },
+   "correct": [
+    "B",
+    "E"
+   ],
+   "choose": 2,
+   "explanation": "Replication is one-way by default. The second rule returns objects that were created in us-west-2. By default, tag changes made to a replica aren't sent back to the source, so replica modification sync is needed on both buckets to keep metadata the same in both directions.",
+   "whyWrong": {
+    "A": "Replication Time Control makes the existing direction more predictable. It doesn't send anything back to us-east-1.",
+    "C": "This copies delete markers from us-east-1 to us-west-2. It doesn't bring back new objects or changed tags.",
+    "D": "Transfer Acceleration speeds up long-distance transfers to a working bucket. It doesn't replicate data and doesn't help while us-east-1 is unavailable."
+   }
+  },
+  {
+   "id": "d3c-005",
+   "domain": 3,
+   "topic": "Step scaling thresholds that cause oscillation",
+   "question": "An Auto Scaling group has two scaling policies based on average CPU utilization:\n\n- Scale out: add 2 instances when CPU is above 60%\n- Scale in: remove 2 instances when CPU is below 45%\n\nWith steady traffic, the activity history shows the group moving between 4 and 6 instances every few minutes. Average CPU is about 62% with 4 instances and about 41% with 6 instances.\n\nWhich change fixes the cause of this behavior with the LEAST operational effort?",
+   "options": {
+    "A": "Replace both policies with one target tracking policy that keeps average CPU utilization at 50%.",
+    "B": "Turn on detailed monitoring and shorten both alarm periods to 1 minute, so that the group reacts to each change in CPU utilization more quickly.",
+    "C": "Raise the maximum size of the group and change the scale-out policy to add 4 instances, so that CPU falls further below the scale-out threshold.",
+    "D": "Suspend the AlarmNotification process during business hours, and have the operations team set the desired capacity by hand when traffic changes."
+   },
+   "correct": [
+    "A"
+   ],
+   "choose": 1,
+   "explanation": "Adding 2 instances spreads the same load so thinly that CPU drops below the scale-in threshold, which undoes the scale-out. The two thresholds are too close for the step size. Target tracking works out the capacity for one target value and scales in gradually, so about 5 instances can hold the load near 50%.",
+   "whyWrong": {
+    "B": "Faster alarms make the group switch between the two sizes more often. The thresholds would still conflict.",
+    "C": "A larger step pushes CPU even further below the scale-in threshold, so instances are removed again.",
+    "D": "This turns off dynamic scaling. It adds manual work and removes protection against real spikes."
+   }
+  },
+  {
+   "id": "d3c-006",
+   "domain": 3,
+   "topic": "Combining target tracking policies for two bottlenecks",
+   "question": "A media gateway runs on an Auto Scaling group. During the day it transcodes small files, and CPU is the limit. In the evening it streams large files, and network output is the limit while CPU stays near 20%.\n\nThe group has one target tracking policy on average CPU utilization. In the evenings, users see slow streams, but the group doesn't scale out. The team must keep enough capacity for whichever resource is the bottleneck and must not scale in too early.\n\nWhat should the team do?",
+   "options": {
+    "A": "Replace the CPU policy with a target tracking policy on average network bytes out, because the evening streams are the larger share of the traffic.",
+    "B": "Lower the target value of the CPU policy to 15%, so that the evening CPU level is high enough to trigger a scale-out.",
+    "C": "Add a second target tracking policy that uses average network bytes out per instance, and keep the CPU policy.",
+    "D": "Create a scheduled action that swaps the group's scaling policy every evening by calling a Lambda function, and swap it back each morning."
+   },
+   "correct": [
+    "C"
+   ],
+   "choose": 1,
+   "explanation": "A group can have several target tracking policies if each one uses a different metric. It scales out when any policy calls for more capacity, and scales in only when all policies with scale-in enabled agree. That covers both bottlenecks without any switching logic.",
+   "whyWrong": {
+    "A": "The group would then ignore CPU, so the daytime transcoding load would be short of capacity.",
+    "B": "CPU doesn't follow the evening load, so the result is guesswork. The group would also be heavily oversized during the day.",
+    "D": "This is custom automation that assumes the two workloads follow the clock. It fails when large files are streamed during the day."
+   }
+  },
+  {
+   "id": "d3c-007",
+   "domain": 3,
+   "topic": "Default instance warmup for busy start-up periods",
+   "question": "An Auto Scaling group uses a target tracking policy on average CPU utilization. Each new instance runs at about 100% CPU for 8 minutes while it loads data and compiles templates. It then settles at the group average.\n\nWhen traffic rises slightly, the group adds 2 instances, then 4 more, then 6 more. An hour later it removes most of them. The group has no default instance warmup, so the policy falls back to 300 seconds.\n\nWhich change stops the group from adding too many instances?",
+   "options": {
+    "A": "Set the default instance warmup of the group to slightly more than 8 minutes, so that new instances don't count toward the metric while they start.",
+    "B": "Raise the health check grace period of the group to 10 minutes, so that the new instances aren't replaced while they start.",
+    "C": "Enable detailed monitoring for the instances, so that the target tracking policy has CPU data for every minute instead of every five minutes.",
+    "D": "Disable the scale-in part of the target tracking policy, so that the extra instances aren't removed after the traffic increase ends."
+   },
+   "correct": [
+    "A"
+   ],
+   "choose": 1,
+   "explanation": "Until the warmup ends, an instance's metrics aren't counted in the group's aggregated metrics. The 300-second fallback ends while the instances are still at 100% CPU, so the policy sees a false increase in load. A warmup longer than the start-up work fixes that.",
+   "whyWrong": {
+    "B": "The grace period delays health check actions. It doesn't stop the CPU of new instances from counting toward the scaling metric.",
+    "C": "More frequent data still includes the high start-up CPU, so the policy would overreact even sooner.",
+    "D": "This keeps the surplus instances running and raises cost. It doesn't stop the over-scaling."
+   }
+  },
+  {
+   "id": "d3c-008",
+   "domain": 3,
+   "topic": "Scheduled scaling undone by target tracking",
+   "question": "A ticketing site has an Auto Scaling group with a minimum of 6, a maximum of 80 and a target tracking policy on CPU utilization. For a sale at 20:00, the team created a scheduled action for 19:15 that sets only the desired capacity, to 40.\n\nThe activity history shows 40 instances at 19:20 and then several scale-in activities by the target tracking policy. Only 19 instances were running when the sale started, and the site was slow.\n\nHow should the team prepare for the next sale?",
+   "options": {
+    "A": "Move the scheduled action to 18:00, so that the instances have more time to finish starting before the sale begins.",
+    "B": "Suspend the AlarmNotification process on the group from 19:15 until the sale ends, so that the policy can't remove any instances.",
+    "C": "Replace the scheduled action with predictive scaling in forecast-and-scale mode, so that the group learns when each sale starts.",
+    "D": "Have the scheduled action set the minimum size to 40 as well, and add a later scheduled action that returns the minimum to 6."
+   },
+   "correct": [
+    "D"
+   ],
+   "choose": 1,
+   "explanation": "Setting the desired capacity is a one-time change. Target tracking still sees low CPU and scales in toward the minimum. Raising the minimum sets a floor that the policy can't go below, while leaving it free to add instances above 40.",
+   "whyWrong": {
+    "A": "The instances started correctly. A longer quiet period gives the policy more time to remove them.",
+    "B": "This also blocks scale-out. If the sale needs more than 40 instances, the group can't add them.",
+    "C": "Predictive scaling learns from repeating patterns. It can't forecast a one-time sale."
+   }
+  },
+  {
+   "id": "d3c-009",
+   "domain": 3,
+   "topic": "Scaling metric that stops reporting when idle",
+   "question": "A rendering fleet runs on an Auto Scaling group with a minimum of 1. A dispatcher publishes a custom CloudWatch metric, JobsPerInstance, and a target tracking policy uses it. The dispatcher publishes the metric only when jobs are waiting.\n\nEvery evening the queue empties, but the group stays at 25 instances until morning. The scale-in alarm that the policy created shows INSUFFICIENT_DATA all night.\n\nWhat should the team do so that the group scales in when there is no work?",
+   "options": {
+    "A": "Edit the scale-in alarm that the policy created so that it treats missing data as breaching, and save the change in the CloudWatch console.",
+    "B": "Lower the target value of the policy so that the group needs fewer waiting jobs before it removes instances.",
+    "C": "Change the dispatcher to publish JobsPerInstance every minute, and to send the value 0 when no jobs are waiting.",
+    "D": "Change the metric to a high-resolution metric with 10-second data points while jobs are waiting, so that scale-in decisions are made sooner."
+   },
+   "correct": [
+    "C"
+   ],
+   "choose": 1,
+   "explanation": "When a metric stops reporting, the alarms that belong to the target tracking policy go to INSUFFICIENT_DATA and Auto Scaling can't scale the group. A real value of 0 tells the policy that there is no work, so it can scale in to the minimum.",
+   "whyWrong": {
+    "A": "The policy manages its own alarms. AWS says not to edit them, and Auto Scaling can replace them and lose the change.",
+    "B": "No target value helps while the metric has no data. Auto Scaling can't scale until new data points arrive.",
+    "D": "The gap comes from idle periods with no data. Finer detail during busy periods doesn't fill it."
+   }
+  },
+  {
+   "id": "d3c-010",
+   "domain": 3,
+   "topic": "Load shedding in an overloaded service",
+   "question": "A pricing service runs on Amazon ECS behind an Application Load Balancer. Each task handles 200 requests at once with good latency. During a sudden spike, each task accepted more than 1,000 requests. Latency rose above the clients' 2-second timeout, so almost all work was wasted.\n\nThe ALB health checks then timed out too. ECS replaced the slow tasks, which put more load on the rest until the whole service failed. Auto scaling needs about 4 minutes to add tasks.\n\nWhich TWO changes help the service keep serving part of the traffic during such a spike? (Choose TWO.)",
+   "options": {
+    "A": "Limit the number of requests each task works on at once, and quickly return HTTP 503 for requests above the limit.",
+    "B": "Place requests above the limit in an unlimited in-memory queue inside each task, so that no client request is refused.",
+    "C": "Raise the ALB idle timeout to 10 minutes, so that slow requests can finish instead of being closed.",
+    "D": "Handle health check requests separately from the request limit, so that a busy but working task still answers them.",
+    "E": "Configure the clients to retry straight away up to five times when a request times out."
+   },
+   "correct": [
+    "A",
+    "D"
+   ],
+   "choose": 2,
+   "explanation": "Load shedding protects the work that the service can finish. Rejecting extra requests cheaply keeps latency low for the accepted ones. Keeping health checks out of the limit prevents healthy but busy tasks from being replaced, which is what turned a spike into a full outage.",
+   "whyWrong": {
+    "B": "Queued requests wait longer than the 2-second client timeout. The task then spends its capacity on answers that nobody is waiting for.",
+    "C": "The clients give up after 2 seconds. Keeping connections open longer only holds more resources on the overloaded tasks.",
+    "E": "Immediate retries multiply the traffic just when the service is already overloaded."
+   }
+  },
+  {
+   "id": "d3c-011",
+   "domain": 3,
+   "topic": "Clearing a stale backlog while serving fresh messages",
+   "question": "Delivery vans send location updates to an Amazon SQS standard queue. Consumers write each update to a database that feeds a live map. After a 3-hour consumer outage, the queue held 40 million messages.\n\nThe consumers worked at full speed, but the live map showed old positions for five more hours. The old updates must still be stored for billing, but they aren't urgent. The database can't accept a much higher write rate.\n\nWhich design lets the live map recover fastest after the next outage?",
+   "options": {
+    "A": "Purge the queue as soon as the consumers are healthy again, and ask the vans to send their current location.",
+    "B": "Have consumers check each message's age and move old messages to a second queue, which a small separate fleet processes at a low rate.",
+    "C": "Set a dead-letter queue with a maxReceiveCount of 1, and redrive its messages to the main queue when the backlog has cleared.",
+    "D": "Change the queue to a FIFO queue with the van ID as the message group ID, so that the updates of each van are processed in order."
+   },
+   "correct": [
+    "B"
+   ],
+   "choose": 1,
+   "explanation": "After a long outage, most of the work in the queue is stale. Checking the age and moving old messages is cheap, so consumers reach fresh updates quickly. The second queue keeps the old data, and it can be processed slowly without overloading the database.",
+   "whyWrong": {
+    "A": "Purging deletes the old updates, which billing still needs.",
+    "C": "A dead-letter queue takes messages that fail processing. Old messages are processed normally, so they wouldn't be moved.",
+    "D": "Strict order means every old update of a van must be processed before its newest one. The map would recover no faster."
+   }
+  },
+  {
+   "id": "d3c-012",
+   "domain": 3,
+   "topic": "FIFO queue limited to one message group",
+   "question": "An order service sends events to an Amazon SQS FIFO queue. An Auto Scaling group of workers reads them. Events for the same customer must be processed in order. A producer log shows:\n\nSendMessage QueueUrl=.../orders.fifo MessageGroupId=\"orders\" MessageDeduplicationId=\"8f1c...\"\n\nDuring a promotion, the backlog grew to 300,000 messages. The group scaled from 4 to 40 workers, but the processing rate didn't change, and most workers received no messages.\n\nWhat should the team change?",
+   "options": {
+    "A": "Turn on high throughput mode for the FIFO queue, and keep the current MessageGroupId value for all messages.",
+    "B": "Replace the queue with a standard queue, and have the workers sort each batch of messages by timestamp before processing.",
+    "C": "Give every message a random MessageGroupId, so that all 40 workers can receive messages at the same time.",
+    "D": "Use the customer ID as the MessageGroupId, so that the events of different customers can be processed in parallel by the workers."
+   },
+   "correct": [
+    "D"
+   ],
+   "choose": 1,
+   "explanation": "SQS doesn't deliver more messages from a FIFO message group while earlier ones from that group are in flight. With a single group for all orders, extra workers have nothing to receive. A group per customer keeps the needed order and lets many customers be processed at once.",
+   "whyWrong": {
+    "A": "High throughput mode raises the API limits. One message group is still delivered in order, so workers can't share it.",
+    "B": "A standard queue can spread one customer's events across several workers and batches, so sorting inside a batch doesn't keep the order.",
+    "C": "Order is kept only inside a message group. With random groups, one customer's events could be processed out of order."
+   }
+  },
+  {
+   "id": "d3c-013",
+   "domain": 3,
+   "topic": "Coordinated point-in-time recovery of a database and S3",
+   "question": "An invoicing application stores invoice rows in Amazon Aurora PostgreSQL and the matching PDF files in a versioned S3 bucket. AWS Backup takes continuous backups of both. A release at 14:20 changed thousands of rows and overwrote many PDFs with wrong content. The team noticed it at 17:00.\n\nThe rows and the PDFs must match each other as they were at 14:19. The damaged data must be kept for an investigation.\n\nWhich TWO actions should the team take? (Choose TWO.)",
+   "options": {
+    "A": "Use Aurora Backtrack to rewind the existing DB cluster to 14:19.",
+    "B": "Turn on S3 Cross-Region Replication and copy the PDFs back from the replica bucket.",
+    "C": "Restore the Aurora continuous backup to a new DB cluster with 14:19 as the restore time.",
+    "D": "Promote an Aurora Replica that was running before the release, and point the application at it.",
+    "E": "Restore the S3 continuous backup to a separate bucket with 14:19 as the restore time."
+   },
+   "correct": [
+    "C",
+    "E"
+   ],
+   "choose": 2,
+   "explanation": "Continuous backups in AWS Backup support point-in-time restore for both Aurora and Amazon S3. Using the same restore time brings the two stores back to a matching state. Restoring to a new cluster and a new bucket leaves the damaged data untouched.",
+   "whyWrong": {
+    "A": "Backtrack is available only for Aurora MySQL. It would also rewind the damaged data in place, and that data must be kept.",
+    "B": "Replication that is turned on now copies the current, damaged objects. It isn't a way to go back in time.",
+    "D": "Aurora Replicas share the cluster's storage volume, so a replica shows the same damaged rows."
+   }
+  },
+  {
+   "id": "d3c-014",
+   "domain": 3,
+   "topic": "Horizontal write scaling for Aurora PostgreSQL",
+   "question": "A SaaS platform uses an Aurora PostgreSQL cluster. The writer is already the largest instance class that the team can use, and its CPU is at 95% because of a constant high rate of small writes. The two readers are almost idle. Queries nearly always filter by tenant_id.\n\nWrite traffic is expected to triple this year. The team wants to keep PostgreSQL and a single connection endpoint, and doesn't want to build sharding logic into the application.\n\nWhich solution meets these requirements?",
+   "options": {
+    "A": "Add more Aurora Replicas with Aurora Auto Scaling, and send all SELECT statements to the reader endpoint to free the writer.",
+    "B": "Migrate to Aurora PostgreSQL Limitless Database, and use tenant_id as the shard key for the large tables.",
+    "C": "Put Amazon RDS Proxy in front of the writer, so that connection pooling reduces the CPU that the write statements use.",
+    "D": "Turn the cluster into an Aurora global database, and use write forwarding so that a secondary Region takes part of the writes."
+   },
+   "correct": [
+    "B"
+   ],
+   "choose": 1,
+   "explanation": "A standard Aurora cluster has one writer, so writes scale only up to the largest instance. Limitless Database spreads sharded tables over several shards behind one cluster endpoint and manages the distributed transactions. A shard key that matches the common filter keeps most queries on one shard.",
+   "whyWrong": {
+    "A": "The readers are already idle and the load is writes. Replicas can't take write traffic.",
+    "C": "Pooling reduces the cost of opening connections. It doesn't let one writer handle three times the write work.",
+    "D": "Forwarded writes are still executed by the single writer in the primary Region, with extra latency."
+   }
+  },
+  {
+   "id": "d3c-015",
+   "domain": 3,
+   "topic": "New Aurora Replicas that receive no connections",
+   "question": "An application reads from an Aurora MySQL cluster through the reader endpoint. Aurora Auto Scaling adds replicas when average reader CPU is above 60%. Each application server opens a pool of 50 connections at start-up and keeps them open for days.\n\nDuring peaks, Auto Scaling adds two replicas. They stay at about 3% CPU, while the two original replicas stay above 90%.\n\nWhich change makes the new replicas useful with the LEAST effort?",
+   "options": {
+    "A": "Lower the Aurora Auto Scaling target to 40% CPU, so that the cluster adds replicas earlier and has more of them during each peak.",
+    "B": "Create a custom endpoint with the two original replicas as a static member list, and point the application's pool at that endpoint.",
+    "C": "Set a maximum lifetime of a few minutes for connections in the application's pool, so that they are regularly reopened through the reader endpoint.",
+    "D": "Point the read pool at the cluster endpoint instead of the reader endpoint, so that Aurora spreads the queries over every instance."
+   },
+   "correct": [
+    "C"
+   ],
+   "choose": 1,
+   "explanation": "The reader endpoint balances connections, not single queries. Connections that were opened before the scale-out stay on the old replicas. When the pool closes and reopens connections regularly, the new ones are spread over all available replicas.",
+   "whyWrong": {
+    "A": "More replicas don't help while the existing connections stay where they are. The extra replicas would also be idle.",
+    "B": "A static list with the original replicas would keep all traffic away from the new ones.",
+    "D": "The cluster endpoint always connects to the writer. It doesn't spread queries over the replicas."
+   }
+  },
+  {
+   "id": "d3c-016",
+   "domain": 3,
+   "topic": "Adding shards for a write-heavy cache cluster",
+   "question": "A leaderboard service uses an Amazon ElastiCache for Valkey cluster with cluster mode enabled. It has 3 shards with 2 replicas each. Score updates have grown sharply. Metrics at peak show:\n\n- EngineCPUUtilization: primaries 93%, replicas 14%\n- Memory use: 35%\n- Keys and requests are spread evenly over the shards\n\nThe service must stay online while it's being scaled. Which action resolves the bottleneck?",
+   "options": {
+    "A": "Use online resharding to add shards and rebalance the slots, so that more primaries share the writes.",
+    "B": "Add two more replicas to each shard, so that every shard has more nodes to share the work.",
+    "C": "Change the client to send its read requests to the replicas by using the READONLY command.",
+    "D": "Change to a node type with the same CPU speed and twice the memory, so that fewer keys are evicted under load."
+   },
+   "correct": [
+    "A"
+   ],
+   "choose": 1,
+   "explanation": "In cluster mode, each key belongs to a shard and only the primary of that shard takes writes. More shards mean more primaries, so the write load is spread wider. Online resharding moves slots while the cluster continues to serve requests.",
+   "whyWrong": {
+    "B": "Replicas serve reads and allow failover. All writes for a shard still go to its one primary.",
+    "C": "The load is mostly writes, and the replicas are nearly idle because there are few reads to move.",
+    "D": "Memory use is only 35%. More memory doesn't give the engine more capacity to run write commands."
+   }
+  },
+  {
+   "id": "d3c-017",
+   "domain": 3,
+   "topic": "Read capacity gap in a passive global table Region",
+   "question": "An application uses a DynamoDB global table with replicas in us-east-1 (active) and us-west-2 (passive). The table must stay in provisioned mode with auto scaling because of a cost commitment. In a failover drill, writes in us-west-2 worked, but reads were throttled for the whole test. The settings are:\n\nus-east-1: read min 2,000 / max 30,000; write min 1,000 / max 10,000\nus-west-2: read min 100 / max 500; write min 1,000 / max 10,000\n\nWhat should the team do so that us-west-2 can take the full read traffic right after a failover?",
+   "options": {
+    "A": "Raise the write auto scaling maximum in us-west-2, because replicated writes are using up the capacity that the reads need.",
+    "B": "Remove the us-west-2 replica and add it again during each failover, so that it copies the current read settings from us-east-1.",
+    "C": "Turn on strongly consistent reads in the us-west-2 application, so that its reads are served by the replica in us-east-1.",
+    "D": "Raise the read auto scaling maximum in us-west-2 to match us-east-1, and pre-warm the table for that read level."
+   },
+   "correct": [
+    "D"
+   ],
+   "choose": 1,
+   "explanation": "Write capacity settings are kept the same across the replicas of a global table, but read settings can differ by Region. The passive Region's low read maximum went unnoticed until the drill. It must allow the full failover load, and pre-warming lets the table accept that load without a slow ramp-up.",
+   "whyWrong": {
+    "A": "Read and write capacity are separate. Writes worked during the drill, and the write settings are already the same in both Regions.",
+    "B": "Adding a replica again means a full copy of the data and depends on the failed Region. The passive Region would have no data.",
+    "C": "Strongly consistent reads use twice the read capacity and don't move the load to another Region. That Region is also the one that failed."
+   }
+  },
+  {
+   "id": "d3c-018",
+   "domain": 3,
+   "topic": "Session continuity across a Regional failover",
+   "question": "A web application runs active/passive in two Regions. Sessions are stored in an Amazon ElastiCache cluster in the active Region. A failover last month took 4 minutes, but 200,000 users were logged out and lost their unfinished forms.\n\nSessions must survive the loss of a Region with only a few seconds of data loss. The standby Region must be able to write sessions immediately, with no promotion step in the runbook. Reads of 5–10 ms are acceptable.\n\nWhich solution meets these requirements with the LEAST operational overhead?",
+   "options": {
+    "A": "Add the cluster to an ElastiCache Global Datastore, with a secondary cluster in the standby Region that takes over the sessions.",
+    "B": "Store the sessions in a DynamoDB global table with a replica in both Regions, and use TTL to remove expired sessions.",
+    "C": "Turn on application-based sticky sessions on the load balancers in both Regions, so that each user stays with the same target.",
+    "D": "Export the cluster to Amazon S3 every 5 minutes, replicate the bucket, and import the latest backup in the standby Region at failover."
+   },
+   "correct": [
+    "B"
+   ],
+   "choose": 1,
+   "explanation": "Every replica of a DynamoDB global table accepts writes, so the standby Region can use the session table at once. Replication usually takes about a second, and TTL cleans up old sessions without extra code.",
+   "whyWrong": {
+    "A": "The secondary cluster is read-only until someone promotes it, and the runbook must not need a promotion step.",
+    "C": "Stickiness ties a user to a target in one Region. It doesn't copy session data to the other Region.",
+    "D": "Up to 5 minutes of sessions would be lost, and the import adds a slow recovery step."
+   }
+  },
+  {
+   "id": "d3c-019",
+   "domain": 3,
+   "topic": "Headless Aurora secondary cluster for low-cost DR",
+   "question": "A company runs an 8 TB Aurora PostgreSQL cluster in us-east-1. The DR requirement for a Regional outage is an RPO of under 1 minute and an RTO of 1 hour. No application reads from the DR Region in normal operation, and finance wants the lowest possible standing cost.\n\nWhich solution is the MOST cost-effective way to meet the requirement?",
+   "options": {
+    "A": "Create an Aurora global database with a secondary cluster in us-west-2 that has no DB instances. Fail over to it and create an instance when it's needed.",
+    "B": "Create an Aurora global database with a secondary cluster in us-west-2 that has two DB instances of the same class as the primary, ready to take over.",
+    "C": "Use AWS Backup to copy a snapshot of the cluster to us-west-2 every hour, and restore the latest copy when a disaster happens.",
+    "D": "Run a self-managed PostgreSQL instance on Amazon EC2 in us-west-2, and keep it up to date with logical replication from the Aurora cluster."
+   },
+   "correct": [
+    "A"
+   ],
+   "choose": 1,
+   "explanation": "The storage of a secondary cluster is kept in sync even when it has no DB instance, usually with about a second of lag. The company pays for storage and replication, but not for idle compute. Creating an instance after the failover adds some minutes, which fits in the 1-hour RTO.",
+   "whyWrong": {
+    "B": "This meets the RPO and RTO, but the company pays for two instances that do nothing until a disaster.",
+    "C": "Hourly copies can lose more than an hour of data, which misses the RPO of 1 minute.",
+    "D": "The company would pay for an instance that is always running, and would have to manage the replication and the database itself."
+   }
+  },
+  {
+   "id": "d3c-020",
+   "domain": 3,
+   "topic": "Per-store recovery objectives in a mixed data tier",
+   "question": "An online shop keeps orders in Aurora MySQL, shopping carts in DynamoDB, and product images in Amazon S3. A search index in Amazon OpenSearch Service is built from the product data in Aurora, and a full rebuild takes 40 minutes.\n\nFor a Regional disaster, orders and carts need an RPO of a few seconds and an RTO of 15 minutes. New images may lag by up to 15 minutes. Search may be unavailable for up to 3 hours.\n\nWhich DR design meets these objectives MOST cost-effectively?",
+   "options": {
+    "A": "An Aurora global database, a DynamoDB global table and S3 Cross-Region Replication with Replication Time Control. Run a full-size search domain in the DR Region with cross-cluster replication.",
+    "B": "AWS Backup plans that copy hourly backups of Aurora, DynamoDB, Amazon S3 and the search domain to the DR Region. Restore everything from the newest copies with one runbook after a failover.",
+    "C": "An Aurora global database, a DynamoDB global table and S3 Cross-Region Replication with Replication Time Control. Create the search domain from code after a failover and rebuild its index from Aurora.",
+    "D": "AWS DMS tasks that continuously copy Aurora and DynamoDB into one Aurora cluster in the DR Region, with S3 Cross-Region Replication for the images. Point the cart service at Aurora after a failover."
+   },
+   "correct": [
+    "C"
+   ],
+   "choose": 1,
+   "explanation": "Each store should get the cheapest protection that meets its own objective. Orders and carts need continuous replication. Replication Time Control is designed to replicate 99.9% of objects within 15 minutes. The search index is derived data that can be rebuilt well within its 3-hour limit, so it doesn't need a standing copy.",
+   "whyWrong": {
+    "A": "This works, but it pays for a second search domain all the time. Search can be down for 3 hours and can be rebuilt in 40 minutes.",
+    "B": "Hourly copies miss the RPO of a few seconds for orders and carts, and the restores are unlikely to finish in 15 minutes.",
+    "D": "DynamoDB isn't a supported source for AWS DMS, and the cart service would have to be rewritten to use another type of database."
+   }
+  }
+ ]
+}

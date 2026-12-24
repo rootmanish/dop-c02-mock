@@ -1,0 +1,609 @@
+{
+ "title": "Domain 1 drill D2 – 27 questions",
+ "questions": [
+  {
+   "id": "d1d-029",
+   "domain": 1,
+   "topic": "Choosing V1 or V2 pipelines by cost",
+   "question": "A company has 200 pipelines in AWS CodePipeline. None of them uses features that only V2 has. All of them are older than 30 days.\n\n- 40 pipelines are busy. Each has about 60 runs a month, and each run uses about 45 minutes of action execution time.\n- 160 pipelines are for old applications. Each has about 2 runs a month, and each run uses about 20 minutes of action execution time.\n\nV1 costs $1.00 per active pipeline per month. V2 costs $0.002 per action execution minute. Ignore the free tier.\n\nWhich choice has the LOWEST monthly pipeline cost?",
+   "options": {
+    "A": "V2 for the 40 busy pipelines and V1 for the 160 old ones.",
+    "B": "V1 for the 40 busy pipelines and V2 for the 160 old ones.",
+    "C": "V1 for all 200 pipelines, because the price per pipeline is fixed.",
+    "D": "V2 for all 200 pipelines, because only used minutes are charged."
+   },
+   "correct": [
+    "B"
+   ],
+   "choose": 1,
+   "explanation": "The break-even point is 500 action minutes a month. A busy pipeline uses 60 x 45 = 2,700 minutes, which is $5.40 as V2, so V1 is cheaper. An old one uses 40 minutes, which is $0.08 as V2, so V2 is cheaper. The mix costs about $40 + $13 = $53.",
+   "whyWrong": {
+    "A": "This is the most expensive mix: about $216 for the busy pipelines and $160 for the old ones.",
+    "C": "This costs $200. The old pipelines cost $1.00 each, but would use only about $0.08 each as V2.",
+    "D": "This costs about $229. A busy pipeline uses 2,700 minutes, which is $5.40 as V2 compared with $1.00 as V1."
+   }
+  },
+  {
+   "id": "d1d-030",
+   "domain": 1,
+   "topic": "Slow source download from a repository with a long history",
+   "question": "A CodeBuild project builds a service from a GitHub repository when a webhook fires. The project's source is GitHub, not a pipeline. The working files are 80 MB, but the repository has 12 years of history with large binary files, and the whole clone is 9 GB. The DOWNLOAD_SOURCE phase takes 7 minutes, and the build itself takes 2 minutes. Builds are spread over the day and rarely run on a host that was used before. The build uses only the files of the current commit.\n\nWhich change reduces the build time MOST with the least effort?",
+   "options": {
+    "A": "Set the project's Git clone depth to 1.",
+    "B": "Turn on local caching in the source cache mode for the project.",
+    "C": "Change the project to the largest compute type, to get more CPU and network throughput for the clone.",
+    "D": "Rewrite the repository history with a filter tool to remove the large files, and ask all developers to clone the repository again."
+   },
+   "correct": [
+    "A"
+   ],
+   "choose": 1,
+   "explanation": "A clone depth of 1 makes a shallow clone that has only the most recent commit, so CodeBuild downloads the current files and not 12 years of history. A full clone is needed only when the build uses the history, for example for git describe or a changelog.",
+   "whyWrong": {
+    "B": "A source cache helps only when a later build runs on the same host. These builds rarely do, so most of them would still clone 9 GB.",
+    "C": "This may help a little, but it still downloads 9 GB of history that isn't used, and it costs more for every minute.",
+    "D": "This would shrink the clone, but it changes all commit IDs and needs work from every developer. One project setting is enough."
+   }
+  },
+  {
+   "id": "d1d-031",
+   "domain": 1,
+   "topic": "S3 build cache keyed on the lock file",
+   "question": "A CodeBuild project builds all branches of a Node.js repository and uses an S3 cache for the node_modules folder. Branches often have different package-lock.json files. Developers report two problems. Builds of one branch sometimes start with packages that were cached by another branch, and some tests fail because of it. And after small dependency changes, builds should still be able to start from a similar cache and not from nothing.\n\nWhich change to the buildspec's cache section meets both needs?",
+   "options": {
+    "A": "Set the cache action to restore only, so that builds of feature branches can read the cache but never write to it again.",
+    "B": "Set a key that contains the build ID, and add the name of the branch as the only fallback key for all of the builds.",
+    "C": "Set a key that contains a hash of package-lock.json, and add a fallback key with only the common prefix of that key.",
+    "D": "Set no key, and add the package-lock.json file to the cache paths next to the node_modules folder, so that the two always match."
+   },
+   "correct": [
+    "C"
+   ],
+   "choose": 1,
+   "explanation": "With a key such as npm-$(codebuild-hash-files package-lock.json), a build gets an exact cache only when its lock file is the same. If there is no exact match, fallback keys are searched by prefix, so the build starts from a similar cache, and the package manager corrects the differences.",
+   "whyWrong": {
+    "A": "All branches would still read one shared cache, whichever lock file they have. The cache would also never be refreshed by this buildspec.",
+    "B": "A build ID is different for each build, so the key never matches. Every restore would depend on the fallback key.",
+    "D": "Without a key, all branches still share one cache. The cached lock file could even replace the right one from the source."
+   }
+  },
+  {
+   "id": "d1d-032",
+   "domain": 1,
+   "topic": "Lifecycle rules for a pipeline artifact bucket",
+   "question": "Sixty pipelines share one S3 artifact bucket. It has grown to 18 TB, because nothing is ever deleted. A manual approval in some pipelines can wait for up to 7 days. The teams also use CodePipeline stage rollback to go back to the last successful execution, and some applications are released only every 6 to 8 weeks. Finance wants the cost to go down, with no change to how the pipelines work.\n\nWhich solution is MOST appropriate?",
+   "options": {
+    "A": "Add an S3 Lifecycle rule that expires objects 90 days after creation.",
+    "B": "Add an S3 Lifecycle rule that expires objects 8 days after creation, one day more than the longest approval.",
+    "C": "Add an S3 Lifecycle rule that moves objects to S3 Glacier Flexible Retrieval after 1 day, and keep all of them.",
+    "D": "Add a Lambda action at the end of each pipeline that deletes the artifacts of the execution when it has succeeded."
+   },
+   "correct": [
+    "A"
+   ],
+   "choose": 1,
+   "explanation": "Artifacts must stay for as long as a pipeline may still use them. Here the longest need is not the 7-day approval but a rollback to a release that can be about 8 weeks old. Expiration after 90 days covers both cases and removes old data without any code.",
+   "whyWrong": {
+    "B": "Approvals would work, but a rollback of an application released weeks ago needs artifacts that would be gone.",
+    "C": "Pipeline actions can't read archived objects until they are restored. Approvals that take days and rollbacks would then fail.",
+    "D": "The artifacts of the last successful execution are exactly what a stage rollback needs. This is also custom code in 60 pipelines."
+   }
+  },
+  {
+   "id": "d1d-033",
+   "domain": 1,
+   "topic": "Seven-year evidence of pipeline deployments",
+   "question": "An auditor asks a bank to prove, for any production release in the last 7 years, when it ran, what the result of each action was, and who approved it. The bank uses AWS CodePipeline with manual approval actions. The team planned to use the execution history in the CodePipeline console. The auditor also requires that nobody, including administrators, can change or delete the evidence.\n\nWhich combination of steps meets these requirements? (Choose TWO.)",
+   "options": {
+    "A": "Rely on the CodePipeline execution history, and deny codepipeline:DeletePipeline to all users so that the history of each pipeline is kept.",
+    "B": "Keep all evidence in CloudWatch Logs with a 7-year retention setting, and allow only administrators to delete the log groups.",
+    "C": "Create an EventBridge rule for CodePipeline action and pipeline state changes, and deliver the events through Amazon Data Firehose to an S3 bucket.",
+    "D": "Send CloudTrail logs, which record the PutApprovalResult calls, to S3. Use S3 Object Lock in compliance mode with 7 years of retention for all evidence buckets.",
+    "E": "Turn on S3 Object Lock in governance mode with 7 years of retention for the pipelines' artifact bucket, and use the artifacts as evidence."
+   },
+   "correct": [
+    "C",
+    "D"
+   ],
+   "choose": 2,
+   "explanation": "CodePipeline keeps execution history for only 12 months, so the events have to be exported as they occur. CloudTrail records which identity approved a release. Object Lock in compliance mode prevents every user, including the root user, from deleting or changing the objects before the retention period ends.",
+   "whyWrong": {
+    "A": "CodePipeline keeps execution history for up to 12 months, even when the pipeline isn't deleted.",
+    "B": "The auditor requires that administrators can't delete the evidence either. An administrator can delete a log group or shorten its retention.",
+    "E": "Users with the right permission can bypass governance mode. Artifacts also don't show results or approvers."
+   }
+  },
+  {
+   "id": "d1d-034",
+   "domain": 1,
+   "topic": "Proof of peer review before a production deployment",
+   "question": "A payment company must prove that each production change was reviewed by a person other than its author. Code is in GitHub, and AWS CodePipeline deploys the main branch. Today there is a manual approval before production, but it shows only who clicked Approve and says nothing about the code review. An audit also found commits that repository administrators had pushed straight to main.\n\nWhich combination of steps meets the requirement with the LEAST manual work? (Choose TWO.)",
+   "options": {
+    "A": "Add a second manual approval before production, and tell the two approvers to compare the commit author with the reviewer.",
+    "B": "Protect the main branch with a rule that requires a pull request with at least one approval, dismisses old approvals after new commits, and also applies to administrators.",
+    "C": "Add a pipeline action that asks the GitHub API for the approved pull request of the commit, stores the answer as evidence, and fails if there is none.",
+    "D": "Require signed commits on the main branch, and let the pipeline check that each commit has a valid signature before it is deployed.",
+    "E": "Turn on AWS CloudTrail data events for the pipeline's artifact bucket, and send the log files to the auditors every month."
+   },
+   "correct": [
+    "B",
+    "C"
+   ],
+   "choose": 2,
+   "explanation": "Prevention and proof are both needed. The branch rule makes a direct push or a self-approved change impossible, also for administrators. The pipeline action checks the exact commit that is deployed and leaves a record for auditors, so a wrong branch setting is noticed before production.",
+   "whyWrong": {
+    "A": "This is more manual work for each release and depends on people. It doesn't stop direct pushes to main.",
+    "D": "A signature proves who made a commit. It doesn't prove that another person reviewed it.",
+    "E": "These events show access to artifacts in S3. They contain no information about code reviews in GitHub."
+   }
+  },
+  {
+   "id": "d1d-035",
+   "domain": 1,
+   "topic": "CodeDeploy in a data center with its own load balancer",
+   "question": "A company runs an application on 24 physical Linux servers behind a hardware load balancer in its data center. The servers are registered with AWS CodeDeploy as on-premises instances. The load balancer has a REST API. The company wants to update 4 servers at a time without dropping requests. An engineer tried to choose a blue/green deployment with a load balancer in the deployment group, but it can't be used for these servers.\n\nWhich solution meets the requirement?",
+   "options": {
+    "A": "Create an Application Load Balancer with the servers as IP targets over AWS Direct Connect, and select it in a blue/green deployment group for the on-premises instances.",
+    "B": "Use an in-place deployment with CodeDeployDefault.HalfAtATime, and rely on the hardware load balancer's health checks to notice the servers that are being updated.",
+    "C": "Register the servers as Amazon ECS external instances, and let ECS move the traffic between two target groups that contain the servers' IP addresses.",
+    "D": "Use an in-place deployment with a minimum of 20 healthy hosts, and call the load balancer's API from AppSpec hooks to remove each server and add it back later."
+   },
+   "correct": [
+    "D"
+   ],
+   "choose": 1,
+   "explanation": "CodeDeploy supports only in-place deployments for on-premises instances. A minimum of 20 healthy hosts out of 24 limits the work to 4 servers at a time. CodeDeploy can't control a third-party load balancer, but hook scripts can: remove the server in an early hook such as ApplicationStop or BeforeInstall, and add it back at the end of ValidateService.",
+   "whyWrong": {
+    "A": "CodeDeploy blue/green deployments work only with Amazon EC2 instances. Adding a load balancer doesn't change that.",
+    "B": "This updates 12 servers at a time, not 4. Requests also fail between the stop of the application and the next failed health check.",
+    "C": "ECS doesn't support load balancing for services on external instances. The application would also have to be moved to containers first."
+   }
+  },
+  {
+   "id": "d1d-036",
+   "domain": 1,
+   "topic": "CodeDeploy agent on servers without internet access",
+   "question": "A manufacturer uses AWS CodeDeploy to deploy to on-premises Windows and Linux servers. The servers can reach a VPC over AWS Direct Connect, but a new security rule blocks all internet access from them, including access through a proxy. After the change, the CodeDeploy agent can't get deployment commands or download revisions from Amazon S3. DNS queries for AWS names from the data center are resolved in the VPC.\n\nWhich combination of steps makes deployments work again? (Choose TWO.)",
+   "options": {
+    "A": "Create a gateway VPC endpoint for Amazon S3, and add routes for the S3 prefix list to the on-premises routers.",
+    "B": "Create a NAT gateway in the VPC, and route the servers' internet traffic to it through the Direct Connect virtual interface.",
+    "C": "Change the deployment group to a blue/green deployment, so that CodeDeploy sends the revision to the servers and the agent doesn't have to poll.",
+    "D": "Create interface VPC endpoints for codedeploy, codedeploy-commands-secure and Amazon S3, and allow HTTPS to them from the data center.",
+    "E": "Set enable_auth_policy to true in the CodeDeploy agent's configuration file on each server, and add the required permissions to the identity that the agent uses."
+   },
+   "correct": [
+    "D",
+    "E"
+   ],
+   "choose": 2,
+   "explanation": "The agent gets its commands through the codedeploy-commands-secure endpoint, and this works only when enable_auth_policy is true in the agent configuration. The codedeploy endpoint is used for API calls. Revisions come from S3, and for on-premises clients this must be an interface endpoint, because a gateway endpoint works only from inside the VPC.",
+   "whyWrong": {
+    "A": "A gateway endpoint can be used only by resources inside the VPC. It can't be reached over Direct Connect.",
+    "B": "This would be internet access by another path, which the security rule doesn't allow.",
+    "C": "Blue/green isn't available for on-premises instances, and CodeDeploy never pushes revisions. The agent always polls for work."
+   }
+  },
+  {
+   "id": "d1d-037",
+   "domain": 1,
+   "topic": "Running containers in factories with a central ECS pipeline",
+   "question": "A company runs containerized software on small Linux servers in 30 factories. The software reads local machine sensors, processes the data and sends results to AWS. It doesn't accept incoming requests. Factories have an outbound internet connection. The central team already deploys other services to Amazon ECS from AWS CodePipeline and wants to use the same task definitions, pipeline actions and IAM concepts for the factories. They don't want to manage a Kubernetes control plane or install new hardware.\n\nWhich solution meets these requirements with the LEAST operational overhead?",
+   "options": {
+    "A": "Order an AWS Outposts server for each of the factories, and run the containers on Amazon ECS with the EC2 launch type on it.",
+    "B": "Register the factory servers as external instances with Amazon ECS Anywhere, and deploy ECS services that use the EXTERNAL launch type.",
+    "C": "Install the CodeDeploy agent on each factory server, and run docker pull and docker run commands from the AppSpec hooks in each deployment.",
+    "D": "Install Amazon EKS Distro on the servers in each factory, and deploy the containers from the pipeline with Helm charts for every site."
+   },
+   "correct": [
+    "B"
+   ],
+   "choose": 1,
+   "explanation": "ECS Anywhere lets on-premises servers join an ECS cluster as external instances. AWS runs the control plane, and task definitions, task roles and the ECS deploy action work as before. External instances don't support Elastic Load Balancing or the awsvpc network mode, but this software only makes outbound connections.",
+   "whyWrong": {
+    "A": "Outposts brings AWS hardware to a site. The company doesn't want new hardware in 30 factories.",
+    "C": "This works for simple cases, but the team loses task definitions, service scheduling and automatic restarts, and has to maintain scripts.",
+    "D": "The company would have to run and upgrade a Kubernetes control plane in each factory, which it wants to avoid."
+   }
+  },
+  {
+   "id": "d1d-038",
+   "domain": 1,
+   "topic": "Windows container base image that doesn't fit the host",
+   "question": "A team runs an ASP.NET application in Windows containers on Amazon ECS with EC2 instances. The Dockerfile starts with:\n\nFROM mcr.microsoft.com/dotnet/framework/aspnet:4.8-windowsservercore-ltsc2019\n\nThe platform team replaces the container instances with new ones from the ECS-optimized Windows Server 2022 AMI. After that, no task starts, and the stopped tasks show this reason:\n\nThe container operating system does not match the host operating system.\n\nWhat should the team do so that the application runs on the new instances?",
+   "options": {
+    "A": "Add ltsc2019 to the runtimePlatform operating system family in the task definition, and force a new deployment.",
+    "B": "Rebuild the image from the ltsc2022 variant of the base image, and deploy a new task definition revision.",
+    "C": "Turn on the privileged parameter in the container definition, so that the container can load the older Windows kernel.",
+    "D": "Build the same Dockerfile with docker buildx for the windows/amd64 platform, and push it as a multi-architecture image."
+   },
+   "correct": [
+    "B"
+   ],
+   "choose": 1,
+   "explanation": "Windows containers with process isolation share the host's kernel, so the version of the base image must match the version of the host. For Windows Server 2022 hosts, use ltsc2022 images. During a migration, it helps to build both variants and to place each one on the right instances.",
+   "whyWrong": {
+    "A": "The task definition can describe the platform that is needed, but it can't make a Windows Server 2019 image run on a 2022 host in this setup.",
+    "C": "A container shares the host's kernel and can't load its own. Privileged mode also isn't supported for Windows containers.",
+    "D": "The processor architecture was never the problem. The base image would still be the 2019 build."
+   }
+  },
+  {
+   "id": "d1d-039",
+   "domain": 1,
+   "topic": "CodeDeploy hooks that need 64-bit PowerShell",
+   "question": "A team deploys an IIS application to Windows Server EC2 instances with AWS CodeDeploy. An AfterInstall hook runs configure-site.ps1, which loads a vendor module that exists only as a 64-bit version. The hook fails with an error that the module can't be loaded. When an administrator signs in to the same instance and runs the script in a PowerShell window, it works. The CodeDeploy agent runs as the local system account, and the script file is on the instance.\n\nWhat should the team do?",
+   "options": {
+    "A": "Set runas to Administrator for the hook in the AppSpec file, so that CodeDeploy loads the administrator's PowerShell profile and modules.",
+    "B": "Set the PowerShell execution policy to Unrestricted for the local machine with user data, and restart the CodeDeploy agent on each instance.",
+    "C": "Move the script from the AfterInstall hook to the ApplicationStart hook, because modules are available only after the installation has finished.",
+    "D": "Add code at the start of the script that detects 32-bit mode and starts the script again with the 64-bit PowerShell in the SysNative path."
+   },
+   "correct": [
+    "D"
+   ],
+   "choose": 1,
+   "explanation": "By default, CodeDeploy runs PowerShell hook scripts with the 32-bit version of Windows PowerShell. A 64-bit module can't be loaded there. AWS documents a short block of code that checks for SysWOW64 in $PSHOME and starts the same script again from the SysNative path, which leads to the 64-bit version.",
+   "whyWrong": {
+    "A": "runas isn't supported for Windows Server instances. The user also isn't the cause, because the module can't be loaded in a 32-bit process.",
+    "B": "The script starts and then fails to load a module. A blocked execution policy would stop the script from running at all.",
+    "C": "CodeDeploy uses the same 32-bit PowerShell for all hooks. The vendor module is installed on the instance already."
+   }
+  },
+  {
+   "id": "d1d-040",
+   "domain": 1,
+   "topic": "Several IIS applications in one Beanstalk environment",
+   "question": "A company moves three small .NET applications from one Windows server to AWS. On the old server, a web API is at /api, an admin site at /admin and an ASP.NET Core application at the root path, all in the same IIS. The applications have little traffic. The company wants to deploy all three as one release to one AWS Elastic Beanstalk environment on the Windows Server platform, with the same paths and at the lowest cost.\n\nWhich solution meets these requirements?",
+   "options": {
+    "A": "Create a source bundle with a site archive for each application and an aws-windows-deployment-manifest.json file that gives the IIS path of each one.",
+    "B": "Create an Elastic Beanstalk environment for each application, and route the three paths with rules on a shared Application Load Balancer.",
+    "C": "Create a source bundle with a Procfile that starts the three applications on different ports, and an nginx configuration that maps the paths.",
+    "D": "Create a source bundle with a docker-compose.yml file that has one Windows container for each application, and publish the three ports."
+   },
+   "correct": [
+    "A"
+   ],
+   "choose": 1,
+   "explanation": "On Windows Server platforms, a deployment manifest named aws-windows-deployment-manifest.json lists the applications in a source bundle. It can contain ASP.NET, ASP.NET Core and custom deployments, each with its own IIS path. All three applications share the instances of one environment and are released together.",
+   "whyWrong": {
+    "B": "This would work, but it needs at least three instances and three deployments. The company wants one environment and one release.",
+    "C": "Procfile and nginx are used on Linux platforms. Windows Server platforms run applications in IIS with a deployment manifest.",
+    "D": "The .NET on Windows Server platform doesn't run Docker Compose files. It would also mean that all three applications have to be moved to containers."
+   }
+  },
+  {
+   "id": "d1d-041",
+   "domain": 1,
+   "topic": "Locked files during an in-place Windows deployment",
+   "question": "A Windows service on 10 EC2 instances is updated in place with AWS CodeDeploy. The revision that is installed now has an AppSpec file with no hooks. The new revision adds one, and the first deployment with it fails in the Install event on all instances:\n\nThe process cannot access the file 'C:\\app\\Worker.dll' because it is being used by another process.\n\nThe team wants the next deployment to succeed without signing in to the instances, and wants later deployments to work the same way.\n\nWhere should the script that stops the Windows service run?",
+   "options": {
+    "A": "In the ApplicationStop hook of the new revision.",
+    "B": "In the AfterInstall hook of the new revision.",
+    "C": "In the BeforeInstall hook of the new revision.",
+    "D": "In the DownloadBundle event of the new revision."
+   },
+   "correct": [
+    "C"
+   ],
+   "choose": 1,
+   "explanation": "The service keeps Worker.dll open, so it must be stopped before the Install event copies files. ApplicationStop uses the AppSpec file of the previous successful revision, so it can't help in the first deployment. BeforeInstall runs from the new revision and comes before Install, so it works in this deployment and in all later ones.",
+   "whyWrong": {
+    "A": "ApplicationStop runs the script from the last successfully deployed revision, which has no hooks. The service would still be running in the next deployment.",
+    "B": "AfterInstall runs after the files are copied. The copy fails before this hook is reached.",
+    "D": "DownloadBundle is reserved for the CodeDeploy agent. No scripts can be attached to it."
+   }
+  },
+  {
+   "id": "d1d-042",
+   "domain": 1,
+   "topic": "Pull-based delivery to many private EKS clusters",
+   "question": "A platform team deploys applications to 18 Amazon EKS clusters in several accounts. All clusters have only private endpoints. A central CI system runs kubectl against each cluster, so it holds admin access to all 18 clusters and needs network paths to them. The security team wants CI to have no cluster access. Git must be the only source of what is deployed, and changes made by hand in a cluster must be corrected automatically. The team doesn't want to install, patch or connect a GitOps tool by itself.\n\nWhich solution meets these requirements with the LEAST operational overhead?",
+   "options": {
+    "A": "Install open source Argo CD with Helm in each of the 18 clusters, keep the 18 installations up to date with a pipeline, and turn on automated sync with self-heal.",
+    "B": "Replace kubectl in the CI system with the CodePipeline EKS deploy action for each cluster, and run each pipeline every 15 minutes to correct manual changes.",
+    "C": "Create an AWS CloudFormation StackSet that applies the Kubernetes manifests to all 18 clusters with a custom resource, and turn on drift detection for the stack instances.",
+    "D": "Turn on the EKS Capability for Argo CD in one cluster, register the other clusters with access entries, and turn on automated sync with self-heal."
+   },
+   "correct": [
+    "D"
+   ],
+   "choose": 1,
+   "explanation": "With GitOps, a controller reads the wanted state from Git, so CI needs access only to Git and the image registry. The EKS Capability for Argo CD is run by AWS. It can manage many clusters from one place and reach fully private clusters without VPC peering. Self-heal reverts manual changes in a cluster.",
+   "whyWrong": {
+    "A": "This also gives pull-based delivery, but the team has to install and patch 18 Argo CD installations by itself.",
+    "B": "This is still a push model. The pipeline roles need access to all clusters, and changes by hand are corrected only by constant redeployment.",
+    "C": "StackSet drift detection reports drift and doesn't correct it. The custom resource also needs access to every private cluster endpoint."
+   }
+  },
+  {
+   "id": "d1d-043",
+   "domain": 1,
+   "topic": "Separate configuration repository for GitOps",
+   "question": "An application repository contains source code and the Kubernetes manifests for production. A pipeline builds an image for each push to main, and then commits the new image tag to the manifests in the same repository. Argo CD deploys the manifests to Amazon EKS. The team has these problems:\n\n- the commit of the new tag starts the pipeline again\n- all 25 developers who can merge code can also change production replicas and ingress rules\n- the Git history is full of automatic commits\n\nWhich change solves ALL of these problems?",
+   "options": {
+    "A": "Add a trigger filter to the pipeline that ignores pushes in which only files in the manifests folder were changed.",
+    "B": "Let the pipeline apply the new tag with kubectl set image, and remove the commit step and the image tag from the repository.",
+    "C": "Move the manifests to a configuration repository with its own reviewers, and let the pipeline commit new image tags there.",
+    "D": "Move the manifests to a long-lived branch named deploy in the same repository, and let Argo CD read from that branch."
+   },
+   "correct": [
+    "C"
+   ],
+   "choose": 1,
+   "explanation": "Application code and deployment configuration change at different times and need different permissions. With a separate configuration repository, a tag commit can't start the application pipeline, write access to production settings can be limited, and the application's history stays clean. Argo CD reads only the configuration repository.",
+   "whyWrong": {
+    "A": "This stops the loop, but developers can still change production settings, and the automatic commits stay in the history.",
+    "B": "Git would no longer show what is deployed, and Argo CD would see the change in the cluster as drift from Git.",
+    "D": "A branch can stop the loop, but the same 25 people have write access to the repository, and its history still gets all automatic commits."
+   }
+  },
+  {
+   "id": "d1d-044",
+   "domain": 1,
+   "topic": "Replica count conflict between GitOps and autoscaling",
+   "question": "An Amazon EKS application is deployed by Argo CD with automated sync and self-heal. Its Deployment manifest in Git has replicas: 3. The team adds a HorizontalPodAutoscaler with a minimum of 3 and a maximum of 30 pods. During a load test, the number of pods goes up to 12, drops to 3 a short time later, and goes up again. This repeats every few minutes. Argo CD shows the application as OutOfSync just before each drop. The CPU load stays high during the whole test.\n\nWhat should the team do?",
+   "options": {
+    "A": "Turn off automated sync for the application, and let an engineer start a sync after each change in the Git repository.",
+    "B": "Remove the replicas field from the Deployment manifest in Git, so that only the autoscaler sets the number of pods.",
+    "C": "Increase the scale-down stabilization window of the autoscaler to 15 minutes, so that short drops in load are ignored.",
+    "D": "Set replicas to 30 in Git to match the maximum of the autoscaler, so that Argo CD never lowers the number of pods."
+   },
+   "correct": [
+    "B"
+   ],
+   "choose": 1,
+   "explanation": "Two controllers manage the same field. The autoscaler raises the replica count, Argo CD sees a difference from Git, and self-heal sets it back to 3. If the manifest doesn't have the field, Git makes no statement about it, and the autoscaler is its only owner. An ignore rule for this field in Argo CD is another way to get the same result.",
+   "whyWrong": {
+    "A": "This hides the conflict until the next manual sync, which would again set 3 replicas. The team also loses automatic delivery and self-heal.",
+    "C": "The load doesn't drop, and the autoscaler isn't the one that removes the pods. Argo CD sets the value from Git.",
+    "D": "Argo CD and the autoscaler would still fight about the value, and at low load the company would pay for up to 30 pods."
+   }
+  },
+  {
+   "id": "d1d-045",
+   "domain": 1,
+   "topic": "Percentage-based canary for a small Kubernetes service",
+   "question": "A pricing service on Amazon EKS runs 4 pods behind an Application Load Balancer that is managed by the AWS Load Balancer Controller. The team wants new versions to get 5% of the traffic for 10 minutes, then 25%, then 100%. The release should stop and go back by itself if the error rate in Amazon CloudWatch gets too high. They tried a second Deployment with 1 pod behind the same Kubernetes Service, but the new version received about 20% of the requests. They don't want to add pods only for the canary, and they deploy with manifests from Git.\n\nWhich solution meets these requirements?",
+   "options": {
+    "A": "Use Argo Rollouts with a canary strategy that sets weights on the ALB, and an analysis template that queries the CloudWatch metric.",
+    "B": "Use the Deployment's RollingUpdate strategy with maxSurge of 5% and maxUnavailable of 0, and add a readiness probe that checks the error rate.",
+    "C": "Use AWS CodeDeploy with a custom canary configuration of 5%, and select the EKS cluster as the target of the deployment group.",
+    "D": "Use 19 pods of the old version and 1 pod of the new version behind the same Service, and change the numbers by hand in Git for each step."
+   },
+   "correct": [
+    "A"
+   ],
+   "choose": 1,
+   "explanation": "A Kubernetes Service spreads requests over all ready pods, so the traffic share depends on the number of pods. Argo Rollouts can work with the AWS Load Balancer Controller and set target group weights on the ALB, so 5% of traffic can go to one pod. Its analysis runs can query CloudWatch and abort the rollout.",
+   "whyWrong": {
+    "B": "maxSurge controls how many pods are added, not how much traffic they get. With 4 pods, 5% is rounded up to one whole pod.",
+    "C": "CodeDeploy has no EKS compute platform. It supports EC2/On-Premises, Lambda and ECS.",
+    "D": "This needs 20 pods only to get 5%, which the team wants to avoid. The steps and the rollback would also be manual."
+   }
+  },
+  {
+   "id": "d1d-046",
+   "domain": 1,
+   "topic": "Errors during rolling updates of pods behind an ALB",
+   "question": "An application on Amazon EKS is exposed through an Application Load Balancer. The AWS Load Balancer Controller manages it with target-type: ip. In every rolling update, users get some HTTP 502 and 504 errors for about a minute. The new pods pass their readiness probes quickly. At that time the ALB still shows the new targets as \"initial\", while the old pods are already being terminated. Some old pods also stop while the ALB still sends them requests.\n\nWhich combination of changes prevents the errors? (Choose TWO.)",
+   "options": {
+    "A": "Turn on pod readiness gates for the namespace with the controller's inject label, so that a new pod counts as ready only when its target is healthy in the ALB.",
+    "B": "Add a preStop hook that waits while the target is deregistered, and set a terminationGracePeriodSeconds value that is long enough for it.",
+    "C": "Change the target type from ip to instance, so that the ALB sends requests directly to the pods without a check of their state.",
+    "D": "Set maxUnavailable to 100% in the Deployment, so that all old pods are replaced in one step and the mixed period is shorter.",
+    "E": "Remove the readiness probe from the pods, so that the rolling update isn't slowed down and the ALB health check alone decides."
+   },
+   "correct": [
+    "A",
+    "B"
+   ],
+   "choose": 2,
+   "explanation": "Kubernetes only knows the readiness probe and not the state of the ALB target. A readiness gate adds the target's health to the pod's ready condition, so the rolling update waits. On the other side, a pod that is terminated must keep serving until the ALB has deregistered it. A preStop wait gives it this time.",
+   "whyWrong": {
+    "C": "With instance targets, requests go to a node port and then to a pod. This adds a hop, and the readiness gates no longer work.",
+    "D": "All old pods could then stop before any new pod can serve requests. This would cause a full outage instead of a few errors.",
+    "E": "Without a readiness probe, new pods count as ready as soon as they start. Old pods would be stopped even earlier."
+   }
+  },
+  {
+   "id": "d1d-047",
+   "domain": 1,
+   "topic": "Canned ACL rejected by an S3 deploy action",
+   "question": "A pipeline publishes a website to an S3 bucket with the CodePipeline S3 deploy action. The action sets CannedACL to public-read. The team creates a new bucket with default settings for a second site, puts it behind Amazon CloudFront with origin access control, and copies the pipeline. The deploy action for the new bucket fails with this error:\n\nThe bucket does not allow ACLs (AccessControlListNotSupported)\n\nThe security team requires that the new bucket isn't public.\n\nWhat should the team do?",
+   "options": {
+    "A": "Change the bucket's Object Ownership to bucket owner preferred, and turn off Block Public Access, so that the public-read ACL is accepted.",
+    "B": "Add s3:PutObjectAcl on the new bucket to the pipeline's service role, and run the failed stage of the pipeline again.",
+    "C": "Remove the CannedACL setting from the deploy action, and allow the CloudFront distribution to read the bucket with a bucket policy.",
+    "D": "Change the CannedACL setting to authenticated-read, so that only signed requests from CloudFront can read the objects."
+   },
+   "correct": [
+    "C"
+   ],
+   "choose": 1,
+   "explanation": "New S3 buckets have Object Ownership set to bucket owner enforced, which disables ACLs. A PUT request that has an ACL such as public-read fails with AccessControlListNotSupported. With origin access control, no object ACL is needed. A bucket policy that allows the distribution gives CloudFront access and keeps the bucket private.",
+   "whyWrong": {
+    "A": "The deployment would succeed, but every object would be public, which the security team doesn't allow.",
+    "B": "This isn't a missing permission. When ACLs are disabled, S3 rejects the public-read ACL for every caller.",
+    "D": "S3 rejects this ACL too. It would also give read access to all authenticated AWS users, not only to CloudFront."
+   }
+  },
+  {
+   "id": "d1d-048",
+   "domain": 1,
+   "topic": "Cross-account custom build image in CodeBuild",
+   "question": "A platform team keeps hardened build images in an Amazon ECR repository in account A. A project in account B is configured to use one of these images. Builds fail in the PROVISIONING phase with BUILD_CONTAINER_UNABLE_TO_PULL_IMAGE. The project has imagePullCredentialsType set to CODEBUILD. The image URI is correct, the project isn't in a VPC, and the repository uses the default AES-256 encryption. The project's service role already has the ECR read permissions in its IAM policy.\n\nWhich combination of changes is needed? (Choose TWO.)",
+   "options": {
+    "A": "Set imagePullCredentialsType to SERVICE_ROLE in the project's environment, so that the project's role is used to pull the image.",
+    "B": "Add a docker login command to the install phase of the buildspec that signs in to the registry of account A.",
+    "C": "Turn on privileged mode for the project, so that CodeBuild can start a container from an image in another registry.",
+    "D": "Add a repository policy in account A that allows the project's service role in account B to pull images.",
+    "E": "Make the repository in account A public in the Amazon ECR Public Gallery, so that no credentials are needed for the pull."
+   },
+   "correct": [
+    "A",
+    "D"
+   ],
+   "choose": 2,
+   "explanation": "With CODEBUILD credentials, the CodeBuild service pulls the image itself, which is meant for curated images. An image in another account must be pulled with SERVICE_ROLE credentials. Cross-account access then needs permission on both sides: the role's IAM policy in account B, which exists, and the repository policy in account A, which is missing.",
+   "whyWrong": {
+    "B": "The build image is pulled before the buildspec runs. A command in the buildspec can't affect it.",
+    "C": "Privileged mode is needed to run Docker inside a build. It isn't needed to pull the build image.",
+    "E": "This would expose hardened internal images to everyone, and it isn't needed for cross-account access."
+   }
+  },
+  {
+   "id": "d1d-049",
+   "domain": 1,
+   "topic": "Failed tests hidden by a pipe in the buildspec",
+   "question": "A CodeBuild project runs on an Ubuntu standard image. The buildspec has these lines:\n\nversion: 0.2\nphases:\n  build:\n    commands:\n      - npm test | tee test-output.log\n      - npm run bundle\n\nA defect reached production, although the log of its build clearly shows \"3 failing\" in the test output. The build had the status SUCCEEDED. The team wants to keep the log file and wants the build to fail when a test fails.\n\nWhich change fixes the problem?",
+   "options": {
+    "A": "Set shell: bash in the env section, and add set -o pipefail as the first command of the build phase.",
+    "B": "Set on-failure: ABORT for the build phase, so that CodeBuild stops the build when a command in the phase has failed.",
+    "C": "Move the npm test command to the pre_build phase, because CodeBuild only checks exit codes before the build phase starts.",
+    "D": "Add a reports section for test-output.log, so that CodeBuild reads the number of failed tests and sets the build status from it."
+   },
+   "correct": [
+    "A"
+   ],
+   "choose": 1,
+   "explanation": "The exit code of a shell pipeline is the exit code of its last command. tee writes the file and returns 0, so the failure of npm test is lost. With pipefail, the pipeline returns the failure of any command in it. This is a bash option, so the buildspec should select bash and not the default sh.",
+   "whyWrong": {
+    "B": "ABORT acts on a failed command. Here the command counts as successful, because tee returns 0.",
+    "C": "CodeBuild checks the exit code of commands in all phases. In pre_build, the pipe would still return the result of tee.",
+    "D": "The log isn't in a supported report format, and the failed tests in a report don't change the exit code of the command."
+   }
+  },
+  {
+   "id": "d1d-050",
+   "domain": 1,
+   "topic": "AppSpec start script that never returns",
+   "question": "An AppSpec file for Amazon Linux instances has this hook:\n\nApplicationStart:\n  - location: scripts/start.sh\n    timeout: 120\n\nThe script contains one line: /opt/app/bin/server --port 8080 &\n\nIn each deployment, the server starts and answers requests within 10 seconds. But the ApplicationStart event stays in progress for 2 minutes and then fails with a timeout, and CodeDeploy marks the instance as failed.\n\nWhich change fixes the deployments?",
+   "options": {
+    "A": "Increase the timeout of the hook to 3,600 seconds, which is the maximum, so that the server has enough time to finish its start.",
+    "B": "Remove the & from the command, so that CodeDeploy can follow the server process and see that it has started without an error.",
+    "C": "Move the command to the ValidateService hook, because CodeDeploy lets processes from that event run after the deployment has ended.",
+    "D": "Redirect the standard output, standard error and standard input of the server process to /dev/null or to files in the start command."
+   },
+   "correct": [
+    "D"
+   ],
+   "choose": 1,
+   "explanation": "The background process inherits the output streams of the script. The CodeDeploy agent waits until these streams are closed, so the event doesn't end while the server runs. If stdin, stdout and stderr are redirected, the script ends at once and the server keeps running. A systemd service is an even cleaner solution.",
+   "whyWrong": {
+    "A": "The server is ready after 10 seconds. The event would now wait for an hour and then fail in the same way.",
+    "B": "The script would then wait for the server to end. A server doesn't end, so the hook would always time out.",
+    "C": "CodeDeploy handles background processes in the same way in all hooks. The start would time out there too."
+   }
+  },
+  {
+   "id": "d1d-051",
+   "domain": 1,
+   "topic": "Serverless package that skips the SAM build output",
+   "question": "A CodeBuild project packages an AWS SAM application with a Python function. The buildspec runs:\n\n- sam build\n- sam package --template-file template.yaml --s3-bucket $BUCKET --output-template-file packaged.yaml\n\nA CloudFormation action deploys packaged.yaml. The deployment succeeds, but each invocation fails with \"Runtime.ImportModuleError: Unable to import module 'app': No module named 'requests'\". The package is listed in requirements.txt, and sam local invoke works after sam build on a laptop.\n\nWhat is the cause?",
+   "options": {
+    "A": "sam build doesn't install the packages in requirements.txt, so a pip install command is needed before it in the buildspec.",
+    "B": "sam package uses the source template, so it uploads the source folder and not the built folder that contains the dependencies.",
+    "C": "The CloudFormation action doesn't have the CAPABILITY_AUTO_EXPAND capability, so the dependencies aren't added in the deployment.",
+    "D": "The function has no Lambda layer, and SAM applications can only load third-party Python packages from a layer at run time."
+   },
+   "correct": [
+    "B"
+   ],
+   "choose": 1,
+   "explanation": "sam build writes the code with its dependencies, and a changed template, to .aws-sam/build. The option --template-file template.yaml points sam package to the original template, whose CodeUri is the source folder without dependencies. Leave the option out, or use .aws-sam/build/template.yaml.",
+   "whyWrong": {
+    "A": "sam build does install the dependencies of Python functions. This is also why the function works locally after sam build.",
+    "C": "Without the needed capability, the deployment would fail. Capabilities have nothing to do with Python packages.",
+    "D": "Packages can be in the deployment package or in a layer. SAM puts them in the deployment package by default."
+   }
+  },
+  {
+   "id": "d1d-052",
+   "domain": 1,
+   "topic": "Canary alarm that hides errors of the new Lambda version",
+   "question": "A Lambda function handles 3,000 requests a minute through an alias named live. AWS CodeDeploy releases new versions with LambdaCanary10Percent10Minutes, and rolls back on a CloudWatch alarm. The alarm uses the function's error rate, with only the FunctionName dimension, and a threshold of 5%. In the last release, 30% of the requests to the new version failed, but the alarm stayed in OK during the canary. After the shift to 100%, all users were affected.\n\nWhich change makes the alarm detect such a release during the canary?",
+   "options": {
+    "A": "Change the deployment configuration to LambdaCanary10Percent30Minutes, so that the alarm has more data points before the full shift.",
+    "B": "Calculate the error rate from metrics with the Resource dimension for the live alias and the ExecutedVersion dimension for the new version.",
+    "C": "Change the alarm to the Resource dimension for the live alias only, so that calls to other aliases and to $LATEST aren't counted.",
+    "D": "Change the alarm to a period of 10 seconds with high-resolution metrics, so that it reacts before CodeDeploy moves the rest of the traffic."
+   },
+   "correct": [
+    "B"
+   ],
+   "choose": 1,
+   "explanation": "With 10% of the traffic and 30% errors, the new version adds only 3 percentage points to the total error rate, which is below the 5% threshold. For a weighted alias, Lambda publishes metrics with the ExecutedVersion dimension, so the rate of the new version alone can be measured. The pipeline must set the new version number in the alarm for each release.",
+   "whyWrong": {
+    "A": "The total error rate would stay at about 3% for 30 minutes. More time doesn't raise it above the threshold.",
+    "C": "The alias still mixes 90% old and 10% new traffic. The rate would be about 3% again.",
+    "D": "Lambda's standard metrics have one-minute resolution. The problem is also the mixed rate and not the speed of the alarm."
+   }
+  },
+  {
+   "id": "d1d-053",
+   "domain": 1,
+   "topic": "Multi-Region deployment that starts before image replication ends",
+   "question": "A pipeline in us-east-1 builds a container image, pushes it to Amazon ECR and then deploys it to Amazon ECS in us-east-1 and ap-southeast-2 in parallel. ECR cross-Region replication copies images to ap-southeast-2, and the service there uses the local repository. The deployment in ap-southeast-2 often fails with CannotPullContainerError and a \"not found\" message for the new tag. A retry after some minutes always works. The team wants to keep pulling from the local Region.\n\nWhich solution is the MOST reliable?",
+   "options": {
+    "A": "Add a wait action of 5 minutes between the image push and the ap-southeast-2 deployment, because replication normally takes less time than that.",
+    "B": "Change the task definition in ap-southeast-2 so that it uses the image URI of the us-east-1 repository until the replication has finished.",
+    "C": "Turn on the ECS deployment circuit breaker with rollback in ap-southeast-2, so that a failed image pull no longer stops the service.",
+    "D": "Before the ap-southeast-2 deployment, check the replication status of the image digest with the ECR DescribeImageReplicationStatus API, and continue only when it is complete."
+   },
+   "correct": [
+    "D"
+   ],
+   "choose": 1,
+   "explanation": "ECR replication is asynchronous. Most images are replicated in less than 30 minutes, but there is no fixed time. The pipeline should wait for the real state and not for a guessed time. It can poll the replication status of the image, or react to the ECR Replication Action event in EventBridge.",
+   "whyWrong": {
+    "A": "Replication time isn't fixed and can take 30 minutes or longer. A fixed wait is too long for most releases and too short for some.",
+    "B": "This pulls the image across Regions, which the team doesn't want. The service would also depend on us-east-1 when it scales.",
+    "C": "The circuit breaker would go back to the old version. The release would still fail, only in a cleaner way."
+   }
+  },
+  {
+   "id": "d1d-054",
+   "domain": 1,
+   "topic": "Limited exposure for a new version of a queue worker",
+   "question": "An Amazon ECS service with 20 tasks processes messages from an Amazon SQS queue. It has no load balancer. The team wants a new version to process about 5% of the messages for 2 hours before a full release. An engineer suggests an ECS blue/green deployment with a long wait before the traffic shift, so that the new version gets no work until it is approved. Processing is idempotent, and both versions can read all messages.\n\nWhich approach meets the requirement?",
+   "options": {
+    "A": "Run the new version as a small second ECS service with 1 task on the same queue, compare the metrics of both versions, and then update the main service.",
+    "B": "Use the blue/green deployment, because the tasks of the new version can't receive any SQS messages until the production traffic is shifted.",
+    "C": "Use a rolling update with a minimum healthy percent of 95 and a maximum percent of 105, so that only one task has the new version for 2 hours.",
+    "D": "Create a second SQS queue for the new version, and add a weighted record in Amazon Route 53 that sends 5% of the messages to this queue."
+   },
+   "correct": [
+    "A"
+   ],
+   "choose": 1,
+   "explanation": "Consumers that poll get work in proportion to the number of tasks. One new task next to 20 old ones receives roughly 5% of the messages. The canary service can run for as long as needed and is easy to remove. Release strategies that shift traffic at a load balancer don't control consumers that pull their work.",
+   "whyWrong": {
+    "B": "Traffic shifting controls a load balancer or Service Connect. Workers poll the queue themselves, so new tasks would take messages as soon as they start.",
+    "C": "These values limit how many tasks are replaced at a time. The update goes on as soon as each new task is healthy and doesn't wait for 2 hours.",
+    "D": "Route 53 answers DNS queries and can't split SQS messages. Producers send messages to a queue URL."
+   }
+  },
+  {
+   "id": "d1d-055",
+   "domain": 1,
+   "topic": "Skipping a stage with a variable check",
+   "question": "A V2 pipeline has the stages Source, Build, LoadTest and Prod. The load test takes 90 minutes. For urgent fixes, the team wants to start the pipeline by hand with a pipeline variable RUN_LOAD_TEST set to false, and the pipeline should then go from Build straight to Prod. In all other runs, the load test must be done. Today engineers disable the transition and change the pipeline structure for each urgent fix, and twice they forgot to change it back.\n\nWhich solution meets the requirement with the LEAST operational overhead?",
+   "options": {
+    "A": "Add an entry condition to the LoadTest stage with a CloudWatchAlarm rule, and let engineers set the alarm state by hand before an urgent fix.",
+    "B": "Create a second pipeline without the LoadTest stage for urgent fixes, and keep its other stages the same as those of the main pipeline.",
+    "C": "Add an entry condition to the LoadTest stage with a VariableCheck rule that compares RUN_LOAD_TEST with true, and set the result to Skip.",
+    "D": "Add a manual approval as the first action of the LoadTest stage, and reject it for urgent fixes, so that the pipeline continues with Prod."
+   },
+   "correct": [
+    "C"
+   ],
+   "choose": 1,
+   "explanation": "An entry condition is checked before a stage starts. If the VariableCheck rule isn't met and the result is Skip, CodePipeline skips the stage and goes on with the next one. The default value of the variable should be true, so the load test runs unless someone turns it off for one execution. Nothing in the pipeline has to be changed back.",
+   "whyWrong": {
+    "A": "The Skip result for entry conditions works only with the VariableCheck and LambdaInvoke rules. It would also be another manual step to undo.",
+    "B": "Two copies of a pipeline have to be kept the same for all later changes. A condition in one pipeline avoids this.",
+    "D": "A rejected approval makes the stage fail. The execution stops there and doesn't go on to the Prod stage."
+   }
+  }
+ ]
+}

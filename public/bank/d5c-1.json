@@ -1,0 +1,409 @@
+{
+  "title": "Domain 5 drill C1 – 18 questions",
+  "questions": [
+    {
+      "id": "d5c-001",
+      "domain": 5,
+      "topic": "Deep health checks that amplify a database slowdown",
+      "question": "A web tier of 24 EC2 instances runs in an Auto Scaling group behind an Application Load Balancer. The group uses ELB health checks. The /health page runs a query against the shared Amazon RDS database.\n\nYesterday a slow report raised database latency to 8 seconds for 5 minutes. The timeline shows:\n\n- all 24 targets became unhealthy within a minute\n- Auto Scaling terminated instances in waves\n- new instances opened thousands of database connections during startup\n- the outage lasted 50 minutes, although the report had ended after 5\n\nInstances whose own web process has crashed must still be replaced automatically. Which actions stop a short database slowdown from becoming a long outage? (Choose TWO.)",
+      "options": {
+        "A": "Change the Auto Scaling group to use only EC2 status checks, and leave the /health page and the target group settings as they are.",
+        "B": "Change /health so that it reports only on the local web process and doesn't call the shared database.",
+        "C": "Increase the Auto Scaling group's maximum size to 60, so that replacement instances can start before the unhealthy ones are removed.",
+        "D": "Set short timeouts and a circuit breaker on database calls, so requests fail fast or return a reduced page.",
+        "E": "Shorten the target group's health check interval to 5 seconds, so that recovered instances return to service sooner after a slowdown."
+      },
+      "correct": [
+        "B",
+        "D"
+      ],
+      "choose": 2,
+      "explanation": "The database was the first fault, but the health check turned it into a fleet-wide failure. A health check that drives instance replacement should test only things that replacing the instance can fix. Fast timeouts and a circuit breaker keep web threads free while the database is slow.",
+      "whyWrong": {
+        "A": "EC2 status checks don't notice a crashed web process, so such instances would no longer be replaced. That breaks a stated requirement.",
+        "C": "More instances open more connections to a database that is already slow. This makes the cascade worse.",
+        "E": "The check still depends on the database. A shorter interval marks the whole fleet unhealthy even faster."
+      }
+    },
+    {
+      "id": "d5c-002",
+      "domain": 5,
+      "topic": "Read-only errors after an Aurora failover",
+      "question": "An Amazon Aurora MySQL cluster has one writer and two readers. Last night the writer failed and Aurora promoted a reader within 40 seconds. Since then:\n\n- the ordering service works normally\n- the invoicing service can read data, but every write fails with \"The MySQL server is running with the --read-only option so it cannot execute this statement\"\n- restarting the invoicing service doesn't help\n- all DB instances in the cluster are available\n\nWhat is the MOST likely cause, and what is the correct fix?",
+      "options": {
+        "A": "The invoicing service is configured with the instance endpoint of the old writer, which is now a reader. Change its configuration to the cluster endpoint.",
+        "B": "The invoicing service cached the old DNS answer for the cluster endpoint. Lower the DNS cache time in its runtime and restart all of its processes.",
+        "C": "The failover left the promoted instance with read_only turned on. Change the DB cluster parameter group and reboot the new writer to clear it.",
+        "D": "The invoicing database user lost its write privileges when the reader was promoted. Grant INSERT, UPDATE and DELETE again on the new writer."
+      },
+      "correct": [
+        "A"
+      ],
+      "choose": 1,
+      "explanation": "After a failover the old writer comes back as a reader. An instance endpoint always points to one specific instance, so the service now sends writes to a reader. The cluster endpoint always follows the current writer.",
+      "whyWrong": {
+        "B": "A restart clears a process's DNS cache, and the errors continued after a restart. The configured name itself points to the wrong instance.",
+        "C": "The ordering service writes without errors, so the new writer accepts writes. Aurora manages this setting during a failover.",
+        "D": "Aurora instances share one storage volume, so users and grants don't change in a failover. Missing privileges also give a different error."
+      }
+    },
+    {
+      "id": "d5c-003",
+      "domain": 5,
+      "topic": "Telling an Availability Zone fault from a bad release",
+      "question": "A company released version 7.2 of a web service at 10:00 to an Auto Scaling group behind an Application Load Balancer. The group spans three Availability Zones. At 10:12 the 5xx rate rises to 11%. The on-call engineer collects this data:\n\n- use1-az1: 7.2 instances 0.1% errors, 7.1 instances 0.1% errors\n- use1-az2: 7.2 instances 33% errors, 7.1 instances 34% errors\n- use1-az4: 7.2 instances 0.1% errors, 7.1 instances 0.2% errors\n- instances in use1-az2 log timeouts to several AWS services\n\nThe remaining zones have enough spare capacity for all traffic. What should the engineer do FIRST?",
+      "options": {
+        "A": "Roll the deployment back to version 7.1 in all three Availability Zones, because the errors began only 12 minutes after the release started.",
+        "B": "Start an instance refresh to replace every instance in the group, so that both versions start again on new underlying hosts.",
+        "C": "Start a zonal shift that moves the load balancer's traffic away from use1-az2, and then investigate the cause while the other two zones serve users.",
+        "D": "Fail over to the disaster recovery Region with Amazon Route 53, because timeouts to several AWS services point to a Regional event."
+      },
+      "correct": [
+        "C"
+      ],
+      "choose": 1,
+      "explanation": "Compare error rates by version and by zone. Both versions fail in one zone and both work in the others, so the zone is the common factor. A zonal shift is quick and easy to undo, and the other zones can carry the load. The cause can be investigated afterwards.",
+      "whyWrong": {
+        "A": "Version 7.1 fails at the same rate in use1-az2, so a rollback changes nothing. The timing is a coincidence.",
+        "B": "This is slow, and replacements would again be launched in the impaired zone. It also disturbs the two healthy zones.",
+        "D": "Two zones are healthy, so the event isn't Regional. A Region failover is a much bigger and riskier step than needed."
+      }
+    },
+    {
+      "id": "d5c-004",
+      "domain": 5,
+      "topic": "Automated response to a publicly exposed access key",
+      "question": "A developer pushed an IAM user's access key to a public Git repository. AWS detected it, attached the AWSCompromisedKeyQuarantineV3 managed policy to the user and sent an AWS Health event. Nobody saw the email for nine hours, and in that time the key was used to read data from Amazon S3.\n\nThe security team wants every future case handled within minutes. The key must stop working, and an analyst must receive a list of what the key did.\n\nWhich solution meets these requirements with the LEAST operational overhead?",
+      "options": {
+        "A": "Rely on the quarantine policy to contain the user, and create an EventBridge rule that forwards the AWS Health event to the analysts' Amazon SNS topic so that they can review the user's CloudTrail activity on the next working day.",
+        "B": "Create an EventBridge rule for the AWS Health exposed-credentials event that starts a Step Functions workflow. The workflow deactivates the key, collects its CloudTrail activity and notifies the analyst.",
+        "C": "Turn on the access-keys-rotated AWS Config managed rule with a maximum key age of one day, and attach a remediation action that deactivates every key that the rule marks as noncompliant.",
+        "D": "Run a scheduled Lambda function every five minutes that searches public repositories for the company's access key IDs, deactivates any key it finds and writes a summary of the matching commits to Amazon S3."
+      },
+      "correct": [
+        "B"
+      ],
+      "choose": 1,
+      "explanation": "AWS Health events can be matched in Amazon EventBridge, so AWS's own detection can start the response. The quarantine policy only limits some actions, so the key must still be deactivated. CloudTrail then shows what was done with it.",
+      "whyWrong": {
+        "A": "The quarantine policy denies only a list of high-risk actions. The key still works for everything else the user is allowed to do, as this incident showed.",
+        "C": "The rule checks age, not exposure. It would break every valid key older than a day and could still leave a new leaked key active for hours.",
+        "D": "This rebuilds detection that AWS already performs. It also reports commits, not the API calls made with the key."
+      }
+    },
+    {
+      "id": "d5c-005",
+      "domain": 5,
+      "topic": "API activity that continues after a leaked key is deactivated",
+      "question": "An access key of the IAM user build-bot was leaked. A responder deactivated the key at 09:05. At 09:40 CloudTrail still shows activity from the attacker's IP address:\n\n- calls with userIdentity type IAMUser, user name build-bot and an access key ID that starts with ASIA\n- calls with userIdentity type AssumedRole for the role release-role, in a session that build-bot started at 08:50\n\nWhich actions will stop this activity right away? (Choose TWO.)",
+      "options": {
+        "A": "Attach a policy to the build-bot user that explicitly denies all actions on all resources.",
+        "B": "Delete the deactivated access key from build-bot, and then create a new key for the build system.",
+        "C": "Remove build-bot from the trust policy of release-role, so that the user can no longer assume the role.",
+        "D": "Reduce the maximum session duration of release-role to one hour, so that long sessions end earlier.",
+        "E": "Revoke the active sessions of release-role, so that tokens issued before now are denied."
+      },
+      "correct": [
+        "A",
+        "E"
+      ],
+      "choose": 2,
+      "explanation": "An access key ID that starts with ASIA is a temporary credential. Credentials from GetSessionToken carry the user's permissions, so an explicit deny on the user blocks them at once. Role sessions use the role's permissions, so release-role needs its own deny for older tokens, which is what Revoke active sessions adds.",
+      "whyWrong": {
+        "B": "The attacker is now using temporary credentials. Deleting the original key doesn't end credentials that AWS STS has already issued.",
+        "C": "This blocks new sessions only. The trust policy isn't checked again for a session that already exists.",
+        "D": "The setting applies to new sessions. The one started at 08:50 keeps its original expiry time."
+      }
+    },
+    {
+      "id": "d5c-006",
+      "domain": 5,
+      "topic": "Limiting the blast radius of automatic reboots",
+      "question": "An automation reboots an EC2 instance when its custom \"agent heartbeat\" alarm goes into ALARM. An EventBridge rule starts a Lambda function for each alarm, and the function reboots the instance.\n\nLast week the metrics collector failed. All 180 heartbeat alarms fired within four minutes, and the automation rebooted the whole healthy fleet.\n\nThe team wants to keep automatic repair for single instances. A monitoring fault must never cause mass reboots again. Which change meets these requirements?",
+      "options": {
+        "A": "Add a five-minute delay before each reboot, and check the state of the same heartbeat alarm once more, so that only alarms that are still active after the delay lead to a reboot of the instance.",
+        "B": "Set the Lambda function's reserved concurrency to 1, so that the reboots happen strictly one after the other and no two instances in the fleet can be restarted at the same moment.",
+        "C": "Send the alarms to an Amazon SQS queue with a dead-letter queue, so that failed reboot attempts are retried a few times and can be examined by the team afterwards.",
+        "D": "Before each reboot, count the recent reboots in a DynamoDB item with a conditional update. If the count is above a small limit for the time window, stop and page the on-call engineer."
+      },
+      "correct": [
+        "D"
+      ],
+      "choose": 1,
+      "explanation": "Automatic repair needs a limit on how much it may change in a given time. When far more resources look broken than is normal, the signal is probably wrong, so the automation should stop and ask a person. A conditional update keeps the count correct when functions run in parallel.",
+      "whyWrong": {
+        "A": "The collector was down for longer than that, so every alarm would still be active. The fleet would be rebooted five minutes later.",
+        "B": "This only slows the reboots down. All 180 healthy instances would still be rebooted, one after another.",
+        "C": "A queue makes delivery more reliable. The reboots here all succeeded, and the problem is that there were too many."
+      }
+    },
+    {
+      "id": "d5c-007",
+      "domain": 5,
+      "topic": "Out-of-order state change events corrupting an inventory",
+      "question": "An EventBridge rule sends EC2 Instance State-change Notification events to a Lambda function. The function writes the state to an Amazon DynamoDB table with one item per instance. An incident tool reads this table.\n\nDuring a large scale-in, 14 terminated instances stayed listed as \"shutting-down\". The logs show that the function handled the \"terminated\" event first and the \"shutting-down\" event a moment later. Neither invocation failed.\n\nWhat is the MOST reliable fix with the fewest changes?",
+      "options": {
+        "A": "Set the function's reserved concurrency to 1, so that events are handled one at a time and in the order in which EC2 produced them.",
+        "B": "Put an Amazon SQS standard queue with a 60-second delay between the rule and the function, so that late events have time to arrive.",
+        "C": "Store the event's time with the state in each item, and use a conditional write that rejects any event that is older than the stored one.",
+        "D": "Turn on an EventBridge archive for the bus and replay the last hour of events every hour, so that missed state changes are corrected."
+      },
+      "correct": [
+        "C"
+      ],
+      "choose": 1,
+      "explanation": "Consumers of EventBridge events shouldn't rely on arrival order. The event's time field says when the change happened. A conditional write that compares it with the stored time ignores late events, no matter in which order they arrive.",
+      "whyWrong": {
+        "A": "EventBridge doesn't guarantee delivery order. A single function instance would still apply the events in the order they arrive.",
+        "B": "A standard queue doesn't sort messages. Every message gets the same delay, so the order can still be wrong.",
+        "D": "No events were missed. A replay can also arrive out of order and overwrite correct data again."
+      }
+    },
+    {
+      "id": "d5c-008",
+      "domain": 5,
+      "topic": "ECS rollout blocked by a fixed host port",
+      "question": "An Amazon ECS service runs 4 tasks on a cluster of 4 EC2 container instances behind an Application Load Balancer. The task definition uses bridge network mode with containerPort 8080 and hostPort 8080. The target group's target type is instance. The minimum healthy percent is 100 and the maximum percent is 200.\n\nA new deployment makes no progress. The service events repeat this message: \"...was unable to place a task because no container instance met all of its requirements. The closest matching container-instance is already using a port required by your task.\"\n\nCPU and memory use on the instances is below 30%. The service must keep 4 healthy tasks during deployments, and the company doesn't want more instances. What should a DevOps engineer do?",
+      "options": {
+        "A": "Set the minimum healthy percent to 50, so that ECS stops two old tasks first and frees their ports for the new tasks.",
+        "B": "Set hostPort to 0 in the task definition, and let the load balancer's security group reach the instances on the ephemeral port range.",
+        "C": "Turn on managed scaling for the cluster's capacity provider, so that ECS adds container instances for the length of each deployment.",
+        "D": "Change the task placement strategy from spread to binpack on memory, so that new tasks are placed on instances with free resources."
+      },
+      "correct": [
+        "B"
+      ],
+      "choose": 1,
+      "explanation": "With a fixed host port, only one copy of the task fits on each instance. All 4 instances are taken, so ECS can't start a new task before it stops an old one. A hostPort of 0 gives each task a dynamic port, and ECS registers that port in the target group.",
+      "whyWrong": {
+        "A": "The deployment would move, but only 2 tasks would be running for part of it. The service must keep 4 healthy tasks.",
+        "C": "This works around the port conflict by paying for more instances, which the company doesn't want.",
+        "D": "Memory isn't the problem. Port 8080 is taken on all 4 instances, so no placement strategy can find a free one."
+      }
+    },
+    {
+      "id": "d5c-009",
+      "domain": 5,
+      "topic": "ECS deployment held up by task scale-in protection",
+      "question": "An Amazon ECS service on AWS Fargate processes video jobs that take about 20 minutes each. To prevent scale-in from killing jobs, each task calls the task protection endpoint once at startup with ProtectionEnabled set to true and ExpiresInMinutes set to 2880.\n\nA security fix was deployed yesterday with a rolling update. The new tasks are healthy, but a day later the old tasks are still running and still processing new jobs with the vulnerable version.\n\nFuture deployments must finish within about an hour without interrupting a job. Which change should the team make?",
+      "options": {
+        "A": "Turn protection on when a job starts with an expiry slightly longer than a job, and turn it off when the job ends.",
+        "B": "Keep the current protection call, and set the container's stopTimeout to 120 seconds so that old tasks can finish cleanly when ECS stops them.",
+        "C": "Stop using task protection, and raise the minimum healthy percent to 100 so that ECS keeps enough tasks running while the jobs are finishing.",
+        "D": "Add a pipeline step that calls StopTask on every task that still runs the old revision ten minutes after the new tasks become healthy."
+      },
+      "correct": [
+        "A"
+      ],
+      "choose": 1,
+      "explanation": "In a rolling update, ECS doesn't stop an old task until its protection is cleared or expires. Protection for 48 hours therefore blocks the rollout for up to 48 hours. If protection covers only the job in progress, each old task can be stopped as soon as its current job is done.",
+      "whyWrong": {
+        "B": "ECS doesn't stop protected tasks, so stopTimeout never comes into play. 120 seconds is also too short for a 20-minute job.",
+        "C": "The minimum healthy percent counts tasks. It doesn't know about jobs, so ECS would stop tasks in the middle of a job.",
+        "D": "This would cut off jobs that are still running, because a job takes about 20 minutes."
+      }
+    },
+    {
+      "id": "d5c-010",
+      "domain": 5,
+      "topic": "Kubernetes rollout stuck at a namespace quota",
+      "question": "A Deployment in an Amazon EKS cluster has 20 replicas, and each pod requests 1 vCPU. It uses the default rolling update settings. A new release has shown \"0 out of 20 new replicas have been updated\" for 30 minutes. The new ReplicaSet has this event:\n\nFailedCreate: pods \"api-7f9c-\" is forbidden: exceeded quota: team-a, requested: requests.cpu=1, used: requests.cpu=20, limited: requests.cpu=20\n\nThe platform team won't raise the quota. At least 18 pods must be available at all times. What should the DevOps engineer change?",
+      "options": {
+        "A": "Increase the maximum size of the managed node group, so that the Cluster Autoscaler can add nodes for the new pods.",
+        "B": "Set maxSurge to 2 and maxUnavailable to 0, so that new pods become ready before any old pods are removed.",
+        "C": "Change the Deployment strategy to Recreate, so that all old pods release their quota before the new pods start.",
+        "D": "Set maxSurge to 0 and maxUnavailable to 2, so that old pods free their quota before new pods are created."
+      },
+      "correct": [
+        "D"
+      ],
+      "choose": 1,
+      "explanation": "The namespace is already using its full CPU quota, so Kubernetes can't create even one extra pod. With maxSurge 0 the rollout removes up to 2 old pods first and creates new ones in the freed quota. That keeps at least 18 pods available.",
+      "whyWrong": {
+        "A": "The pods are rejected before scheduling because of the namespace quota. More nodes don't change that quota.",
+        "B": "Surge pods need extra quota, and there is none left. The rollout would stay blocked.",
+        "C": "This fits within the quota, but it stops all 20 pods at once. At least 18 must stay available."
+      }
+    },
+    {
+      "id": "d5c-011",
+      "domain": 5,
+      "topic": "Admission webhook outage that blocks all new pods",
+      "question": "An Amazon EKS cluster runs a policy engine with one replica. It registers a validating admission webhook for all pods in all namespaces with failurePolicy set to Fail.\n\nA node was replaced during maintenance. Since then no new pod can be created in any namespace, including the policy engine's own. Existing pods still work. Events on every ReplicaSet show:\n\nInternal error occurred: failed calling webhook \"validate.policy.example\": no endpoints available for service \"policy-webhook\"\n\nSecurity requires that application pods are never admitted without a policy check. Which actions prevent this from happening again? (Choose TWO.)",
+      "options": {
+        "A": "Exclude the policy engine's namespace and kube-system from the webhook with a namespaceSelector.",
+        "B": "Change the webhook's failurePolicy to Ignore, so that the API server admits pods when the policy engine can't be reached.",
+        "C": "Run several policy engine replicas on different nodes, with a PodDisruptionBudget.",
+        "D": "Raise the webhook's timeoutSeconds to 30, so that the API server waits longer for the policy engine to answer.",
+        "E": "Move the policy engine to a larger instance type and give its pod higher CPU and memory limits."
+      },
+      "correct": [
+        "A",
+        "C"
+      ],
+      "choose": 2,
+      "explanation": "This is a deadlock. The webhook must approve every pod, but the pod that serves the webhook is itself waiting for approval. Excluding its own namespace lets it start again. Several replicas with a disruption budget keep the webhook available when one node is replaced.",
+      "whyWrong": {
+        "B": "Application pods would then be admitted without a check whenever the engine is down. Security doesn't allow that.",
+        "D": "There are no endpoints to answer at all. A longer timeout only makes each failure slower.",
+        "E": "The pod didn't run out of resources. It was removed with its node and couldn't be created again."
+      }
+    },
+    {
+      "id": "d5c-012",
+      "domain": 5,
+      "topic": "Rejected requests from hosts with a drifting clock",
+      "question": "A security team released a hardened AMI six weeks ago. Its firewall blocks all outbound UDP traffic that isn't on an allow list. Since last week, a few EC2 instances have failed to upload to Amazon S3 with this error:\n\n\"RequestTimeTooSkewed: The difference between the request time and the current time is too large.\"\n\nOther calls from the same instances fail with \"Signature expired\". Only instances that have been running for more than five weeks are affected. New instances from the same AMI work, and all instances use the same instance profile.\n\nWhat is the correct permanent fix?",
+      "options": {
+        "A": "Replace each instance after four weeks with the Auto Scaling group's maximum instance lifetime setting, so that no instance gets old enough to fail.",
+        "B": "Allow UDP port 123 to 169.254.169.123 in the host firewall, and make sure that chrony uses that address in the AMI.",
+        "C": "Reboot the affected instances so that they fetch new role credentials from the instance metadata service.",
+        "D": "Add an S3 gateway endpoint to the VPC, so that the signed requests reach Amazon S3 faster and don't expire on the way."
+      },
+      "correct": [
+        "B"
+      ],
+      "choose": 1,
+      "explanation": "AWS checks the time in each signed request and refuses requests from hosts whose clock is too far off. The firewall blocks NTP, so each clock drifts a little every day, and only old instances cross the limit. The Amazon Time Sync Service is available at 169.254.169.123 without internet access.",
+      "whyWrong": {
+        "A": "This hides the problem. The clock of every instance would still drift, and logs would carry wrong times until the instance is replaced.",
+        "C": "The credentials aren't the problem. AWS rejects the requests because the time in their signature is too far from the real time.",
+        "D": "Network delay is far below the allowed time difference. The other AWS calls would keep failing as well."
+      }
+    },
+    {
+      "id": "d5c-013",
+      "domain": 5,
+      "topic": "Certificate pinning outage after an ACM renewal",
+      "question": "A mobile banking app stopped connecting to its API at 02:00, but only the app is affected. Web browsers and partner systems reach the same Application Load Balancer without errors. No deployment took place.\n\nThe ALB uses a public certificate from AWS Certificate Manager (ACM) that uses DNS validation. ACM shows that the certificate was renewed successfully at 01:55. The app's log says \"public key hash does not match the expected value\".\n\nThe company wants to keep managed renewal and keep some form of pinning. What should the team change in the app?",
+      "options": {
+        "A": "Pin the public key of the newly renewed certificate, and add a reminder to publish a new app version before the next renewal.",
+        "B": "Import a third-party certificate into ACM, and pin the app to that certificate because its key pair is under the company's control.",
+        "C": "Pin the public keys of all the Amazon root certificates in the hierarchy that the certificate chains to, and stop pinning the certificate itself.",
+        "D": "Pin the certificate's ARN instead of its key, because ACM keeps the same ARN when it renews a certificate."
+      },
+      "correct": [
+        "C"
+      ],
+      "choose": 1,
+      "explanation": "When ACM renews a certificate, it generates a new key pair. An app that pins the old key then refuses the valid new certificate. If pinning is required, AWS recommends pinning to all the Amazon root certificates' keys, which don't change when the certificate is renewed.",
+      "whyWrong": {
+        "A": "The next renewal creates another key pair, and older app versions would fail again. It depends on every user updating in time.",
+        "B": "This allows pinning, but ACM doesn't renew imported certificates. The company wants to keep managed renewal.",
+        "D": "The ARN does stay the same, but it isn't sent in a TLS handshake. An app has no way to check it."
+      }
+    },
+    {
+      "id": "d5c-014",
+      "domain": 5,
+      "topic": "EC2 API throttling caused by a polling tool",
+      "question": "Deployments in one production account have started to fail at random with this error from several tools: \"An error occurred (RequestLimitExceeded) when calling the DescribeInstances operation\". Instance launches and Lambda functions that call EC2 are slow too. The problem appears only in eu-west-1.\n\nCloudTrail data shows that 94% of DescribeInstances calls in that Region come from an in-house dashboard. It lists all instances every 2 seconds from each of 30 browser sessions.\n\nWhat is the MOST effective long-term fix?",
+      "options": {
+        "A": "Update a shared inventory table from EC2 state change events in EventBridge, and let the dashboard read that table.",
+        "B": "Give the dashboard its own IAM role, so that its API requests are counted against a separate limit from the deployment tools.",
+        "C": "Add retries with exponential backoff to all deployment tools, and leave the dashboard as it is because it only reads data.",
+        "D": "Request higher EC2 API limits from AWS for this Region, and ask for another increase whenever more dashboard users are added."
+      },
+      "correct": [
+        "A"
+      ],
+      "choose": 1,
+      "explanation": "EC2 throttles API requests per account and per Region, so one noisy caller can break unrelated tools. The dashboard is the root cause. Events give it fresh data without polling, and the calls no longer grow with the number of users.",
+      "whyWrong": {
+        "B": "EC2 API limits apply to the account in each Region, not to each role. The dashboard would still use up the shared limit.",
+        "C": "Backoff is good practice, but the tools would still compete with constant polling. Read calls also use up the limit.",
+        "D": "This treats the symptom. The number of calls grows with each user, so the same problem will come back."
+      }
+    },
+    {
+      "id": "d5c-015",
+      "domain": 5,
+      "topic": "Parameter Store throttling during a scale-out",
+      "question": "An Amazon ECS service on AWS Fargate normally adds 5 to 10 tasks at a time. At startup, each task calls GetParameter 15 times for standard parameters in AWS Systems Manager Parameter Store.\n\nDuring a marketing event the service tried to add 400 tasks in two minutes. Most of the new tasks exited with \"ThrottlingException: Rate exceeded\" from Parameter Store, and ECS kept starting more. Another event begins in three hours, and the application code can't be changed before then.\n\nWhat should a DevOps engineer do to prepare for this event?",
+      "options": {
+        "A": "Change all the parameters from the standard tier to the advanced tier, because advanced parameters support a higher request rate.",
+        "B": "Create an interface VPC endpoint for Systems Manager, so that the calls stay on the AWS network and avoid the public API limit.",
+        "C": "Copy the parameters to AWS Secrets Manager, and use secret references in the task definition in place of the application's own calls.",
+        "D": "Turn on the higher throughput setting for Parameter Store in this account and Region, and accept the additional API charges for the event."
+      },
+      "correct": [
+        "D"
+      ],
+      "choose": 1,
+      "explanation": "By default the GetParameter calls share a limit of 40 transactions per second in each account and Region. 400 tasks with 15 calls each go far beyond that. Higher throughput is an account setting that needs no code change, though extra charges apply. Fetching several parameters per call and caching them is a good later improvement.",
+      "whyWrong": {
+        "A": "The advanced tier gives larger values, more parameters and policies. It doesn't raise the request rate.",
+        "B": "A VPC endpoint changes the network path. The same account-level request limit still applies.",
+        "C": "The application still calls Parameter Store in its code, which can't be changed in time. The throttling would continue."
+      }
+    },
+    {
+      "id": "d5c-016",
+      "domain": 5,
+      "topic": "Intermittent DNS failures at the link-local packet limit",
+      "question": "Applications on a large Amazon EKS cluster report random \"UnknownHostException\" errors at peak times. A DevOps engineer finds that:\n\n- the errors affect internal and external names in all namespaces\n- both CoreDNS pods run on the same node, and their CPU use is 35%\n- on that node, the ENA metric linklocal_allowance_exceeded rises during each incident\n- the Amazon VPC resolver works normally for other workloads in the VPC\n\nWhich actions will fix the problem? (Choose TWO.)",
+      "options": {
+        "A": "Raise the CPU limits of the two CoreDNS pods, and set their pod priority to system-cluster-critical.",
+        "B": "Run more CoreDNS replicas, and spread them across different nodes with topology rules.",
+        "C": "Ask AWS Support to raise the resolver's packets-per-second quota for the node's network interface.",
+        "D": "Replace the node with a larger instance type that has more vCPUs and a higher network bandwidth.",
+        "E": "Deploy NodeLocal DNSCache, so that many lookups are answered from a cache on each node."
+      },
+      "correct": [
+        "B",
+        "E"
+      ],
+      "choose": 2,
+      "explanation": "The Amazon DNS resolver accepts up to 1,024 packets per second from each network interface. With both CoreDNS pods on one node, all upstream queries share one node's limit. Spreading the replicas shares the load over more interfaces, and a cache on each node cuts the number of queries.",
+      "whyWrong": {
+        "A": "CPU use is only 35%. The packets are being dropped at the network interface, not in CoreDNS.",
+        "C": "The limit for link-local services is 1,024 packets per second for each network interface, and it can't be increased.",
+        "D": "The link-local limit is the same for every interface, whatever the instance size. The errors would continue."
+      }
+    },
+    {
+      "id": "d5c-017",
+      "domain": 5,
+      "topic": "Events lost when forwarded through a central account",
+      "question": "Forty workload accounts send Amazon GuardDuty findings to a custom EventBridge event bus in a central operations account. The findings arrive there and start the correct Lambda function.\n\nThe security team now wants the same findings on an event bus in its own account. An engineer added a rule on the operations bus that sends the findings to the security bus. The resource policy on the security bus allows the operations account. A test event created in the operations account arrives on the security bus, but no findings from the workload accounts do.\n\nWhat should the engineer do with the LEAST operational overhead?",
+      "options": {
+        "A": "Extend the resource policy on the security bus with the IDs of all forty workload accounts, and keep the forwarding rule on the operations bus.",
+        "B": "Add a dead-letter queue to the forwarding rule in the operations account, and redrive the failed findings to the security bus every hour.",
+        "C": "In each workload account, add the security bus as another target of the existing rule, and allow the organization in the security bus's policy.",
+        "D": "Replace the forwarding rule with a Lambda function in the operations account that reads each finding and publishes it to the security bus as a new custom event."
+      },
+      "correct": [
+        "C"
+      ],
+      "choose": 1,
+      "explanation": "EventBridge doesn't send events on to a third account when they were received from another account. The test event worked because it started in the operations account. Each source account must send directly to every bus that needs the events, and a rule can have more than one target.",
+      "whyWrong": {
+        "A": "The policy isn't the reason. EventBridge doesn't pass events that came from another account on to a third account.",
+        "B": "These events aren't failed deliveries that a queue would catch and that would work on retry. The forwarding itself isn't supported.",
+        "D": "This can work, but the team must run and monitor code, and the events lose their original source and account fields."
+      }
+    },
+    {
+      "id": "d5c-018",
+      "domain": 5,
+      "topic": "CloudWatch alarms that can't notify an encrypted topic",
+      "question": "A database ran out of connections for an hour, but nobody was paged. The CloudWatch alarm had changed to ALARM on time. Its history shows this entry:\n\n\"Failed to execute action arn:aws:sns:eu-west-1:111122223333:oncall. Received error: CloudWatch Alarms does not have authorization to access the SNS topic encryption key.\"\n\nTwo weeks earlier, a compliance change had turned on server-side encryption for the topic with the AWS managed key alias/aws/sns. The topic must stay encrypted. What should a DevOps engineer do?",
+      "options": {
+        "A": "Encrypt the topic with a customer managed key instead, and add a key policy statement that lets cloudwatch.amazonaws.com use kms:Decrypt and kms:GenerateDataKey*.",
+        "B": "Edit the key policy of alias/aws/sns so that cloudwatch.amazonaws.com may call kms:Decrypt and kms:GenerateDataKey*, and keep the current encryption setting on the topic.",
+        "C": "Add a statement to the topic's access policy that allows cloudwatch.amazonaws.com to call sns:Publish, with a condition for the ARN of the alarm.",
+        "D": "Attach an IAM role with KMS permissions to the CloudWatch alarm, and let the alarm assume this role each time it publishes to the topic."
+      },
+      "correct": [
+        "A"
+      ],
+      "choose": 1,
+      "explanation": "To publish to an encrypted topic, the publishing service needs permission on the KMS key. The key policy of the AWS managed key doesn't include CloudWatch, and you can't edit it. A customer managed key lets you allow the service principal. Test the whole alert path after changes like this.",
+      "whyWrong": {
+        "B": "You can't change the key policy of an AWS managed key. That is why a customer managed key is needed.",
+        "C": "The error is about the encryption key, not about the right to publish. The topic policy can't grant access to a KMS key.",
+        "D": "A CloudWatch alarm doesn't take an IAM role for its SNS action. It publishes as the CloudWatch service principal."
+      }
+    }
+  ]
+}

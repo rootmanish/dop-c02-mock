@@ -1,0 +1,453 @@
+{
+  "title": "Domain 4 drill C2 – 20 questions",
+  "questions": [
+    {
+      "id": "d4c-021",
+      "domain": 4,
+      "topic": "Log group requirements for a CloudFront web ACL",
+      "question": "A company protects an Amazon CloudFront distribution with an AWS WAF web ACL. A DevOps engineer wants the full web ACL logs in CloudWatch Logs and creates the log group /security/waf/storefront in eu-west-1, where all other workloads run. The call to turn on logging for the web ACL fails because the log destination ARN is not valid.\n\nWhich TWO things must the engineer do so that the logs can be delivered? (Choose TWO.)",
+      "options": {
+        "A": "Create the log group in the us-east-1 Region.",
+        "B": "Create an IAM role that AWS WAF can assume to write log events, and add its ARN to the logging configuration.",
+        "C": "Create the web ACL again with the REGIONAL scope in eu-west-1, and attach it to the distribution.",
+        "D": "Give the log group a name that starts with aws-waf-logs-.",
+        "E": "Encrypt the log group with a customer managed KMS key that AWS WAF is allowed to use."
+      },
+      "correct": [
+        "A",
+        "D"
+      ],
+      "choose": 2,
+      "explanation": "AWS WAF accepts only log groups whose names start with aws-waf-logs-. For a web ACL that protects CloudFront, the log group must also be in us-east-1. The log group here breaks both rules.",
+      "whyWrong": {
+        "B": "The logging configuration has no role setting. Delivery to CloudWatch Logs uses a log group resource policy.",
+        "C": "CloudFront accepts only web ACLs with the CLOUDFRONT scope. A regional web ACL can't be attached.",
+        "E": "Encryption with a customer managed key is optional and has nothing to do with this error."
+      }
+    },
+    {
+      "id": "d4c-022",
+      "domain": 4,
+      "topic": "Public hosted zone query logs and resolver caching",
+      "question": "A marketing team wants to know how many people visit www.example.com. A DevOps engineer turns on query logging for the Amazon Route 53 public hosted zone and counts the log entries per day. The record is a CNAME record with a TTL of 3600 seconds that points to a CloudFront distribution. The daily count is only about 4% of the page views reported by the web analytics tool. No errors are logged.\n\nWhat should the engineer do?",
+      "options": {
+        "A": "Move the log group from us-east-1 to the Region with the most users, so that queries from other Regions are not dropped.",
+        "B": "Explain that cached DNS answers are not logged, and count requests from the CloudFront logs instead.",
+        "C": "Turn on Route 53 Resolver query logging for the VPCs, and add these entries to the count.",
+        "D": "Ask AWS Support to raise the sampling rate of query logging, because by default only a part of the queries is logged."
+      },
+      "correct": [
+        "B"
+      ],
+      "choose": 1,
+      "explanation": "Query logs contain only queries that DNS resolvers send to Route 53. After a resolver has cached the answer, it serves all of its users until the TTL ends, and Route 53 sees nothing. DNS logs are useful for finding who asks for which names, but not for counting visitors. The CloudFront logs have one entry per request.",
+      "whyWrong": {
+        "A": "The log group of public query logging must be in us-east-1. Queries answered in every edge location are sent there.",
+        "C": "Resolver query logs contain queries from resources in the VPCs. Website visitors don't use the VPC resolver.",
+        "D": "Query logging has no sampling rate. It logs the queries that reach Route 53."
+      }
+    },
+    {
+      "id": "d4c-023",
+      "domain": 4,
+      "topic": "Reading TCP flags in flow log records",
+      "question": "A client at 10.0.1.15 can't connect to a service on port 8443 of an EC2 instance at 10.0.2.40. The connection fails at once with \"connection refused\". The VPC flow logs of the instance's network interface use a custom format and show:\n\nsrcaddr    dstaddr    srcport dstport packets action tcp-flags flow-direction\n10.0.1.15  10.0.2.40  49210   8443    1       ACCEPT 2         ingress\n10.0.2.40  10.0.1.15  8443    49210   1       ACCEPT 4         egress\n\nWhat should a DevOps engineer check next?",
+      "options": {
+        "A": "Whether the inbound rules of the instance's security group allow port 8443 from 10.0.1.15.",
+        "B": "Whether the outbound network ACL rules of the instance's subnet allow the ephemeral ports 1024-65535.",
+        "C": "Whether the route table of the instance's subnet has a route back to the subnet of the client.",
+        "D": "Whether a process on the instance is listening on port 8443 on the right address."
+      },
+      "correct": [
+        "D"
+      ],
+      "choose": 1,
+      "explanation": "The value 2 is SYN and 4 is RST. The client's SYN reached the instance and was accepted. The instance answered with a reset instead of SYN-ACK (18). The network path works in both directions, so the cause is on the host: the service isn't running, or it listens on another port or only on localhost.",
+      "whyWrong": {
+        "A": "The incoming record is ACCEPT. A blocked packet would show REJECT, and the client would see a timeout.",
+        "B": "The outgoing record to port 49210 is ACCEPT, so the network ACL lets the reply out.",
+        "C": "Both addresses use the local route of the VPC, and the client did get a reply, because it reports a refusal."
+      }
+    },
+    {
+      "id": "d4c-024",
+      "domain": 4,
+      "topic": "Finding out whether AWS or the workload causes packet loss",
+      "question": "An application on Amazon EC2 instances in three Availability Zones has short periods of slow calls between its own tiers. Engineers suspect TCP retransmissions, but they can't tell which instance pairs are affected. In each incident they also lose time on the question of whether the AWS network or their own workload is the cause. They want ongoing data on retransmissions and round-trip time for real traffic between the instances.\n\nWhich solution meets these requirements with the LEAST effort?",
+      "options": {
+        "A": "Create CloudWatch Network Synthetic Monitor probes from each subnet to the instances, and alarm on packet loss and round-trip time.",
+        "B": "Turn on VPC Flow Logs with all available fields and a 1-minute interval, and query retransmissions with Athena.",
+        "C": "Install Network Flow Monitor agents on the instances, create a monitor for the flows, and use its network health indicator.",
+        "D": "Create a CloudWatch Internet Monitor for the VPC, and check its health events during each incident."
+      },
+      "correct": [
+        "C"
+      ],
+      "choose": 1,
+      "explanation": "Network Flow Monitor agents collect TCP performance data, such as retransmissions and round-trip time, from real connections on the instances. The network health indicator of a monitor shows whether AWS network problems affected the tracked flows in the chosen period, which answers the question of who is responsible.",
+      "whyWrong": {
+        "A": "These probes test paths from AWS to on-premises destinations with synthetic traffic. They don't measure the application's own flows.",
+        "B": "Flow logs count packets and bytes, but they don't record retransmissions or round-trip time.",
+        "D": "Internet Monitor covers traffic between the application and internet users, not traffic inside the VPC."
+      }
+    },
+    {
+      "id": "d4c-025",
+      "domain": 4,
+      "topic": "Tag-based read access to log groups",
+      "question": "A shared AWS account holds 900 CloudWatch Logs log groups of 40 teams. Each log group has a Team tag, which is enforced at creation. Engineers sign in through IAM Identity Center, which passes their team as the session tag Team. Each engineer must be able to read and query only the log groups of their own team in Logs Insights. New log groups and new teams appear every week and must work without policy changes.\n\nWhich solution meets these requirements?",
+      "options": {
+        "A": "Use one permission set whose policy allows the log read and query actions when aws:ResourceTag/Team equals ${aws:PrincipalTag/Team}.",
+        "B": "Create one permission set per team that lists the ARNs of the team's log groups, and update the lists with a Lambda function.",
+        "C": "Attach a CloudWatch Logs resource policy to each log group that allows only the IAM Identity Center role of the owning team.",
+        "D": "Allow read access to all log groups, and use a data protection policy to mask the events of other teams."
+      },
+      "correct": [
+        "A"
+      ],
+      "choose": 1,
+      "explanation": "Log groups support the aws:ResourceTag condition key for the read and query actions. One policy that compares the resource tag with the principal's session tag covers all teams. A new log group or team works as soon as the tag is there.",
+      "whyWrong": {
+        "B": "It works, but there are 40 permission sets to manage, and every new log group or team needs a policy change.",
+        "C": "Engineers share roles and need identity-based permissions. This also means one more policy for each new log group.",
+        "D": "Data protection masks sensitive data patterns in log events. It can't hide events based on the reader's team."
+      }
+    },
+    {
+      "id": "d4c-026",
+      "domain": 4,
+      "topic": "SAML role mapping in Amazon Managed Grafana",
+      "question": "A company sets up an Amazon Managed Grafana workspace with SAML authentication. Users can sign in at the identity provider (IdP), but members of the group obs-admins don't get the Grafana Admin role in the workspace. The settings are:\n\nWorkspace: Assertion attribute role = role\n           Admin role values        = obs-admins\n\nSAML assertion from the IdP:\n<Attribute Name=\"memberOf\"><AttributeValue>obs-admins</AttributeValue></Attribute>\n\nThe IdP team can't change the assertion this month. What should a DevOps engineer do?",
+      "options": {
+        "A": "Attach the AWSGrafanaAccountAdministrator managed policy to the IAM roles of the members of obs-admins.",
+        "B": "Change the Admin role values in the workspace from obs-admins to memberOf, so that the group attribute is recognized.",
+        "C": "Assign the group obs-admins to the workspace as administrators on the IAM Identity Center tab of the console.",
+        "D": "Set Assertion attribute role in the workspace to memberOf, and keep obs-admins as the value for the Admin role."
+      },
+      "correct": [
+        "D"
+      ],
+      "choose": 1,
+      "explanation": "The workspace looks for an attribute named role, but the IdP sends the groups in memberOf. The value obs-admins is already right. When the workspace reads the role from memberOf, it finds the value and gives the Admin role.",
+      "whyWrong": {
+        "A": "This policy lets IAM principals manage workspaces in AWS. It gives no role inside Grafana to SAML users.",
+        "B": "The values must match what the attribute contains. The name of the attribute belongs in the attribute setting.",
+        "C": "Those assignments apply to users who sign in through IAM Identity Center, not through SAML."
+      }
+    },
+    {
+      "id": "d4c-027",
+      "domain": 4,
+      "topic": "Size-based index rollover for logs",
+      "question": "A logging platform on Amazon OpenSearch Service creates one index per application per day, each with 5 primary shards. Most applications write under 100 MB per day, so the cluster has thousands of tiny shards and high JVM memory pressure. On sale days, one application writes 900 GB in a day, its shards grow to 180 GB, and searches become slow. Logs must be deleted after 30 days.\n\nWhich solution fixes both problems?",
+      "options": {
+        "A": "Write through an alias, and use an Index State Management policy that rolls over on primary shard size or age and deletes old indexes.",
+        "B": "Create a new index every hour for all applications, and delete indexes with a scheduled Lambda function after 30 days.",
+        "C": "Set the number of primary shards to 30 in the index template so that large indexes are spread across more nodes.",
+        "D": "Move indexes to UltraWarm after one day with an Index State Management policy, and force merge them to one segment."
+      },
+      "correct": [
+        "A"
+      ],
+      "choose": 1,
+      "explanation": "Daily indexes tie shard size to traffic. With rollover, a new index starts only when the current one reaches the target size or a maximum age. Quiet applications fill few shards, and busy ones roll over many times a day with shards of a healthy size. The same policy deletes old indexes.",
+      "whyWrong": {
+        "B": "Smaller time slices help on sale days, but they create 24 times more tiny shards for the quiet applications.",
+        "C": "This makes the sale-day shards smaller, but it multiplies the number of tiny shards on all other days.",
+        "D": "This lowers storage cost for old data. The size of new shards still depends on the day's traffic."
+      }
+    },
+    {
+      "id": "d4c-028",
+      "domain": 4,
+      "topic": "Document-level security in shared log indexes",
+      "question": "Logs of 25 teams are stored in shared indexes in one Amazon OpenSearch Service domain. Each document has a team field. Users sign in to OpenSearch Dashboards with SAML, and the assertion contains their team as a group. Fine-grained access control is on. Each team must see only its own documents in searches and dashboards. The operations team must see everything. The index layout can't change.\n\nWhich solution meets these requirements?",
+      "options": {
+        "A": "Create a Dashboards tenant for each team, and give each SAML group access to its own tenant only.",
+        "B": "Write a domain access policy that allows each team's IAM role to call only the URL paths of its documents.",
+        "C": "Create an OpenSearch role per team with a document-level security query on the team field, and map each SAML group to its role.",
+        "D": "Create a filtered alias per team on the shared indexes, and ask all teams to use only their alias in Dashboards."
+      },
+      "correct": [
+        "C"
+      ],
+      "choose": 1,
+      "explanation": "Document-level security is part of fine-grained access control. A role holds an index pattern and a query, and its users see only the documents that match. The filter applies to every search and dashboard, so users can't go around it. The operations group gets a role without the query.",
+      "whyWrong": {
+        "A": "Tenants separate saved objects such as dashboards and index patterns. They don't limit which documents a user can search.",
+        "B": "Domain access policies work on domains, indexes and API paths. They can't filter search results by a field.",
+        "D": "Asking doesn't enforce anything. Without role limits, users can still search the indexes directly."
+      }
+    },
+    {
+      "id": "d4c-029",
+      "domain": 4,
+      "topic": "Paid duplicate copies of management events",
+      "question": "A company has 90 accounts in AWS Organizations. Two years ago, each account created its own multi-Region CloudTrail trail for management events. Last year, the security team added an organization trail that logs all management events to a central bucket. The cost report now shows high CloudTrail charges with the usage type PaidEventsRecorded in all member accounts. Nobody reads the buckets of the old trails, but auditors need a complete record of management events.\n\nWhat should a DevOps engineer do to remove most of the charges?",
+      "options": {
+        "A": "Change the organization trail to record only write events, so that fewer management events are delivered to the central bucket.",
+        "B": "Check that the organization trail covers all accounts, then delete the old account-level trails.",
+        "C": "Add a lifecycle rule to the buckets of the old trails that moves the log files to S3 Glacier Deep Archive after one day.",
+        "D": "Change the organization trail to a single-Region trail, because member accounts already have multi-Region trails."
+      },
+      "correct": [
+        "B"
+      ],
+      "choose": 1,
+      "explanation": "The first copy of management events in each Region is free. Each further copy is charged as PaidEventsRecorded. With an account trail and an organization trail, each event is delivered twice. Without the unused trails, only the free copy to the central bucket is left.",
+      "whyWrong": {
+        "A": "The auditors need a complete record. The old trails would also still deliver their own full copy.",
+        "C": "This lowers S3 storage cost only. PaidEventsRecorded is charged for the delivery of extra copies of events.",
+        "D": "The central record would lose events from the other Regions, and the unused old trails would stay."
+      }
+    },
+    {
+      "id": "d4c-030",
+      "domain": 4,
+      "topic": "Tracing a person through chained roles",
+      "question": "Engineers sign in through a corporate identity provider (IdP) and assume a landing role in one account. From there they assume deployment roles in other accounts. In the CloudTrail logs of the target accounts, auditors see only the deployment role and a session name such as \"deploy\", which engineers choose themselves. Auditors must be able to see from every CloudTrail event which person made the call. Engineers must not be able to change this value.\n\nWhich TWO actions meet these requirements? (Choose TWO.)",
+      "options": {
+        "A": "Require a role session name that starts with the engineer's user name, in the naming rules for deployment scripts.",
+        "B": "Configure the IdP to pass each person's unique ID as the source identity when they assume the landing role.",
+        "C": "Turn on CloudTrail Insights in the target accounts, so that events are linked to the original IdP user.",
+        "D": "Pass the user name as a session tag from the IdP, and mark the tag as not transitive so that engineers can't change it.",
+        "E": "Allow sts:SetSourceIdentity in the landing role's permissions policy and in the trust policies of the deployment roles."
+      },
+      "correct": [
+        "B",
+        "E"
+      ],
+      "choose": 2,
+      "explanation": "The source identity is set once when the first session starts and can't be changed during that session. It is kept when roles are chained, and CloudTrail records it for the actions taken in the session. For each role in the chain, sts:SetSourceIdentity must be allowed on the calling side and in the trust policy of the target role. The landing role's trust policy must allow it for the IdP too.",
+      "whyWrong": {
+        "A": "A naming rule isn't a control. The session name can be chosen again each time a role is assumed.",
+        "C": "Insights finds unusual API call volumes and error rates. It doesn't add identity information to events.",
+        "D": "A tag that isn't transitive is lost when the next role is assumed. Session tags also don't appear in every later event."
+      }
+    },
+    {
+      "id": "d4c-031",
+      "domain": 4,
+      "topic": "Dropping useless log lines before ingestion",
+      "question": "Services on Amazon EKS send 10 TB of logs per month to CloudWatch Logs through a Fluent Bit DaemonSet. About 65% of the lines are successful load balancer health checks that nobody uses. Metric filters, alarms and subscription filters read the other lines and must keep working. The company wants the largest possible cut in CloudWatch Logs cost without changes to the 45 applications.\n\nWhich solution meets these requirements?",
+      "options": {
+        "A": "Create a CloudWatch Logs transformer that removes the health check fields from the events of all log groups.",
+        "B": "Send the logs to new log groups in the Essentials log class, and point the existing consumers to them.",
+        "C": "Add a filter to the Fluent Bit configuration that drops successful health check lines.",
+        "D": "Reduce the retention of all log groups from 90 days to 3 days, and let the subscription filters archive the important lines."
+      },
+      "correct": [
+        "C"
+      ],
+      "choose": 1,
+      "explanation": "With CloudWatch Logs, ingestion is usually the largest cost. Only data that is never sent saves that money. Fluent Bit can drop matching lines on the node, in one central configuration, and all other lines go to the same log groups as before.",
+      "whyWrong": {
+        "A": "Transformers change events after they are ingested, so the ingestion charge stays the same.",
+        "B": "The price per GB is lower, but this class doesn't support metric filters or subscription filters, which must keep working.",
+        "D": "Storage is a small part of the cost. All 10 TB would still be ingested and charged."
+      }
+    },
+    {
+      "id": "d4c-032",
+      "domain": 4,
+      "topic": "Identifying callers behind GetMetricData charges",
+      "question": "The CloudWatch bill of a shared account tripled in one month. The cost report shows that nearly all of the increase has the usage type CW:GMD-Metrics, which is the charge for metrics requested with GetMetricData. The account is used by several third-party monitoring tools, scripts and dashboards, and each uses its own IAM role. The team must find out which role makes the calls.\n\nWhat should a DevOps engineer do?",
+      "options": {
+        "A": "Turn on CloudTrail data events for the resource type AWS::CloudWatch::Metric for a short time, and group the GetMetricData events by role.",
+        "B": "Search the CloudTrail event history of the last 90 days for GetMetricData, and group the results by user name.",
+        "C": "Graph the CallCount metric in the AWS/Usage namespace for GetMetricData, and split it by IAM role.",
+        "D": "Use IAM last accessed information to list the roles that used CloudWatch in the last month, and remove their access one by one."
+      },
+      "correct": [
+        "A"
+      ],
+      "choose": 1,
+      "explanation": "GetMetricData is a CloudWatch data plane operation. CloudTrail records it only when data events are turned on for that resource type. The events contain the caller's identity. Data events are charged, so a short recording with a selector for this event is enough.",
+      "whyWrong": {
+        "B": "Event history shows management events only. GetMetricData is a data event and isn't there.",
+        "C": "This metric shows the number of calls for the account. It has no dimension for the caller.",
+        "D": "It shows when a service was last used, not how often. Removing access blindly can break monitoring."
+      }
+    },
+    {
+      "id": "d4c-033",
+      "domain": 4,
+      "topic": "Uneven shards behind a subscription filter",
+      "question": "A log group has one very busy log stream and 20 quiet ones. A subscription filter sends the log group to an Amazon Kinesis data stream with 10 shards. One shard is throttled all the time, while the other nine are almost idle, and log events reach the consumer late. The consumer doesn't need events in order. The company doesn't want to pay for more capacity.\n\nWhat should a DevOps engineer do?",
+      "options": {
+        "A": "Turn on enhanced fan-out for the consumer so that it gets dedicated throughput from the busy shard.",
+        "B": "Set the distribution of the subscription filter to Random, so that log data is spread over all shards of the stream.",
+        "C": "Split the busy shard into two shards with a manual split operation, and merge two of the idle shards to keep the total at 10.",
+        "D": "Divide the subscription into two subscription filters with different filter patterns, both to the same data stream."
+      },
+      "correct": [
+        "B"
+      ],
+      "choose": 1,
+      "explanation": "By default, CloudWatch Logs groups the data by log stream, so everything from one stream goes to the same shard. With the Random distribution, the data is spread over all shards. The order within a log stream is lost, which is acceptable here.",
+      "whyWrong": {
+        "A": "Enhanced fan-out improves reading. Here the writes to one shard are throttled.",
+        "C": "All data of the busy log stream has the same partition key, so it still goes to a single shard after the split.",
+        "D": "Both filters would still group the data by log stream, so the busy stream's events would go to the same shard."
+      }
+    },
+    {
+      "id": "d4c-034",
+      "domain": 4,
+      "topic": "Log documents rejected by an OpenSearch mapping conflict",
+      "question": "Amazon Data Firehose delivers JSON logs of many services to an index in Amazon OpenSearch Service. After a new service went live, about 5% of the documents are missing in OpenSearch. The cluster is healthy. Firehose wrote the missing documents to its S3 backup bucket with entries like this:\n\n\"errorCode\": \"400\",\n\"errorMessage\": \"mapper_parsing_exception: failed to parse field [status] of type [long]\"\n\nThe new service sends \"status\": \"DECLINED\", while the others send numbers.\n\nWhich TWO actions fix the pipeline and recover the data? (Choose TWO.)",
+      "options": {
+        "A": "Raise the retry duration of the Firehose stream to 7,200 seconds so that the documents are sent until they are accepted.",
+        "B": "Add data nodes to the domain and raise the Firehose buffer size, to lower the pressure on the bulk queue.",
+        "C": "Define the status field as keyword in an index template, and roll over to a new index that uses it.",
+        "D": "Change the type of the status field from long to keyword in the current index with an update mapping request.",
+        "E": "Read the failed documents from the S3 backup bucket, decode them, and index them again after the fix."
+      },
+      "correct": [
+        "C",
+        "E"
+      ],
+      "choose": 2,
+      "explanation": "OpenSearch set the type of status to long from the first documents and rejects text values. A template with an explicit type applies only to new indexes, so a rollover is needed. Firehose keeps failed documents in S3 with the raw data in Base64, so nothing is lost and they can be indexed later.",
+      "whyWrong": {
+        "A": "A 400 error means the document doesn't fit the mapping. Sending the same document again always fails.",
+        "B": "An overloaded cluster gives 429 errors. The cluster is healthy, and the error is about a data type.",
+        "D": "The type of an existing field can't be changed in place. A new index is needed."
+      }
+    },
+    {
+      "id": "d4c-035",
+      "domain": 4,
+      "topic": "Noticing dropped asynchronous Lambda events",
+      "question": "Amazon S3 event notifications invoke a Lambda function that registers uploaded invoices. The function has a reserved concurrency of 5. After a large upload, 1,200 invoices were never registered. During that time the function's Errors metric was 0, Throttles was high, and no function log mentions the missing files. The team wants to be warned early when events are waiting too long, and to know for certain when events are lost.\n\nWhich TWO CloudWatch alarms should a DevOps engineer create? (Choose TWO.)",
+      "options": {
+        "A": "An alarm on the function's IteratorAge metric, with a threshold well below the maximum event age.",
+        "B": "An alarm on the function's AsyncEventAge metric, with a threshold well below the maximum event age.",
+        "C": "An alarm on the function's AsyncEventsDropped metric when it is higher than 0.",
+        "D": "An alarm on the function's DeadLetterErrors metric when it is higher than 0.",
+        "E": "An alarm on the function's Errors metric with missing data treated as breaching."
+      },
+      "correct": [
+        "B",
+        "C"
+      ],
+      "choose": 2,
+      "explanation": "S3 invokes Lambda asynchronously. Throttled events wait in Lambda's internal queue and are retried until the maximum event age is reached, and then they are dropped. AsyncEventAge rises while events wait, which is the early warning. AsyncEventsDropped counts events that were given up.",
+      "whyWrong": {
+        "A": "IteratorAge exists for stream sources such as Kinesis and DynamoDB Streams, not for asynchronous invocations.",
+        "D": "This metric counts failed writes to a dead-letter queue. The function has none, so it stays empty.",
+        "E": "Throttled events never start the function, so they don't count as errors. Quiet times without data would cause false alarms."
+      }
+    },
+    {
+      "id": "d4c-036",
+      "domain": 4,
+      "topic": "Alarms that follow blue/green target groups",
+      "question": "An Amazon ECS service uses blue/green deployments with two target groups behind an Application Load Balancer. The load balancer is shared with 12 other services. An alarm watches HTTPCode_Target_5XX_Count with the dimensions LoadBalancer and TargetGroup, where TargetGroup is the blue one. After every second release, the alarm gets no data, and errors of the live version go unnoticed.\n\nWhich solution makes the alarm work after every deployment with the LEAST operational overhead?",
+      "options": {
+        "A": "Remove the TargetGroup dimension from the alarm so that it uses the total of the load balancer.",
+        "B": "Run a Lambda function in a deployment lifecycle hook that updates the alarm with the target group that is live now.",
+        "C": "Treat missing data as breaching so that the team is alerted when the blue target group gets no traffic.",
+        "D": "Use a metric math alarm that adds the 5xx counts of both target groups, with FILL to replace missing values with 0."
+      },
+      "correct": [
+        "D"
+      ],
+      "choose": 1,
+      "explanation": "Production traffic moves between the two target groups with each release. The 5xx metric is only reported when there are errors, so one side is often empty. An expression such as FILL(blue,0)+FILL(green,0) always covers the live target group and needs no change at deployment time.",
+      "whyWrong": {
+        "A": "The total also contains errors of the 12 other services, so the alarm would fire for the wrong service.",
+        "B": "It works, but it is more code and permissions to maintain, and a failed hook leaves the alarm wrong again.",
+        "C": "The alarm would fire after every second release although nothing is wrong, and it would still not see the errors."
+      }
+    },
+    {
+      "id": "d4c-037",
+      "domain": 4,
+      "topic": "Tail sampling across several collectors",
+      "question": "A company wants to keep all traces with errors or a duration above 2 seconds, plus 5% of the rest. Services on Amazon EKS send OpenTelemetry spans to 6 collectors behind a Network Load Balancer. The team turned on the tail sampling processor in these collectors. Now many kept traces are incomplete, and some traces with errors are missing important spans.\n\nWhat should a DevOps engineer do?",
+      "options": {
+        "A": "Replace the tail sampling processor with an X-Ray sampling rule that has a fixed rate of 100% for requests that end with an error.",
+        "B": "Raise the decision wait time of the tail sampling processor from 10 seconds to 5 minutes in all 6 collectors.",
+        "C": "Turn on client IP address stickiness for the target group of the Network Load Balancer.",
+        "D": "Add a first layer of collectors that uses the load-balancing exporter to send all spans of a trace ID to the same tail-sampling collector."
+      },
+      "correct": [
+        "D"
+      ],
+      "choose": 1,
+      "explanation": "Tail sampling decides after it has seen the whole trace, so one collector must receive all of its spans. A normal load balancer spreads the spans of different services over all collectors, and each decides with partial data. The load-balancing exporter picks the target by trace ID, so each trace is complete in one place.",
+      "whyWrong": {
+        "A": "Sampling rules decide at the start of a request, when nobody knows yet if it will fail. They can't match on the result.",
+        "B": "Longer waiting doesn't help when the spans of one trace are on different collectors that don't share data.",
+        "C": "Each service has its own IP address. The spans of one trace come from several services and still go to different collectors."
+      }
+    },
+    {
+      "id": "d4c-038",
+      "domain": 4,
+      "topic": "Low-cost view of throttled DynamoDB keys",
+      "question": "A company has 180 Amazon DynamoDB tables. A few times a month, one of them has throttled requests, and the team can't tell which partition keys caused it, because the problem is over before anyone looks. The company wants key-level data for all production tables all the time. Data about normal access patterns isn't needed, and the cost must be as low as possible.\n\nWhich solution meets these requirements?",
+      "options": {
+        "A": "Turn on CloudWatch Contributor Insights for DynamoDB in accessed and throttled keys mode on the tables.",
+        "B": "Turn on CloudWatch Contributor Insights for DynamoDB in throttled keys mode on the tables.",
+        "C": "Turn on CloudTrail data events for all tables, and query the throttled requests by partition key with Athena.",
+        "D": "Create an alarm on ThrottledRequests for each table that starts a Lambda function to scan the table for hot keys."
+      },
+      "correct": [
+        "B"
+      ],
+      "choose": 1,
+      "explanation": "In throttled keys mode, Contributor Insights processes events only when throttling happens. It shows the most throttled keys and can stay on all the time at low cost. When the team looks later, the data of the incident is there.",
+      "whyWrong": {
+        "A": "This also shows the keys, but it processes and charges for all access events, not only for throttled ones.",
+        "C": "This records every item-level request on 180 busy tables, which costs far more and has to be analyzed afterwards.",
+        "D": "A scan shows the stored items, not which keys were requested often. It also uses even more table capacity."
+      }
+    },
+    {
+      "id": "d4c-039",
+      "domain": 4,
+      "topic": "Deletion protection for audit log groups",
+      "question": "A cleanup script with administrator rights deleted a CloudWatch Logs log group that held audit logs. The script removes old test log groups in the same account by name pattern and must keep running. The company wants to make sure that nobody can delete the 15 audit log groups by accident, whatever the caller's IAM permissions are. If someone tries, the call must fail.\n\nWhich solution meets these requirements with the LEAST effort?",
+      "options": {
+        "A": "Set the retention of the 15 audit log groups to Never expire.",
+        "B": "Attach a CloudWatch Logs data protection policy to each of the 15 audit log groups that denies the delete action.",
+        "C": "Turn on the deletion protection setting for each of the 15 audit log groups, and leave it off for the test log groups.",
+        "D": "Export the 15 log groups to an S3 bucket with Object Lock every night, and restore the events when a log group is deleted."
+      },
+      "correct": [
+        "C"
+      ],
+      "choose": 1,
+      "explanation": "Log groups have a deletion protection setting that is off by default. While it is on, a delete request fails with an error until someone turns the protection off on purpose. Other log groups aren't affected, so the script keeps working.",
+      "whyWrong": {
+        "A": "Retention controls when old events expire. DeleteLogGroup still removes the whole log group.",
+        "B": "Data protection policies find and mask sensitive data in events. They don't control delete calls.",
+        "D": "This keeps a copy, but the log groups can still be deleted. It is also more work to run."
+      }
+    },
+    {
+      "id": "d4c-040",
+      "domain": 4,
+      "topic": "Scheduled Logs Insights queries",
+      "question": "Every night, a team needs a summary of the top errors per service from 30 CloudWatch Logs log groups. Today, a Lambda function starts a Logs Insights query, polls for the result, and writes it to Amazon S3. The function often times out, and its code has to be changed for each new report. The team wants to keep its existing queries, store the results in S3, and start a workflow when a new result is ready.\n\nWhich solution meets these requirements with the LEAST operational overhead?",
+      "options": {
+        "A": "Create CloudWatch Logs scheduled queries that deliver their results to Amazon S3 and to Amazon EventBridge.",
+        "B": "Save the queries in Logs Insights, add them to a CloudWatch dashboard, and set the dashboard to refresh every night.",
+        "C": "Replace the Lambda function with a Step Functions state machine that calls StartQuery, waits, and calls GetQueryResults on a schedule.",
+        "D": "Export the log groups to Amazon S3 every night with export tasks, and run scheduled Athena queries on the files."
+      },
+      "correct": [
+        "A"
+      ],
+      "choose": 1,
+      "explanation": "Scheduled queries run Logs Insights queries on a schedule and deliver the results to destinations such as S3 buckets and EventBridge event buses. There is no code for starting, polling or saving. A new report is just another scheduled query.",
+      "whyWrong": {
+        "B": "A dashboard shows results to people who open it. It doesn't write files to S3 or start a workflow.",
+        "C": "It solves the timeout, but the team still builds and runs the orchestration that the service now offers.",
+        "D": "The queries must be written again in SQL, and there are 30 export tasks and tables to manage."
+      }
+    }
+  ]
+}

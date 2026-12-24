@@ -1,0 +1,567 @@
+{
+  "title": "Domain 2 drill B2 – 25 questions",
+  "questions": [
+    {
+      "id": "d2b-026",
+      "domain": 2,
+      "topic": "Custom administration roles for StackSets",
+      "question": "A company uses CloudFormation StackSets with self-managed permissions from one administrator account. The network team should deploy StackSets only to accounts 1–8, and the data team only to accounts 9–16. Today both teams use the default AWSCloudFormationStackSetAdministrationRole, so either team can deploy to all 16 accounts.\n\nWhich solution limits each team to its own target accounts?",
+      "options": {
+        "A": "Create a separate StackSet for each team, and add an IAM policy that denies cloudformation:UpdateStackSet on the StackSet of the other team.",
+        "B": "Tag the target accounts with the team name, and add an aws:PrincipalTag condition for the team to the default administration role's trust policy.",
+        "C": "Create a customized administration role for each team that can assume the execution role only in its own accounts, and let each team pass only its own role.",
+        "D": "Set the maximum concurrent accounts to 8 for both teams, and use the account filter option to skip the accounts of the other team."
+      },
+      "correct": [
+        "C"
+      ],
+      "choose": 1,
+      "explanation": "With self-managed permissions, a user passes an administration role to CloudFormation when creating or updating a StackSet. If each role can only assume the execution role in certain accounts, and each team has iam:PassRole on its own role only, a team can't deploy outside its accounts.",
+      "whyWrong": {
+        "A": "Each team could still create new StackSets with the shared administration role and deploy them to any of the 16 accounts.",
+        "B": "CloudFormation assumes the administration role, so its trust policy doesn't see the user's team tag. The role would still reach all 16 accounts.",
+        "D": "These are options that the user sets for each operation. They control how a deployment runs and don't enforce any permission."
+      }
+    },
+    {
+      "id": "d2b-027",
+      "domain": 2,
+      "topic": "What StackSet drift detection reports",
+      "question": "A StackSet deploys a security baseline to 80 accounts. In Account A, an administrator changed a security group from the baseline in the Amazon EC2 console. In Account B, an administrator used CloudFormation to update the baseline stack directly with a different template. The platform team ran drift detection on the StackSet. Account A is reported as drifted, but Account B is reported as in sync.\n\nWhat explains the result for Account B?",
+      "options": {
+        "A": "Drift detection on a StackSet checks only a sample of the stack instances, based on the maximum concurrent accounts setting of the operation.",
+        "B": "The execution role in Account B can't read the changed resources, and StackSets reports resources that it can't read as in sync with the template.",
+        "C": "Drift detection compares the resources with the current template of the stack itself, so a stack update that was made directly through CloudFormation isn't drift.",
+        "D": "Drift results for a stack that was updated directly appear only after the next StackSet update has finished in that account and Region."
+      },
+      "correct": [
+        "C"
+      ],
+      "choose": 1,
+      "explanation": "StackSet drift detection runs drift detection on each stack and compares the live resources with the template and parameters of that stack. Account B's stack was changed through CloudFormation, so its resources still match its current template. To stop such changes, limit who can update the StackSet's stacks in member accounts.",
+      "whyWrong": {
+        "A": "The operation runs on the stack of every stack instance in the StackSet. The concurrency setting affects speed, not coverage.",
+        "B": "Nothing in the scenario points to missing permissions, and a failed check isn't reported as in sync.",
+        "D": "No StackSet update is needed for drift results. The stack matches its own template, so there is no drift to report."
+      }
+    },
+    {
+      "id": "d2b-028",
+      "domain": 2,
+      "topic": "Native S3 locking for Terraform state",
+      "question": "A team stores Terraform state in an Amazon S3 bucket and has no state locking. Two pipeline runs recently ran terraform apply at the same time and damaged the state. The team uses a current Terraform version. It wants locking with no extra AWS resources to manage, and it doesn't want to depend on deprecated features.\n\nWhich solution meets these requirements?",
+      "options": {
+        "A": "Set use_lockfile = true in the S3 backend configuration, and allow the pipeline role to get, put and delete the .tflock object next to the state.",
+        "B": "Create a DynamoDB table with a LockID partition key, set dynamodb_table in the S3 backend, and allow the pipeline role to write to the table.",
+        "C": "Turn on S3 Object Lock in governance mode for the state bucket, with a one-hour retention period, so that a second run can't write the state.",
+        "D": "Turn on S3 Versioning for the state bucket, so that Terraform detects a newer version and refuses to write its own state over it."
+      },
+      "correct": [
+        "A"
+      ],
+      "choose": 1,
+      "explanation": "The S3 backend can lock the state with a lock file that it stores next to the state object. The setting is use_lockfile. The role needs s3:GetObject, s3:PutObject and s3:DeleteObject on the lock file. The older DynamoDB method is deprecated.",
+      "whyWrong": {
+        "B": "This locks the state, but it adds a table to manage, and DynamoDB-based locking in the S3 backend is deprecated.",
+        "C": "Object Lock protects object versions from deletion. It doesn't stop a second run from writing a new version of the state.",
+        "D": "Versioning helps to recover an older state file. Terraform doesn't use it as a lock."
+      }
+    },
+    {
+      "id": "d2b-029",
+      "domain": 2,
+      "topic": "Isolating Terraform state between environments",
+      "question": "A company runs Terraform from AWS CodeBuild for development and production, which are in separate AWS accounts. All state files are in one S3 bucket in the development account, and both CodeBuild projects use the same IAM role. A security review found that development builds can read secrets in the production state and could overwrite it.\n\nThe company wants a problem in development to have no effect on production. The Terraform modules should stay shared. Which TWO actions meet these requirements? (Choose TWO.)",
+      "options": {
+        "A": "Keep each environment's state in its own encrypted bucket in that environment's account, and pass the backend settings at terraform init.",
+        "B": "Keep the bucket and create a Terraform workspace for each environment, so that Terraform separates the state files under different prefixes.",
+        "C": "Give each environment's CodeBuild project its own role, which can reach only that environment's state and resources.",
+        "D": "Mark all secret outputs and variables as sensitive in the shared modules, so that they are encrypted in the state file.",
+        "E": "Put both environments in one state file, and use the -target option in each project to limit the resources that a run can change."
+      },
+      "correct": [
+        "A",
+        "C"
+      ],
+      "choose": 2,
+      "explanation": "Separate state in separate accounts, with a separate role for each environment, means that development credentials can't read or change production state. The backend settings can be passed with -backend-config, so the same modules and root code work for both.",
+      "whyWrong": {
+        "B": "Workspaces give each environment its own state object, but the same role can still read and write all of them.",
+        "D": "The sensitive setting hides values in the CLI output. The values are still stored in plaintext in the state.",
+        "E": "This removes the isolation altogether. Any run could read or damage the state of both environments."
+      }
+    },
+    {
+      "id": "d2b-030",
+      "domain": 2,
+      "topic": "Applying a reviewed Terraform plan",
+      "question": "A company runs Terraform in a pipeline with three stages: a CodeBuild project that runs terraform plan, a manual approval, and a CodeBuild project that runs terraform apply -auto-approve. Last week, someone changed a resource by hand between the approval and the apply stage. Terraform then made changes that weren't in the plan that the reviewer had approved.\n\nWhich change makes sure that only the approved changes are applied?",
+      "options": {
+        "A": "Run terraform plan again at the start of the apply stage, write its output to the build log, and then run terraform apply -auto-approve.",
+        "B": "Save the plan with terraform plan -out, pass the plan file to the apply stage as a pipeline artifact, and run terraform apply on that file.",
+        "C": "Add the -refresh=false option to terraform apply -auto-approve, so that Terraform ignores changes that were made after the approval.",
+        "D": "Add the -lock-timeout option to both commands, so that the state stays locked from the plan stage until the apply stage has finished."
+      },
+      "correct": [
+        "B"
+      ],
+      "choose": 1,
+      "explanation": "terraform apply without a plan file makes a new plan at that moment. With a saved plan file, Terraform performs exactly the actions in the file. If the state has changed since the plan was made, Terraform rejects the plan as stale. The plan file can contain sensitive values, so the artifact bucket should be encrypted and access to it limited.",
+      "whyWrong": {
+        "A": "The new plan can differ from the approved one, and it would be applied without anyone reviewing it.",
+        "C": "The apply stage would still create its own plan, for example after a code or state change. Ignoring real changes also makes the result less reliable.",
+        "D": "The option sets how long a command waits for a lock. A lock isn't held between commands, and it doesn't stop manual changes in AWS."
+      }
+    },
+    {
+      "id": "d2b-031",
+      "domain": 2,
+      "topic": "Scheduled drift detection for Terraform",
+      "question": "A company manages 40 workloads with Terraform and keeps the state in Amazon S3. Engineers sometimes change resources in the console. The company wants to be told every morning which workloads no longer match their Terraform code. The check must not change any resources.\n\nWhich solution meets these requirements with the LEAST custom code?",
+      "options": {
+        "A": "Run CloudFormation drift detection every day with the cloudformation-stack-drift-detection-check AWS Config rule, and alert on noncompliant results.",
+        "B": "On a daily schedule, start CodeBuild jobs that run terraform apply -auto-approve, and send an alert when the log shows that a resource was changed.",
+        "C": "Turn on S3 event notifications for the state bucket, and have a Lambda function compare each new state version with the version before it.",
+        "D": "On a daily schedule, start CodeBuild jobs that run terraform plan -detailed-exitcode, and send an alert when the exit code is 2."
+      },
+      "correct": [
+        "D"
+      ],
+      "choose": 1,
+      "explanation": "terraform plan compares the code and the state with the live resources and changes nothing. With -detailed-exitcode, it returns 0 for no changes, 1 for an error and 2 when there are differences. The build script can use the code to decide whether to send an alert.",
+      "whyWrong": {
+        "A": "This rule checks CloudFormation stacks. Resources that Terraform created aren't in a stack, so it can't find their drift.",
+        "B": "This changes resources as soon as it finds a difference. The check must not make any changes.",
+        "C": "The state file doesn't change when someone edits a resource in the console, so there would be no event to act on."
+      }
+    },
+    {
+      "id": "d2b-032",
+      "domain": 2,
+      "topic": "Keeping RDS passwords out of Terraform state",
+      "question": "A Terraform configuration creates an Amazon RDS for PostgreSQL DB instance. The master password comes from a random_password resource and is marked as sensitive. An auditor opened the state file in Amazon S3 and found the password in plaintext. The company wants the password to stay out of the state, and it wants the password to be rotated automatically.\n\nWhich solution meets these requirements with the LEAST effort?",
+      "options": {
+        "A": "Store the random_password result in an AWS Secrets Manager secret with Terraform, and read it with a data source for the password argument.",
+        "B": "Turn on SSE-KMS for the state bucket with a customer managed key, and allow only the pipeline role to use the key for decryption.",
+        "C": "Pass the password to Terraform in a TF_VAR_ environment variable that comes from a SecureString parameter in Parameter Store.",
+        "D": "Set manage_master_user_password = true on the DB instance, and remove both the password argument and the random_password resource."
+      },
+      "correct": [
+        "D"
+      ],
+      "choose": 1,
+      "explanation": "With manage_master_user_password, Amazon RDS creates the password and keeps it in Secrets Manager. Terraform never handles the value, so it can't be in the state. RDS also rotates the secret automatically. The sensitive setting only hides a value in the CLI output.",
+      "whyWrong": {
+        "A": "Terraform still handles the value, so it is saved in the state for the random_password resource, the secret version and the data source.",
+        "B": "Encryption limits who can read the state file, but the password is still in it. It also doesn't rotate the password.",
+        "C": "The value of the password argument is still written to the state, no matter how it reached Terraform. There is no rotation either."
+      }
+    },
+    {
+      "id": "d2b-033",
+      "domain": 2,
+      "topic": "Sharing SecureString parameters across accounts",
+      "question": "A platform account stores a license key as a SecureString parameter in the standard tier of AWS Systems Manager Parameter Store. It is encrypted with the AWS managed key aws/ssm. Workloads in all accounts of the Prod OU, including accounts that are added later, must read the parameter directly from the platform account. Copies in other accounts aren't allowed.\n\nWhich TWO steps are required? (Choose TWO.)",
+      "options": {
+        "A": "Edit the key policy of the aws/ssm key in the platform account to allow kms:Decrypt for the organization ID of the consuming accounts.",
+        "B": "Change the parameter to the advanced tier, encrypt it with a customer managed KMS key, and let the consuming accounts decrypt with that key.",
+        "C": "Attach a resource-based policy to the standard parameter that allows ssm:GetParameter for all principals in the Prod OU.",
+        "D": "Create an SCP on the Prod OU that allows ssm:GetParameter on the ARN of the parameter in the platform account.",
+        "E": "Turn on sharing with AWS Organizations in AWS RAM, share the parameter with the Prod OU, and have workloads request it by its full ARN."
+      },
+      "correct": [
+        "B",
+        "E"
+      ],
+      "choose": 2,
+      "explanation": "Parameter Store shares advanced-tier parameters through AWS RAM. A SecureString parameter must use a customer managed KMS key, and access to the key has to be granted separately. Sharing with an OU covers accounts that join later. Consumers must use the full parameter ARN as the name.",
+      "whyWrong": {
+        "A": "The key policy of an AWS managed key can't be edited, and AWS managed keys can't be shared with other accounts.",
+        "C": "Only parameters in the advanced tier can be shared with other accounts.",
+        "D": "SCPs don't grant permissions. The parameter would still not be shared with the accounts."
+      }
+    },
+    {
+      "id": "d2b-034",
+      "domain": 2,
+      "topic": "AWS AppConfig validators",
+      "question": "A trading application reads its limits from an AWS AppConfig freeform JSON configuration. Two bad changes recently reached production. In the first, a number had been entered as a string. In the second, minOrder was larger than maxOrder, although both were valid numbers. The team wants AWS AppConfig to reject both kinds of error before a configuration is deployed.\n\nWhich TWO actions should the team take? (Choose TWO.)",
+      "options": {
+        "A": "Add a CloudWatch alarm on the application's error rate to the AppConfig environment, so that a bad configuration is rolled back.",
+        "B": "Use a deployment strategy with a longer bake time, so that AppConfig has time to compare the configuration with the previous version.",
+        "C": "Add a JSON Schema validator to the configuration profile that defines the type and allowed range of each field.",
+        "D": "Add a Lambda validator to the configuration profile that checks the rules between fields and returns an error if one is broken.",
+        "E": "Turn on S3 Versioning and Object Lock for the bucket that stores the configuration, so that invalid versions can't be saved."
+      },
+      "correct": [
+        "C",
+        "D"
+      ],
+      "choose": 2,
+      "explanation": "AWS AppConfig supports two kinds of validator. A JSON Schema checks the structure, types and ranges. A Lambda function can check anything in code, such as a rule that compares two fields. If a validator fails, the configuration isn't deployed.",
+      "whyWrong": {
+        "A": "This reacts after the bad values have reached some of the hosts. The team wants them to be rejected before deployment.",
+        "B": "Bake time is a period of watching alarms after a rollout. AppConfig doesn't compare or check values during it.",
+        "E": "These features protect stored objects. They don't look at the content, so invalid JSON values would be accepted."
+      }
+    },
+    {
+      "id": "d2b-035",
+      "domain": 2,
+      "topic": "Reverting a completed AppConfig deployment",
+      "question": "A team changes a rate limit through AWS AppConfig. The deployment and its bake time finished 30 minutes ago with no alarms. Now a nightly batch job has started, and the new limit is causing errors. The CloudWatch alarm that the AppConfig environment monitors is in the ALARM state. The team must return to the previous configuration as quickly as possible.\n\nWhat should the team do?",
+      "options": {
+        "A": "Wait for AWS AppConfig to roll back automatically, because the environment's alarm is now in the ALARM state.",
+        "B": "Start a new deployment of the previous configuration version, with the same environment and a linear deployment strategy.",
+        "C": "Call the StopDeployment API operation with the AllowRevert parameter for the completed deployment, which returns the previous version.",
+        "D": "Delete the latest hosted configuration version, so that AWS AppConfig serves the version before it to the application."
+      },
+      "correct": [
+        "C"
+      ],
+      "choose": 1,
+      "explanation": "AWS AppConfig monitors alarms only during a deployment and its bake time. After that, StopDeployment with AllowRevert returns the environment to the previous configuration version. A revert ignores the alarm monitors, so an alarm that is already active doesn't get in the way.",
+      "whyWrong": {
+        "A": "Automatic rollback only works while a deployment is in progress, including its bake time. This deployment has already finished.",
+        "B": "The alarm is already in ALARM, so AppConfig would roll back this deployment as well. A linear strategy is also slower.",
+        "D": "Clients get the version that was deployed, not the latest one that is stored. Deleting a version isn't a rollback method."
+      }
+    },
+    {
+      "id": "d2b-036",
+      "domain": 2,
+      "topic": "AWS Config advanced queries across accounts",
+      "question": "A FinOps team wants a list of all Amazon EBS volumes that aren't attached to an instance, grouped by account, for 90 accounts and three Regions. An AWS Config aggregator in a central account already collects data from all accounts, and volumes are recorded. The team wants to ask similar questions about other resource properties in the future and doesn't want to run any code in the member accounts.\n\nWhich solution meets these requirements with the LEAST operational overhead?",
+      "options": {
+        "A": "Deliver AWS Config snapshots from all accounts to a central S3 bucket, define tables in AWS Glue, and query the files with Amazon Athena.",
+        "B": "Run an SQL SELECT statement in AWS Config advanced queries, with the aggregator as the query scope.",
+        "C": "Deploy a custom AWS Config rule for unattached volumes to all accounts, and read the noncompliant resources from the aggregator.",
+        "D": "Create a Lambda function that assumes a role in each account, calls DescribeVolumes in each Region, and writes the results to a DynamoDB table."
+      },
+      "correct": [
+        "B"
+      ],
+      "choose": 1,
+      "explanation": "Advanced queries use a subset of SQL to query the current configuration of recorded resources. When an aggregator is the scope, one query covers all of its accounts and Regions. The queries can filter on properties and use COUNT with GROUP BY, with nothing to deploy.",
+      "whyWrong": {
+        "A": "This works but needs extra delivery, table and partition setup. The aggregator can already be queried directly.",
+        "C": "This needs a new rule in all accounts for each question. A query can filter on any recorded property right away.",
+        "D": "This is custom code with cross-account roles to maintain, and it must be changed for each new resource type."
+      }
+    },
+    {
+      "id": "d2b-037",
+      "domain": 2,
+      "topic": "Daily recording for noisy AWS Config resource types",
+      "question": "AWS Config costs in an account have tripled. Most of the configuration items come from elastic network interfaces that short-lived containers create and delete all day. The compliance team still needs a history of network interfaces, but one record per day is enough. Changes to all other resource types, such as security groups, must still be recorded as they happen.\n\nWhich solution lowers the cost and meets these requirements?",
+      "options": {
+        "A": "Keep continuous recording as the default, and add an override that sets network interfaces to daily recording.",
+        "B": "Exclude network interfaces from the configuration recorder, and rely on AWS CloudTrail to show when each interface was created and deleted.",
+        "C": "Change the recorder's default frequency to daily for all resource types, and run a periodic AWS Config rule every hour for the security groups.",
+        "D": "Shorten the AWS Config data retention period to 30 days, so that old configuration items for network interfaces are deleted sooner."
+      },
+      "correct": [
+        "A"
+      ],
+      "choose": 1,
+      "explanation": "AWS Config can record continuously or daily, and the frequency can be overridden for specific resource types. Daily recording creates at most one configuration item per resource in 24 hours, and only if something changed. This cuts the noise from network interfaces and leaves all other types unchanged.",
+      "whyWrong": {
+        "B": "This stops AWS Config from keeping any history for network interfaces, which the compliance team still needs.",
+        "C": "Security groups and other resources would then be recorded only once a day. They must be recorded as changes happen.",
+        "D": "AWS Config charges for each item that it records. Deleting old items sooner doesn't lower the number that is recorded."
+      }
+    },
+    {
+      "id": "d2b-038",
+      "domain": 2,
+      "topic": "One-time bulk tagging with Tag Editor",
+      "question": "A company bought a small startup that has one AWS account. Before the account joins the company's cost reports, about 300 existing resources of 12 types in three Regions need the tags CostCenter=4410 and Owner=startup. Some of the resources already have other tags, which must be kept. This is a one-time task, and the engineer doesn't want to write a script.\n\nWhich solution meets these requirements with the LEAST effort?",
+      "options": {
+        "A": "Use Tag Editor to search for the resource types in the three Regions, select the results, and add the two tags in bulk.",
+        "B": "Attach a tag policy to the account that requires the two tags with these values, so that AWS adds them to the existing resources.",
+        "C": "Activate CostCenter and Owner as cost allocation tags in the Billing console, and choose the option to apply them to past usage.",
+        "D": "Deploy the required-tags AWS Config rule in the three Regions, with an SSM Automation runbook that adds the missing tags to each resource."
+      },
+      "correct": [
+        "A"
+      ],
+      "choose": 1,
+      "explanation": "Tag Editor finds resources by type and tag across several Regions and can add, change or remove tags on many of them at once. Adding new tags leaves the other tags in place. For a one-time cleanup in one account, nothing has to be deployed.",
+      "whyWrong": {
+        "B": "Tag policies define rules for tags. They don't add tags to resources.",
+        "C": "Activating a tag makes it available in cost reports. It doesn't put the tag on any resource.",
+        "D": "This could work, but it means setting up rules, a role and a runbook that handles 12 resource types, all for a one-time task."
+      }
+    },
+    {
+      "id": "d2b-039",
+      "domain": 2,
+      "topic": "Tag-based resource groups as operation targets",
+      "question": "An operations team runs Systems Manager Run Command tasks for an application that consists of EC2 instances, Amazon RDS databases and S3 buckets. All of them are tagged App=orders. The team keeps lists of instance IDs in a wiki and copies them into its tasks. The lists are often out of date. The team also wants one place where it can see all of the application's resources.\n\nWhich solution meets these requirements with the LEAST operational overhead?",
+      "options": {
+        "A": "Write a Lambda function that finds the tagged instances every hour, and stores their IDs in a StringList parameter that the tasks read as their target.",
+        "B": "Turn on AWS Config in the account, and use an advanced query for App=orders to export a new list of instance IDs before each of the tasks.",
+        "C": "Create a tag-based group in AWS Resource Groups for App=orders, and choose the group, filtered to EC2 instances, as the target of the Systems Manager tasks.",
+        "D": "Create a cost category for App=orders in AWS Billing, and use the resource list in AWS Cost Explorer to select the instances for each task."
+      },
+      "correct": [
+        "C"
+      ],
+      "choose": 1,
+      "explanation": "A tag-based resource group is a saved query. Its members are always the resources that match the tag at that moment, so nobody has to update a list. Systems Manager can target a resource group, and the group's page shows all the application's resources together.",
+      "whyWrong": {
+        "A": "This is code to maintain, and the list can be up to an hour old. It also doesn't show the databases and buckets.",
+        "B": "Someone still has to export and copy a list before each task, which is the problem that the team wants to remove.",
+        "D": "Cost categories group costs. They can't be used as targets for Systems Manager, and billing data arrives with a delay."
+      }
+    },
+    {
+      "id": "d2b-040",
+      "domain": 2,
+      "topic": "Service Quotas request templates",
+      "question": "A company creates about 10 accounts each month in AWS Organizations, which has all features turned on. Every account needs a higher quota for EC2 On-Demand vCPUs and for Lambda concurrent executions in us-east-1. Engineers request the increases by hand for each account. The 40 existing accounts were created before this need arose and still have the default quotas.\n\nWhich TWO actions give both new and existing accounts the higher quotas with the LEAST ongoing effort? (Choose TWO.)",
+      "options": {
+        "A": "Add the two quotas to a Service Quotas request template in the management account, and turn on template association.",
+        "B": "Turn template association off and on again after adding the quotas, so that the template is applied to the existing accounts.",
+        "C": "Request the increases in the management account only, because member accounts inherit the management account's quotas.",
+        "D": "Set the higher values in an EC2 declarative policy and attach it to the organization root, so that all accounts receive them.",
+        "E": "Submit the quota increase requests for the 40 existing accounts separately, for example with a one-time script."
+      },
+      "correct": [
+        "A",
+        "E"
+      ],
+      "choose": 2,
+      "explanation": "A quota request template automatically requests the listed increases for each new account in the organization. It doesn't change accounts that already exist, so those need their own requests once. After that, no regular work is left.",
+      "whyWrong": {
+        "B": "A request template only applies to accounts that are created while it is associated. It never updates existing accounts.",
+        "C": "Quotas apply to each account separately. Member accounts don't inherit them from the management account.",
+        "D": "Declarative policies set service configuration, such as blocking public access. They can't change service quotas."
+      }
+    },
+    {
+      "id": "d2b-041",
+      "domain": 2,
+      "topic": "Deprecating superseded AMIs",
+      "question": "A platform team publishes a new golden AMI every month and shares it with 50 accounts. Teams often pick an old AMI from the list when they create new launch templates. The team wants old AMIs to disappear from the lists that the other accounts see. Auto Scaling groups that still refer to an old AMI by ID must continue to launch instances until their owners update them.\n\nWhich solution meets these requirements?",
+      "options": {
+        "A": "Disable each old AMI when its replacement is published, and enable it again if an Auto Scaling group still needs it.",
+        "B": "Deregister each old AMI when its replacement is published, and keep its snapshots so that the running instances aren't affected.",
+        "C": "Remove the launch permissions of the 50 accounts from each old AMI, because Auto Scaling groups that already use it keep their access.",
+        "D": "Set a deprecation date on each AMI, so that it is deprecated when its replacement is published, and leave its launch permissions as they are."
+      },
+      "correct": [
+        "D"
+      ],
+      "choose": 1,
+      "explanation": "After its deprecation date, an AMI no longer appears in the other accounts' AMI lists by default. It can still be launched by anyone who has permission and knows its ID, and that includes launch templates and Auto Scaling groups. The owner can also cancel the deprecation of a private AMI.",
+      "whyWrong": {
+        "A": "New launches from a disabled AMI fail, so Auto Scaling groups that use it couldn't launch instances. Disabling also removes the sharing permissions.",
+        "B": "Instances can't be launched from a deregistered AMI. Auto Scaling groups that use it would fail to scale out.",
+        "C": "Launch permissions are checked at every launch. Without them, the Auto Scaling groups in those accounts couldn't launch instances."
+      }
+    },
+    {
+      "id": "d2b-042",
+      "domain": 2,
+      "topic": "Disabling a vulnerable AMI for retention",
+      "question": "A security scan found a serious flaw in an EBS-backed AMI that a central account shares with the whole organization. The company must stop all new launches from the AMI immediately, in every account. Running instances must not be affected. Auditors require the image to be kept for three years, and it must be possible to use it again for an investigation. Storage costs should be as low as possible.\n\nWhich solution meets these requirements?",
+      "options": {
+        "A": "Deprecate the AMI with a date and time that is a few minutes away, and move its EBS snapshots to the archive storage tier.",
+        "B": "Disable the AMI in the central account, move its EBS snapshots to the archive storage tier, and enable the AMI again if it is needed.",
+        "C": "Deregister the AMI, keep its EBS snapshots in the standard tier for three years, and create a new AMI from them if there is an investigation.",
+        "D": "Make the AMI private by removing the organization from its launch permissions, and add a tag that marks it as vulnerable."
+      },
+      "correct": [
+        "B"
+      ],
+      "choose": 1,
+      "explanation": "A disabled AMI can't be used for new launches by anyone, including its owner, and all sharing is removed. Running instances aren't affected. The owner can enable the AMI again later. The snapshots of a disabled AMI can be archived, which costs less for long-term storage.",
+      "whyWrong": {
+        "A": "Deprecated AMIs can still be launched by anyone who has the ID, so new launches wouldn't stop.",
+        "C": "This stops launches, but the AMI itself isn't kept, and the standard tier costs more than the archive tier for data that is rarely used.",
+        "D": "The central account that owns the AMI could still launch it. The snapshots would also stay in the standard tier."
+      }
+    },
+    {
+      "id": "d2b-043",
+      "domain": 2,
+      "topic": "Sharing an AMI with an organizational unit",
+      "question": "A central account builds AMIs and shares each one with about 70 accounts in the Workloads OU by adding every account ID to the launch permissions. When an account is added to the OU, its first deployment fails until someone updates the permissions of the current AMIs. The snapshots of the AMIs aren't encrypted. Accounts in other OUs must not get access.\n\nWhich solution meets these requirements with the LEAST operational overhead?",
+      "options": {
+        "A": "Create a resource share for the AMIs in AWS RAM with the Workloads OU as the principal, and turn on sharing with AWS Organizations.",
+        "B": "Add the ARN of the Workloads OU to the launch permissions of each AMI, instead of the individual account IDs.",
+        "C": "Create an Amazon EventBridge rule for account moves that starts a Lambda function, which adds the new account ID to every current AMI.",
+        "D": "Add the ARN of the organization to the launch permissions, and rely on naming rules so that only the Workloads OU uses the AMIs."
+      },
+      "correct": [
+        "B"
+      ],
+      "choose": 1,
+      "explanation": "Launch permissions accept the ARN of an organization or an OU. All accounts in the OU, and in OUs below it, get access, and new accounts get it as soon as they join. The full ARN is required, because the ID alone gives an error.",
+      "whyWrong": {
+        "A": "AMIs aren't shared through AWS RAM. They are shared through their launch permissions.",
+        "C": "This works, but it is custom code. Launch permissions support OUs directly.",
+        "D": "This gives access to every account in the organization, including those in other OUs."
+      }
+    },
+    {
+      "id": "d2b-044",
+      "domain": 2,
+      "topic": "Rolling out Allowed AMIs in audit mode",
+      "question": "A company wants users in all accounts to find and launch only AMIs that are published by Amazon or by the company's image account. AMIs from any other provider should not appear in searches at all. The company has 150 accounts in AWS Organizations and doesn't know which other AMIs are in use today. It wants to see the effect before anything is blocked, and local administrators must not be able to change the setting.\n\nWhich solution meets these requirements?",
+      "options": {
+        "A": "Set Allowed AMIs with the two providers in an EC2 declarative policy, first in audit mode and then enabled.",
+        "B": "Attach an SCP to the root that denies ec2:RunInstances unless ec2:Owner is amazon or the image account.",
+        "C": "Run an AWS Config rule that lists approved AMI IDs in every account, and stop instances that use another AMI.",
+        "D": "Turn on Allowed AMIs in each account and Region with a script, first in audit mode, and check the setting every week."
+      },
+      "correct": [
+        "A"
+      ],
+      "choose": 1,
+      "explanation": "Allowed AMIs limits which public and shared AMIs can be found and used in an account. Audit mode shows which AMIs would be affected without blocking them. In a declarative policy, the setting applies across accounts and Regions, and it can't be changed inside an account.",
+      "whyWrong": {
+        "B": "It blocks launches from the start, with no audit step. Other AMIs would also still appear in searches.",
+        "C": "This acts after the launch and needs a list of AMI IDs that must be kept current. It doesn't hide any AMIs.",
+        "D": "Local administrators could change the setting between checks. A declarative policy prevents that and also covers new accounts."
+      }
+    },
+    {
+      "id": "d2b-045",
+      "domain": 2,
+      "topic": "Bulk registration with hybrid activations",
+      "question": "A company will register 400 on-premises Linux VMs with AWS Systems Manager over the next three weeks. Every VM must have the tag Site=dc1 as soon as it is registered. The security team wants the registration credentials to become useless once the project ends. No AWS access keys may be stored on the VMs.\n\nWhich TWO actions meet these requirements? (Choose TWO.)",
+      "options": {
+        "A": "Create a hybrid activation in the console with the default settings, and add the Site tag to the activation before the first VM is registered.",
+        "B": "Create a hybrid activation with the AWS CLI. Set an IAM service role, a registration limit of 400, an expiration date in three weeks, and the Site tag.",
+        "C": "Create an IAM user with the AmazonSSMManagedInstanceCore policy, and put its access keys in the agent's configuration on each VM.",
+        "D": "Install SSM Agent on each VM, and register it with the activation code and activation ID.",
+        "E": "Extend the activation's expiration date every month, because VMs lose their registration when the activation expires."
+      },
+      "correct": [
+        "B",
+        "D"
+      ],
+      "choose": 2,
+      "explanation": "A hybrid activation provides a code and an ID that SSM Agent uses to register a machine. The limit and the expiration date stop later misuse without affecting registered machines. Tags that are set when the activation is created with the AWS CLI are applied to each machine as it registers.",
+      "whyWrong": {
+        "A": "Tags can't be set in the console or added to an existing activation. The default settings also don't fit 400 VMs over three weeks.",
+        "C": "This puts long-lived access keys on the VMs, which isn't allowed. Hybrid nodes use a service role through the activation.",
+        "E": "Expiration only stops new registrations. VMs that are already registered stay registered until they are deregistered."
+      }
+    },
+    {
+      "id": "d2b-046",
+      "domain": 2,
+      "topic": "Waiting for resource state in an Automation runbook",
+      "question": "A team has an SSM Automation runbook that restores an Amazon RDS DB instance from a snapshot and then changes its security groups. The second step often fails because the DB instance isn't available yet. The team added a Lambda function that polls the status, but restores sometimes take longer than the 15 minutes that a function can run.\n\nThe team wants to remove the Lambda function. Which change to the runbook meets this requirement?",
+      "options": {
+        "A": "Replace the function with an aws:sleep step of 60 minutes, which is longer than any restore so far, before the step that changes the security groups.",
+        "B": "Replace the function with an aws:approve step, so that an engineer checks the status of the DB instance and lets the automation continue.",
+        "C": "Set onFailure to Continue on the step that changes the security groups, and set its maxAttempts value to 1, so that the automation doesn't stop.",
+        "D": "Add an aws:waitForAwsResourceProperty step that calls DescribeDBInstances until DBInstanceStatus is available, and give the step a timeout that suits the longest restore."
+      },
+      "correct": [
+        "D"
+      ],
+      "choose": 1,
+      "explanation": "The aws:waitForAwsResourceProperty action calls a describe operation again and again until a property has the value that is wanted. It then continues at once. Its default timeout is one hour, and timeoutSeconds can change this. No Lambda function is needed.",
+      "whyWrong": {
+        "A": "Every run would take an hour, even after a short restore. A restore that takes longer would still make the next step fail.",
+        "B": "This adds a manual step to every run. The runbook can check the status by itself.",
+        "C": "The automation would finish without changing the security groups. The error would only be hidden."
+      }
+    },
+    {
+      "id": "d2b-047",
+      "domain": 2,
+      "topic": "Cleanup steps in an Automation runbook",
+      "question": "A custom SSM Automation runbook takes a server out of a load balancer, patches it, tests it and puts it back. If the patch or test step fails, the automation stops, and the server stays out of the load balancer until someone notices. The team wants the runbook to put the server back whenever the patch or test step fails, and to notify the on-call engineer in that case only.\n\nWhich solution meets these requirements with the LEAST added complexity?",
+      "options": {
+        "A": "Set onFailure to Continue on both steps, so that the runbook always reaches the last step that puts the server back, and add a notification step at the end.",
+        "B": "Create an EventBridge rule that matches failed automation executions and starts a second runbook that finds the server and registers it with the load balancer again.",
+        "C": "Set onFailure on both steps to jump to a recovery step that puts the server back and is followed by a notification step. End the normal path with isEnd.",
+        "D": "Set maxAttempts to 10 on both steps, with a longer timeoutSeconds value, so that short problems are retried until the step succeeds."
+      },
+      "correct": [
+        "C"
+      ],
+      "choose": 1,
+      "explanation": "In an Automation runbook, onFailure can abort, continue or go to a named step. Sending both failure cases to a recovery step gives the runbook its own cleanup path. Marking the last normal step with isEnd stops a successful run from going on into the recovery steps.",
+      "whyWrong": {
+        "A": "The server would be put back, but a failed patch would be treated like a success, and the engineer would be notified after every run.",
+        "B": "This works, but it adds a rule and a second runbook that has to find out which server was affected. The first runbook can handle the failure itself.",
+        "D": "Retries help with short problems only. If the step still fails after the last attempt, the server stays out of the load balancer."
+      }
+    },
+    {
+      "id": "d2b-048",
+      "domain": 2,
+      "topic": "Running Automation with a delegated service role",
+      "question": "Support engineers need to restart a certain group of application servers with a custom SSM Automation runbook. They must not have permission to stop or start EC2 instances directly. Today the runbook has no assumeRole setting, so it runs with the permissions of the engineer who starts it and fails with an access denied error.\n\nWhich TWO actions meet these requirements? (Choose TWO.)",
+      "options": {
+        "A": "Create a role that Systems Manager can assume, with only the EC2 permissions that are needed, and set it as assumeRole in the runbook.",
+        "B": "Add ec2:StopInstances and ec2:StartInstances to the engineers' permission set, with a condition that limits them to business hours.",
+        "C": "Allow the engineers to start only this runbook and to pass only this role to Systems Manager.",
+        "D": "Attach the EC2 stop and start permissions to the instance profile of the application servers, so that SSM Agent restarts the instances.",
+        "E": "Share the runbook publicly, so that it runs under an AWS owned role instead of the role of the engineer."
+      },
+      "correct": [
+        "A",
+        "C"
+      ],
+      "choose": 2,
+      "explanation": "If a runbook has an assume role, Automation uses that role for its actions instead of the caller's permissions. The engineers need permission to start the runbook and iam:PassRole for the role, but no EC2 permissions. They can do only what the runbook does.",
+      "whyWrong": {
+        "B": "The engineers could then stop and start instances directly, which isn't allowed.",
+        "D": "The runbook's API calls don't use the instance profile. This would also give the servers permissions that they don't need.",
+        "E": "Sharing a runbook only controls who can use the document. It doesn't change the role that it runs with, and public sharing is a risk."
+      }
+    },
+    {
+      "id": "d2b-049",
+      "domain": 2,
+      "topic": "Pausing State Manager associations with Change Calendar",
+      "question": "A retailer uses State Manager associations to apply configuration to 2,000 instances every hour. During sales events, which are planned in advance, no configuration changes may be made. An engineer deletes the associations before each event and creates them again afterwards. Last time, two of them were forgotten.\n\nWhich solution stops the associations during sales events with the LEAST operational effort?",
+      "options": {
+        "A": "Create a Change Calendar that is closed by default, add the sales events to it, and attach the calendar to the associations.",
+        "B": "Create a Change Calendar that is open by default, add the sales events to it, and attach the calendar to the associations.",
+        "C": "Create a maintenance window that covers each sales event, and register the instances as targets, so that State Manager skips them.",
+        "D": "Use EventBridge Scheduler to start a Lambda function that changes the association targets to an unused tag before each event and changes them back later."
+      },
+      "correct": [
+        "B"
+      ],
+      "choose": 1,
+      "explanation": "State Manager can check one or more Change Calendars before it runs an association, and runs it only when the calendar is open. A calendar of type DEFAULT_OPEN is closed during its events. New sales events only have to be added to the calendar, and the associations stay as they are.",
+      "whyWrong": {
+        "A": "A calendar that is closed by default opens only during its events. The associations would run during the sales and at no other time.",
+        "C": "Maintenance windows run tasks during a set period. They don't stop State Manager associations.",
+        "D": "This is custom code that changes production settings twice per event. If a run fails, the associations stay off, as happened before."
+      }
+    },
+    {
+      "id": "d2b-050",
+      "domain": 2,
+      "topic": "Running user data on every boot",
+      "question": "A development EC2 instance running Amazon Linux 2023 is stopped every night and started every morning. Its user data is a shell script that formats and mounts the instance store volume, which is empty after each start. The script worked when the instance was first launched, but the volume isn't mounted after later starts. The script must finish as part of each boot.\n\nWhich solution fixes the problem with the FEWEST changes?",
+      "options": {
+        "A": "Create a State Manager association that runs the script on the instance every 30 minutes, so that the volume is mounted soon after each start.",
+        "B": "Add the script to a new version of the launch template that was used to launch the instance, and set that version as the default version.",
+        "C": "Edit the user data while the instance is running and reboot it, because cloud-init runs a script again when it detects that the text has changed.",
+        "D": "While the instance is stopped, change its user data to multipart format with a cloud-config part that runs user scripts always."
+      },
+      "correct": [
+        "D"
+      ],
+      "choose": 1,
+      "explanation": "By default, user data scripts run only during the first boot after launch. With multipart user data, a cloud-config part can set the scripts-user module to run always, so that the script runs at every boot. User data can be changed only while the instance is stopped.",
+      "whyWrong": {
+        "A": "The script wouldn't run as part of the boot, so the volume could be missing for a while. The script would also run again while the volume is in use.",
+        "B": "A launch template is used only when an instance is launched. Changing it has no effect on an existing instance.",
+        "C": "User data can't be changed while the instance is running. By default, cloud-init also runs user scripts only at the first boot of an instance."
+      }
+    }
+  ]
+}

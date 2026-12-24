@@ -1,0 +1,567 @@
+{
+  "title": "Domain 5 drill B2 – 25 questions",
+  "questions": [
+    {
+      "id": "d5b-026",
+      "domain": 5,
+      "topic": "Lambda Init phase timeout during model loading",
+      "question": "A Lambda function written in Python 3.12 loads a 2 GB machine learning model in its global code, which takes about 25 seconds. The function timeout is 60 seconds. The first request to each new environment takes much longer than expected, and the log contains an INIT_REPORT line with Phase: init and Status: timeout at about 10 seconds. The function answers API requests all day, at a steady and predictable level of concurrency. Users must not wait for the model to load.\n\nWhich solution meets these requirements?",
+      "options": {
+        "A": "Increase the function timeout from 60 seconds to 5 minutes, so that the Init phase has enough time to load the whole model before it is stopped.",
+        "B": "Publish a version, configure provisioned concurrency for the expected concurrency, and invoke that version through an alias.",
+        "C": "Move the code that loads the model into the handler, so that the Init phase limit doesn't apply.",
+        "D": "Set reserved concurrency equal to the expected concurrency, so that Lambda keeps environments initialized."
+      },
+      "correct": [
+        "B"
+      ],
+      "choose": 1,
+      "explanation": "For a normal on-demand function, the Init phase is limited to 10 seconds. If it isn't finished, Lambda runs the initialization again as part of the first invocation. With provisioned concurrency, that limit doesn't apply, and initialization is done before requests arrive.",
+      "whyWrong": {
+        "A": "The 10-second limit on Init for an on-demand function doesn't depend on the function timeout. Users would still wait.",
+        "C": "This avoids the Init timeout, but now requests wait for the load inside the handler.",
+        "D": "Reserved concurrency sets aside and caps concurrency. It doesn't initialize environments in advance."
+      }
+    },
+    {
+      "id": "d5b-027",
+      "domain": 5,
+      "topic": "CodeBuild access denied on KMS-encrypted pipeline artifacts",
+      "question": "A security team changed the artifact store of an AWS CodePipeline pipeline from the default encryption key to a customer managed AWS KMS key. The key policy delegates access control to IAM policies in the account. The Source stage still succeeds, because the pipeline's service role was updated. The next stage runs AWS CodeBuild in the same account, and it now fails in the DOWNLOAD_SOURCE phase with an access denied error. The CodeBuild service role already has access to the artifact bucket.\n\nWhat should the DevOps engineer do?",
+      "options": {
+        "A": "Add the CodeBuild service role's ARN to the bucket policy of the artifact bucket, with permission for s3:GetObject and s3:GetObjectVersion.",
+        "B": "Allow codepipeline.amazonaws.com to assume the CodeBuild service role, so that the pipeline can decrypt the artifact and hand it to the build.",
+        "C": "Turn on artifact encryption in the CodeBuild project with the aws/s3 managed key, so that the project ignores the encryption of its input.",
+        "D": "Add a statement to the CodeBuild service role's policy that allows it to use the KMS key, including the kms:Decrypt and kms:GenerateDataKey* actions."
+      },
+      "correct": [
+        "D"
+      ],
+      "choose": 1,
+      "explanation": "CodeBuild downloads the input artifact with its own service role, not with the pipeline's role. The object is encrypted with the customer managed key, so the role needs kms:Decrypt. It also needs permission to generate data keys for writing encrypted output artifacts.",
+      "whyWrong": {
+        "A": "The role already has bucket access in the same account. The missing permission is for the key.",
+        "B": "CodePipeline doesn't decrypt artifacts for CodeBuild. The build reads them itself.",
+        "C": "The output encryption setting doesn't change how the input is encrypted, so the project must still decrypt it."
+      }
+    },
+    {
+      "id": "d5b-028",
+      "domain": 5,
+      "topic": "EventBridge target role unable to start a pipeline",
+      "question": "An Amazon EventBridge rule should start an AWS CodePipeline pipeline whenever a new object version arrives in a source bucket. After an engineer rebuilt the rule with a new IAM role, uploads no longer start the pipeline. In CloudWatch, the rule's MatchedEvents, Invocations and FailedInvocations metrics all rise with each upload. Starting the pipeline by hand works.\n\nWhich change is MOST likely to fix the problem?",
+      "options": {
+        "A": "Make sure that the target's role trusts events.amazonaws.com and allows codepipeline:StartPipelineExecution on the pipeline.",
+        "B": "Correct the event pattern so that it matches the Object Created detail-type and the name of the source bucket, and then test it in the EventBridge sandbox.",
+        "C": "Turn on EventBridge notifications for the source bucket, so that S3 sends events to the default bus.",
+        "D": "Add s3:GetObjectVersion permission for the source bucket to the pipeline's service role, so that the Source action can read the new object version."
+      },
+      "correct": [
+        "A"
+      ],
+      "choose": 1,
+      "explanation": "MatchedEvents shows that the pattern is right. FailedInvocations shows that EventBridge couldn't call the target. For a pipeline target, EventBridge assumes the target's IAM role, which must trust events.amazonaws.com and allow codepipeline:StartPipelineExecution on the pipeline.",
+      "whyWrong": {
+        "B": "MatchedEvents is rising, so the pattern already matches the uploads.",
+        "C": "If events weren't arriving, the rule would have no matches.",
+        "D": "That would make the Source action fail after the pipeline starts. Here the pipeline never starts, and manual runs work."
+      }
+    },
+    {
+      "id": "d5b-029",
+      "domain": 5,
+      "topic": "Impaired EBS volume with I/O disabled",
+      "question": "After an underlying hardware problem, the status of an Amazon EBS data volume is impaired. An event says that I/O is disabled because the volume's data might be inconsistent. The volume holds a database on a Linux EC2 instance, and it is attached but not the root volume. The database is stopped. The latest snapshot is 20 hours old. The company wants to keep as much recent data as possible, and must not run the database on a damaged file system.\n\nWhich TWO actions should the engineer take before starting the database again? (Choose TWO.)",
+      "options": {
+        "A": "Restore the most recent snapshot to a new volume, attach it in place of the impaired volume, and delete the impaired volume.",
+        "B": "Modify the volume to a Provisioned IOPS type, so that Amazon EBS moves the data to healthy hardware and clears the status.",
+        "C": "Enable I/O on the volume by using the Enable I/O action or the EnableVolumeIO API.",
+        "D": "Turn on the Auto-Enable IO attribute and start the database, so that the volume is no longer reported as impaired.",
+        "E": "Unmount the file system and run a consistency check on it, such as fsck, and then review the result."
+      },
+      "correct": [
+        "C",
+        "E"
+      ],
+      "choose": 2,
+      "explanation": "Amazon EBS turns off I/O to protect data that might be inconsistent. You first enable I/O on the volume, which makes it readable again. You then check the file system for errors, and repair it if needed, before the database uses it.",
+      "whyWrong": {
+        "A": "This would throw away up to 20 hours of data that may well be intact.",
+        "B": "Changing the volume type isn't a way to repair a volume, and I/O would still be disabled.",
+        "D": "That attribute skips the protection. The database would run on data that nobody has checked."
+      }
+    },
+    {
+      "id": "d5b-030",
+      "domain": 5,
+      "topic": "Instance-level EBS burst limits",
+      "question": "A nightly job runs for two hours on an m5.large EC2 instance. Its gp3 volume is provisioned with 10,000 IOPS and 500 MiB/s. The job is fast for about the first 30 minutes, and then disk throughput falls sharply until the end. CloudWatch shows that the volume never reaches its provisioned limits. The instance's EBSByteBalance% metric falls to 0 when the slowdown starts.\n\nWhich change gives the job consistent disk performance?",
+      "options": {
+        "A": "Raise the gp3 volume to 16,000 IOPS and 1,000 MiB/s, so that the volume can keep up with the job after the first 30 minutes.",
+        "B": "Convert the gp3 volume to gp2 and increase its size, so that the volume builds up a larger balance of burst credits during the day.",
+        "C": "Move the job to an instance type or size whose baseline EBS bandwidth, not only its burst bandwidth, meets the throughput that the job needs.",
+        "D": "Take a snapshot and turn on fast snapshot restore, so that the blocks of the volume are fully initialized before the job starts every night."
+      },
+      "correct": [
+        "C"
+      ],
+      "choose": 1,
+      "explanation": "Smaller instance sizes can burst to their maximum EBS bandwidth for a limited time and then fall back to a lower baseline. EBSByteBalance% at 0 shows that the instance has used up its throughput credits. The bottleneck is the instance, so it needs a type with a higher sustained EBS bandwidth.",
+      "whyWrong": {
+        "A": "The volume isn't reaching its present limits. More volume performance can't pass through the instance's limit.",
+        "B": "The credits that ran out belong to the instance, not to the volume.",
+        "D": "This helps with volumes newly created from snapshots. Here the job starts fast and slows down when credits run out."
+      }
+    },
+    {
+      "id": "d5b-031",
+      "domain": 5,
+      "topic": "Repairing an unreachable instance with EC2Rescue",
+      "question": "After an engineer edited /etc/fstab on an Amazon Linux EC2 instance and rebooted it, the instance fails its instance status check. SSH and Session Manager don't work. The system status check passes. The unencrypted root volume is on Amazon EBS, the instance has an Elastic IP address, and it uses no instance store data. No OS user has a password. The team can accept downtime and wants an automated repair attempt with a backup taken first.\n\nWhich solution needs the LEAST manual work?",
+      "options": {
+        "A": "Connect through the EC2 Serial Console, sign in as ec2-user, correct the wrong entry in /etc/fstab, and reboot the instance.",
+        "B": "Use Systems Manager Run Command with the AWS-RunShellScript document to put back the earlier version of /etc/fstab, and reboot.",
+        "C": "Stop the instance, detach the root volume, attach it to a helper instance, mount it and edit the file, and then reverse all the steps.",
+        "D": "Run the AWSSupport-ExecuteEC2Rescue Systems Manager Automation runbook against the instance, and test access when it finishes."
+      },
+      "correct": [
+        "D"
+      ],
+      "choose": 1,
+      "explanation": "The AWSSupport-ExecuteEC2Rescue runbook stops the instance, makes a backup AMI, and works on the root volume offline from a temporary helper instance. It tries to repair common causes of unreachable instances. It fits here because the root volume is an unencrypted EBS volume.",
+      "whyWrong": {
+        "A": "Signing in at the serial console prompt needs a user with a password, and none exists.",
+        "B": "The instance didn't finish booting, so SSM Agent isn't available to run commands.",
+        "C": "This works, but it is the manual version of what the runbook automates."
+      }
+    },
+    {
+      "id": "d5b-032",
+      "domain": 5,
+      "topic": "Preparing EC2 Serial Console access in advance",
+      "question": "An operations team wants to use the EC2 Serial Console to sign in to Linux instances that lose network connectivity. All instances are built on the AWS Nitro System. The team's IAM role already allows ec2-instance-connect:SendSerialConsoleSSHPublicKey for the instances. In a first test on a healthy instance, an engineer can't open a serial console session at all. The instances were launched from an AMI that uses only SSH keys.\n\nWhich TWO steps are needed so that engineers can connect and sign in? (Choose TWO.)",
+      "options": {
+        "A": "Allow EC2 Serial Console access at the account level in each Region where it will be used.",
+        "B": "Add an inbound rule for TCP port 22 from the EC2 Instance Connect service IP ranges to the instances' security groups.",
+        "C": "Create an EC2 Instance Connect Endpoint in the VPC, and allow the team's role to open tunnels through the endpoint.",
+        "D": "Set a password for an OS user on each instance before it is needed.",
+        "E": "Attach the AmazonSSMManagedInstanceCore policy to the instance profile, so that SSM Agent can start the console session."
+      },
+      "correct": [
+        "A",
+        "D"
+      ],
+      "choose": 2,
+      "explanation": "Serial console access is off by default. It must be allowed for the account in each Region. The console then shows the normal login prompt of the operating system, which asks for a password, so a user with a password must already exist on each Linux instance.",
+      "whyWrong": {
+        "B": "The serial console doesn't use the instance's network, so security groups don't matter.",
+        "C": "This endpoint is for SSH or RDP over the network. It isn't used for the serial console.",
+        "E": "The serial console doesn't use SSM Agent. That policy is for Systems Manager features."
+      }
+    },
+    {
+      "id": "d5b-033",
+      "domain": 5,
+      "topic": "Diagnosing instances missing from Systems Manager",
+      "question": "A team launched EC2 instances in several VPCs of one account. Six of them don't appear as managed nodes in AWS Systems Manager. The instances sit in different subnets, with different route tables, network ACLs, security groups and instance profiles, and some of the VPCs use interface endpoints. The engineer wants to find the cause for each instance as quickly as possible, without signing in to the instances or writing scripts.\n\nWhich solution meets these requirements?",
+      "options": {
+        "A": "Create a State Manager association with the AWS-UpdateSSMAgent document that targets the six instances, and read the output for errors.",
+        "B": "Run the AWSSupport-TroubleshootManagedInstance Automation runbook for each affected instance, and review the runbook output.",
+        "C": "Use Fleet Manager to open the file system of each instance, and look for connection errors in the SSM Agent log files.",
+        "D": "Turn on VPC Flow Logs for all subnets and query them in Amazon Athena for rejected traffic from the instances to port 443."
+      },
+      "correct": [
+        "B"
+      ],
+      "choose": 1,
+      "explanation": "AWSSupport-TroubleshootManagedInstance is an AWS runbook made for this case. It reviews the security groups, VPC endpoints, network ACLs and route tables of the instance, and its instance profile. It needs no access to the operating system.",
+      "whyWrong": {
+        "A": "State Manager can only reach instances that are already managed nodes.",
+        "C": "Fleet Manager also works only with managed nodes.",
+        "D": "Flow logs could show blocked traffic later. They say nothing about IAM and take much longer to set up."
+      }
+    },
+    {
+      "id": "d5b-034",
+      "domain": 5,
+      "topic": "Preserving volatile and disk evidence",
+      "question": "Amazon GuardDuty reports that an EC2 instance is communicating with a command and control server. The incident response team suspects malware that runs only in memory. The instance is a Systems Manager managed node. The investigators need the contents of memory and an exact copy of the disks, and they must be able to work in a separate forensics account. The volumes are encrypted with a customer managed KMS key.\n\nWhich TWO actions preserve the evidence that the team needs? (Choose TWO.)",
+      "options": {
+        "A": "Stop the instance at once to freeze its state, and then start it again in an isolated subnet to capture its memory.",
+        "B": "While the instance is still running, use Systems Manager Run Command to run a memory capture tool, and write the output to a protected S3 bucket.",
+        "C": "Create an AMI of the instance with the reboot option, because an AMI contains both the memory contents and the disks.",
+        "D": "Export the instance's system log and console screenshot with the EC2 API, and store them in the forensics account.",
+        "E": "Create snapshots of all attached EBS volumes, share them with the forensics account, and give that account access to the KMS key."
+      },
+      "correct": [
+        "B",
+        "E"
+      ],
+      "choose": 2,
+      "explanation": "Memory is lost when an instance stops or terminates, so it must be captured while the instance is running. EBS snapshots then give point-in-time copies of the disks. Encrypted snapshots can be shared with another account if that account is also allowed to use the customer managed key.",
+      "whyWrong": {
+        "A": "Stopping the instance erases its memory, which is the most important evidence here.",
+        "C": "An AMI holds only disk snapshots and launch settings. The reboot would also clear the memory.",
+        "D": "These show only boot messages and a picture of the screen. They hold neither the memory nor the disks."
+      }
+    },
+    {
+      "id": "d5b-035",
+      "domain": 5,
+      "topic": "Cutting tracked connections during isolation",
+      "question": "An attacker has an open SSH session to an EC2 instance from one public IP address. To contain the incident, a responder removed the inbound SSH rule, which allowed a specific CIDR range, from the instance's security group. New connection attempts now fail, but the attacker's present session keeps working. The instance must stay running so that its memory can be captured, and other instances in the subnet must keep serving customers.\n\nWhich action ends the attacker's session with the LEAST impact?",
+      "options": {
+        "A": "Replace all of the instance's security groups with a new group that has no inbound rules and no outbound rules, and wait for the change to be applied.",
+        "B": "Reboot the instance so that all TCP sessions are closed, and then capture the memory when it is back.",
+        "C": "Add network ACL rules to the instance's subnet that deny traffic to and from the attacker's IP address, numbered before the allow rules.",
+        "D": "Remove the default route to the internet gateway from the subnet's route table, so that replies can't leave the VPC."
+      },
+      "correct": [
+        "C"
+      ],
+      "choose": 1,
+      "explanation": "Security groups are stateful. An existing tracked connection may continue after its rule is removed. Network ACLs are stateless and check every packet, so a deny rule for the attacker's address cuts the session at once, and other traffic in the subnet isn't affected.",
+      "whyWrong": {
+        "A": "Changing security groups doesn't reliably end connections that are already tracked. They can go on until they time out.",
+        "B": "A reboot would destroy the memory evidence.",
+        "D": "This would cut internet access for every instance in the subnet, including those that serve customers."
+      }
+    },
+    {
+      "id": "d5b-036",
+      "domain": 5,
+      "topic": "Protecting a compromised Auto Scaling instance",
+      "question": "An EC2 instance in an Auto Scaling group behind an Application Load Balancer is suspected to be compromised. The group uses ELB health checks. In an earlier incident, Auto Scaling terminated the suspicious instance soon after responders isolated it, and the evidence was lost. This time, the instance must be kept for several days, and the application must return to its full capacity.\n\nWhich TWO actions should the responders take first? (Choose TWO.)",
+      "options": {
+        "A": "Detach the instance from the Auto Scaling group without decrementing the desired capacity.",
+        "B": "Turn on instance scale-in protection for the instance in the Auto Scaling group, and leave it in the group.",
+        "C": "Turn on EC2 termination protection for the instance.",
+        "D": "Suspend the Launch and Terminate processes of the Auto Scaling group until the investigation is finished.",
+        "E": "Increase the health check grace period of the Auto Scaling group to seven days, and leave the instance in the group."
+      },
+      "correct": [
+        "A",
+        "C"
+      ],
+      "choose": 2,
+      "explanation": "While the instance belongs to the group, Auto Scaling replaces it when isolation makes the health check fail. Detaching it without lowering the desired capacity makes the group launch a replacement and leave the instance alone. Termination protection then guards against somebody terminating it by mistake through the EC2 console or API.",
+      "whyWrong": {
+        "B": "Scale-in protection doesn't stop Auto Scaling from replacing an instance that fails its health check.",
+        "D": "The group couldn't replace or add instances for days, so the application wouldn't return to full capacity.",
+        "E": "The grace period applies after an instance enters service. The compromised instance would still count toward capacity."
+      }
+    },
+    {
+      "id": "d5b-037",
+      "domain": 5,
+      "topic": "Revoking leaked instance role credentials",
+      "question": "Temporary credentials of an IAM role that is used by 40 EC2 instances were stolen from one instance and used from an outside network. The vulnerable instance has been isolated. The credentials are valid for several more hours. The other 39 instances run a production workload with the same role and must go on working with only a short interruption at most.\n\nWhich action stops the use of the stolen credentials and meets these requirements?",
+      "options": {
+        "A": "Use the Revoke active sessions option on the role, which denies sessions issued before that time, and have the healthy instances get new credentials.",
+        "B": "Change the trust policy of the role so that ec2.amazonaws.com can no longer assume it, and change it back after the credentials expire.",
+        "C": "Delete the role and its instance profile, create a new role with the same name and the same policies, and attach it to all 40 instances.",
+        "D": "Rotate the access keys of the role in the IAM console, and mark the old keys as inactive so that they can no longer be used."
+      },
+      "correct": [
+        "A"
+      ],
+      "choose": 1,
+      "explanation": "Temporary credentials can't be deleted, but permissions are checked on every request. Revoking active sessions adds a policy that denies requests when aws:TokenIssueTime is older than a given time. The stolen credentials stop working, and credentials that the healthy instances get later are accepted.",
+      "whyWrong": {
+        "B": "A trust policy affects only new sessions. The stolen session would work, while the healthy instances would lose access.",
+        "C": "This stops the stolen session but also breaks all the healthy instances until everything has been rebuilt.",
+        "D": "Roles have no long-term access keys to rotate or deactivate."
+      }
+    },
+    {
+      "id": "d5b-038",
+      "domain": 5,
+      "topic": "Permissions for running commands from a chat channel",
+      "question": "An on-call team uses Amazon Q Developer in chat applications in a Slack channel. The channel receives alarms and can run read-only commands. The channel role and the channel guardrail policy are both set to the ReadOnlyAccess managed policy. The team now needs to force a new deployment of one Amazon ECS service from Slack. Channel members must not get any other write permission.\n\nWhich TWO changes are needed? (Choose TWO.)",
+      "options": {
+        "A": "Replace the guardrail policy with AdministratorAccess, and add the PowerUserAccess managed policy to the channel role.",
+        "B": "Add a policy to the channel role that allows ecs:UpdateService on that one service.",
+        "C": "Give the Amazon Q Developer service-linked role permission to call ecs:UpdateService on that one service.",
+        "D": "Add a customer managed policy to the channel guardrail policies that allows ecs:UpdateService on that service.",
+        "E": "Subscribe the channel's SNS topic to Amazon ECS deployment events, so that the channel is allowed to act on the service."
+      },
+      "correct": [
+        "B",
+        "D"
+      ],
+      "choose": 2,
+      "explanation": "What a channel member can do is the intersection of the role's permissions and the guardrail policies. An action must be allowed by both. Adding ecs:UpdateService for one service to the role gives the permission, and adding it to the guardrails lets it through.",
+      "whyWrong": {
+        "A": "This would let channel members make almost any change in the account.",
+        "C": "Commands run with the channel role or a user role. The service-linked role isn't used for them.",
+        "E": "The topic controls which notifications arrive. It gives no permission to run commands."
+      }
+    },
+    {
+      "id": "d5b-039",
+      "domain": 5,
+      "topic": "Custom notification format for chat channels",
+      "question": "A Lambda function checks nightly backups and publishes the result as plain text to an Amazon SNS topic. The topic is mapped to a Slack channel through Amazon Q Developer in chat applications. CloudWatch alarm messages sent through the same topic show up in Slack, but the function's messages never do. An email subscription on the topic receives both kinds of message.\n\nWhat should the engineer change to get the backup messages into Slack?",
+      "options": {
+        "A": "Turn on raw message delivery for the Slack subscription of the topic, so that the text isn't wrapped in the SNS JSON envelope before it is parsed.",
+        "B": "Add a message attribute named source with the value aws.backup, so that the message is treated as an event from a supported AWS service.",
+        "C": "Extend the channel's guardrail policy to allow the sns:Publish action, so that messages from Lambda functions are permitted in the channel.",
+        "D": "Have the function publish JSON in the custom notification schema, with version set to 1.0, source set to custom, and a content description."
+      },
+      "correct": [
+        "D"
+      ],
+      "choose": 1,
+      "explanation": "Amazon Q Developer in chat applications shows events from supported AWS services, and custom notifications that follow its schema. Plain text from an application is dropped. The JSON message must include \"version\": \"1.0\", \"source\": \"custom\" and a content object with a description.",
+      "whyWrong": {
+        "A": "Plain text isn't in a supported format, with or without the envelope.",
+        "B": "The format is decided by the JSON message body. An attribute doesn't turn plain text into a service event.",
+        "C": "Guardrails limit commands that are run from chat. They don't filter incoming notifications."
+      }
+    },
+    {
+      "id": "d5b-040",
+      "domain": 5,
+      "topic": "Organization-wide operations view in Systems Manager Explorer",
+      "question": "A central operations team works in a dedicated member account of an AWS Organizations organization with 90 accounts. The team wants a single dashboard with open OpsItems, patch compliance and EC2 instance counts for all accounts in three Regions. The team must not use the management account for daily work, and does not want to build its own data pipeline.\n\nWhich TWO actions meet these requirements? (Choose TWO.)",
+      "options": {
+        "A": "Create a Systems Manager Inventory resource data sync in every account that writes to a central S3 bucket, and build an Amazon QuickSight dashboard on it with Amazon Athena queries.",
+        "B": "Turn on CloudWatch cross-account observability with the operations account as the monitoring account, and link the other accounts as sources of metrics, logs and traces.",
+        "C": "Register the operations account as the delegated administrator for Systems Manager Explorer.",
+        "D": "Create the Explorer resource data sync for the whole organization in the management account, and give the operations team's users a read-only role in that account.",
+        "E": "From the operations account, create an Explorer resource data sync that covers the organization and the three Regions."
+      },
+      "correct": [
+        "C",
+        "E"
+      ],
+      "choose": 2,
+      "explanation": "Systems Manager Explorer collects OpsData from many accounts and Regions with a resource data sync that uses AWS Organizations. A delegated administrator can create that sync and see the data from a member account, so the management account isn't needed for daily work.",
+      "whyWrong": {
+        "A": "This is the kind of self-built pipeline that the team wants to avoid, and Inventory doesn't include OpsItems.",
+        "B": "This shares telemetry. OpsItems and patch compliance aren't part of it.",
+        "D": "This works technically, but the team would have to use the management account every day."
+      }
+    },
+    {
+      "id": "d5b-041",
+      "domain": 5,
+      "topic": "CloudWatch alarm on service quota usage",
+      "question": "During a scaling event, new AWS Fargate tasks failed to start because the account had reached its quota for On-Demand vCPUs. A DevOps engineer wants a warning when usage goes above 80 percent of the quota. The company often asks for increases, and the alarm must stay correct when the quota changes, without editing the alarm or running custom code.\n\nWhich solution meets these requirements?",
+      "options": {
+        "A": "Create a CloudWatch alarm on the Fargate usage metric in the AWS/Usage namespace with a static threshold that is equal to 80 percent of the present quota value, and add a note to the runbook to review it.",
+        "B": "Schedule a Lambda function to run every five minutes. It reads the quota from the Service Quotas API, counts the running tasks in all clusters, and publishes the percentage as a custom metric with an alarm.",
+        "C": "Create a CloudWatch alarm on the metric math expression m1/SERVICE_QUOTA(m1)*100, where m1 is the Fargate usage metric in the AWS/Usage namespace, with a threshold of 80.",
+        "D": "Create a CloudWatch alarm with a threshold of 80 percent on the CPUUtilization metric of every ECS service in the account."
+      },
+      "correct": [
+        "C"
+      ],
+      "choose": 1,
+      "explanation": "Several services publish usage metrics in the AWS/Usage namespace. The SERVICE_QUOTA metric math function returns the current quota for a usage metric. The expression m1/SERVICE_QUOTA(m1)*100 gives the percentage used, and it adjusts by itself when the quota changes.",
+      "whyWrong": {
+        "A": "The threshold would be wrong after each quota increase until someone edited it.",
+        "B": "This works, but it is custom code, which the company doesn't want.",
+        "D": "CPU use inside tasks says nothing about how much of the account's vCPU quota is taken."
+      }
+    },
+    {
+      "id": "d5b-042",
+      "domain": 5,
+      "topic": "Automatic quota increase requests",
+      "question": "A small platform team runs workloads that use many AWS services in one account. Twice this year, deployments failed because a quota was reached that nobody was watching. The team wants to be notified when the usage of supported quotas gets close to the limit. For adjustable quotas, it also wants an increase to be requested without anyone taking action. It has no time to create and maintain an alarm for every quota.\n\nWhich solution meets these requirements with the LEAST operational overhead?",
+      "options": {
+        "A": "Turn on Service Quotas Automatic Management in Notify and Auto-Adjust mode, and set up notifications so that the team also hears about refused requests.",
+        "B": "Turn on Service Quotas Automatic Management in Notify Only mode, and have an engineer request an increase by hand after each notification.",
+        "C": "Create CloudWatch usage alarms for each quota, and connect each alarm to a Lambda function that calls the RequestServiceQuotaIncrease API.",
+        "D": "Refresh the AWS Trusted Advisor service limit checks every day with a script, and send all checks with a yellow or red status to the team by email."
+      },
+      "correct": [
+        "A"
+      ],
+      "choose": 1,
+      "explanation": "Service Quotas Automatic Management watches the usage of supported quotas and sends notifications at set usage levels. In Notify and Auto-Adjust mode, it also requests increases for adjustable quotas. AWS may still refuse a request, so the notifications remain important.",
+      "whyWrong": {
+        "B": "The team wants increases to be requested without anyone taking action.",
+        "C": "This means building and maintaining an alarm for every quota, which the team has no time for.",
+        "D": "The checks cover only some quotas, and nothing would request an increase."
+      }
+    },
+    {
+      "id": "d5b-043",
+      "domain": 5,
+      "topic": "Detecting resilience drift from RTO and RPO targets",
+      "question": "A company assessed a critical application in AWS Resilience Hub, and it met the policy of a 1-hour RTO and a 15-minute RPO. Two months later, an outage lasted far longer than the target. A review found that a team had turned off Multi-AZ on the database and shortened backup retention weeks earlier. Management wants the operations team to be told soon after a change makes the application miss its recovery targets.\n\nWhich solution meets this requirement with the LEAST operational overhead?",
+      "options": {
+        "A": "Schedule AWS CloudFormation drift detection every day for the application's stacks, and send an SNS message whenever a resource is reported as drifted from its template.",
+        "B": "In Resilience Hub, turn on automatic daily assessment and drift notification for the application, with an SNS topic that the operations team subscribes to.",
+        "C": "Write AWS Config custom rules for every resource type in the application, and have them compare each configuration with the values recorded in the last assessment report.",
+        "D": "Run an AWS Fault Injection Service experiment every night that fails over the database in production, and raise an alarm if recovery takes longer than one hour."
+      },
+      "correct": [
+        "B"
+      ],
+      "choose": 1,
+      "explanation": "Resilience Hub can assess an application every day and compare the result with its resiliency policy. With drift notification turned on, it publishes to an Amazon SNS topic when the application no longer meets the policy.",
+      "whyWrong": {
+        "A": "This finds differences from the template. It doesn't work out RTO or RPO, and it misses changes made through the template.",
+        "C": "This is a lot of custom work to rebuild something that Resilience Hub already does.",
+        "D": "Nightly failovers in production are risky, and they wouldn't test the RPO or show the lost backup retention."
+      }
+    },
+    {
+      "id": "d5b-044",
+      "domain": 5,
+      "topic": "Deduplicating AWS Health events from the backup Region",
+      "question": "A company starts incident automation from AWS Health events in Amazon EventBridge. It runs workloads in eu-west-1. To stay informed if EventBridge in eu-west-1 is impaired, an engineer also created the same rule in us-west-2, which is the backup Region for Health events. Both rules send events to a central workflow. The workflow now opens two tickets for almost every Health event in eu-west-1.\n\nWhich solution removes the duplicate tickets and keeps the resilience?",
+      "options": {
+        "A": "Have the workflow record detail.communicationId from each event, and skip any event whose communicationId it has already processed.",
+        "B": "Add a filter to the us-west-2 rule so that it matches only events in which detail.backupEvent is false.",
+        "C": "Have the workflow compare the EventBridge id field at the top level of each event, and skip any event whose id it has already processed.",
+        "D": "Delete the us-west-2 rule, and turn on an EventBridge archive in eu-west-1 so that missed events can be replayed after an impairment."
+      },
+      "correct": [
+        "A"
+      ],
+      "choose": 1,
+      "explanation": "AWS Health sends each event to the primary Region and to a backup Region, which is US West (Oregon) for most Regions. Both copies carry the same communicationId. If the workflow records that ID and skips IDs that it has already seen, one ticket is opened whichever copy arrives.",
+      "whyWrong": {
+        "B": "This drops the backup copies, so the company would lose the resilience that the rule was created for.",
+        "C": "AWS documents communicationId as the field for removing duplicates. Copies in two Regions are separate EventBridge events.",
+        "D": "The archive is in the impaired Region, so the company would learn of the event only afterwards."
+      }
+    },
+    {
+      "id": "d5b-045",
+      "domain": 5,
+      "topic": "Generating a post-incident report from an investigation",
+      "question": "After each outage, a team spends two days collecting metrics, log extracts and a timeline for a post-incident review. The company already uses Amazon CloudWatch, and it uses CloudWatch investigations during incidents. It has never used AWS Systems Manager Incident Manager. It wants a structured report with a timeline, the root cause and corrective actions, which engineers can then review and complete.\n\nWhich solution meets these requirements with the LEAST effort?",
+      "options": {
+        "A": "Create an Incident Manager response plan, and complete the post-incident analysis template that the service creates after each incident is resolved.",
+        "B": "Create a CloudWatch dashboard for each application, share its link in the review meeting, and write the timeline in the dashboard's text widgets.",
+        "C": "In the CloudWatch investigation, accept a hypothesis and generate an incident report, and then have the engineers review and complete it.",
+        "D": "Record all API activity in CloudTrail Lake, and schedule a query that exports the events around each outage to an S3 bucket for the reviewers."
+      },
+      "correct": [
+        "C"
+      ],
+      "choose": 1,
+      "explanation": "CloudWatch investigations can generate an incident report from the data collected in an investigation. The report covers findings, the root cause, timeline events and recommended actions. At least one hypothesis must be accepted first, and the investigation group's role needs the permissions for reports.",
+      "whyWrong": {
+        "A": "Incident Manager is no longer open to new customers, and this company has never used it.",
+        "B": "Engineers would still have to put together the timeline and the root cause by hand.",
+        "D": "This gives raw API events only. It has no root cause, no metrics and no corrective actions."
+      }
+    },
+    {
+      "id": "d5b-046",
+      "domain": 5,
+      "topic": "AppConfig rollback skipped when alarm actions are disabled",
+      "question": "A team deploys configuration with AWS AppConfig. The environment has a monitor with a CloudWatch alarm on the application's error rate, and rollback worked in earlier tests. The deployment strategy takes 20 minutes and has a 10-minute bake time. Last night, a maintenance script called DisableAlarmActions on all alarms and never turned them back on. This morning, a faulty configuration pushed the alarm into the ALARM state halfway through the deployment, but AppConfig did not roll back.\n\nWhat should the engineer do so that automatic rollback works in later deployments?",
+      "options": {
+        "A": "Increase the bake time in the deployment strategy to 60 minutes, so that AppConfig watches the alarm for longer after all targets have the configuration.",
+        "B": "Call EnableAlarmActions for the alarm, and correct the maintenance script so that it always turns alarm actions back on, even when it ends with an error.",
+        "C": "Add an action to the alarm that calls the AppConfig StopDeployment API through an SNS topic and a Lambda function, in place of the environment's monitor.",
+        "D": "Give the monitor's IAM role permission to call cloudwatch:SetAlarmState, so that AppConfig can reset the alarm before the next deployment starts."
+      },
+      "correct": [
+        "B"
+      ],
+      "choose": 1,
+      "explanation": "AppConfig doesn't roll back a deployment if actions are disabled on the associated CloudWatch alarm, even when the alarm goes into the ALARM state. The alarm's actions must be enabled again, and the script should always do this when it finishes.",
+      "whyWrong": {
+        "A": "The alarm fired during the deployment, inside the monitored time. A longer bake time changes nothing.",
+        "C": "This is extra code, and it would also not run while the alarm's actions are disabled.",
+        "D": "AppConfig needs cloudwatch:DescribeAlarms, which already worked in tests. It doesn't need to change the alarm's state."
+      }
+    },
+    {
+      "id": "d5b-047",
+      "domain": 5,
+      "topic": "Lambda recursive loop detection stopping a retry design",
+      "question": "A Lambda function reads tasks from an Amazon SQS queue. If a task isn't ready, the function sends it back to the same queue with a delay and an attempt counter in the message. The function stops after 50 attempts, so the loop is limited on purpose. In production, tasks end up in the dead-letter queue after about 16 passes, although the function reports no errors. The team also received an AWS Health notification about the function.\n\nWhich change keeps the present design working?",
+      "options": {
+        "A": "Raise the maxReceiveCount in the queue's redrive policy from its present value to more than 50, so that messages can be received more often.",
+        "B": "Set the event source mapping's maximum concurrency to 2, so that Lambda no longer sees a runaway loop.",
+        "C": "Increase reserved concurrency and the visibility timeout, because the function is being throttled.",
+        "D": "Set the function's recursive loop detection configuration to Allow, and keep the function's own limit of 50 attempts."
+      },
+      "correct": [
+        "D"
+      ],
+      "choose": 1,
+      "explanation": "Lambda detects recursive loops between functions and services such as Amazon SQS, and by default it stops the chain after about 16 invocations. For a design that uses recursion on purpose, you can set the function's recursive loop configuration to Allow. The function then needs its own limit, which this one has.",
+      "whyWrong": {
+        "A": "Each pass sends a new message, so the receive count starts again each time. It isn't the limit that is being reached.",
+        "B": "Detection counts how often one chain of events passes through the function. Concurrency doesn't matter.",
+        "C": "Nothing shows throttling, and the Health notification points to loop detection."
+      }
+    },
+    {
+      "id": "d5b-048",
+      "domain": 5,
+      "topic": "RDS instance stopped after its KMS key was disabled",
+      "question": "During a cleanup, an administrator disabled a customer managed AWS KMS key that seemed unused. A few hours later, a production Amazon RDS for PostgreSQL DB instance became unavailable with the status inaccessible-encryption-credentials-recoverable. The instance is encrypted with that key, has automated backups turned on, and has no read replicas. The mistake was found the next day.\n\nWhat is the fastest way to recover the database with no data loss?",
+      "options": {
+        "A": "Restore the instance to the latest restorable time with point-in-time recovery, and choose a new KMS key for the restored instance.",
+        "B": "Enable the original KMS key again, and then start the DB instance.",
+        "C": "Modify the DB instance to use the aws/rds managed key in place of the disabled key, and apply the change immediately.",
+        "D": "Create a new KMS key, move the alias of the disabled key to the new key, and then reboot the DB instance so that it picks up the alias."
+      },
+      "correct": [
+        "B"
+      ],
+      "choose": 1,
+      "explanation": "In this recoverable state, RDS has stopped the instance because it can't use the key. The state lasts seven days. If the key is enabled again in that time, you can start the instance with its data intact. After that, only a restore is possible.",
+      "whyWrong": {
+        "A": "The backups are encrypted with the disabled key too, and a restore is slower and gives a new endpoint.",
+        "C": "You can't change the KMS key of an existing encrypted DB instance.",
+        "D": "The data was encrypted with the original key. An alias that points to another key can't decrypt it."
+      }
+    },
+    {
+      "id": "d5b-049",
+      "domain": 5,
+      "topic": "Finding Lambda@Edge logs in the right Region",
+      "question": "A company uses a Lambda@Edge function on the origin response event of an Amazon CloudFront distribution. Users in Australia report HTTP 502 errors, while users in the United States have no problems. The developer opens CloudWatch Logs in us-east-1, where the function was created, but finds only log entries from requests made in the eastern United States. The function's role has permission to write logs, and the default log group name is used.\n\nWhere should the developer look for the log entries of the failing requests?",
+      "options": {
+        "A": "In the log group /aws/cloudfront/function/<function-name> in us-east-1, which collects the output from all edge locations in one place",
+        "B": "In the CloudFront standard logs in Amazon S3, which include the output of the function when the x-edge-result-type field shows an error",
+        "C": "In the log group /aws/lambda/<function-name> in us-east-1, after turning on log replication from the edge Regions in the function's settings",
+        "D": "In the log group /aws/lambda/us-east-1.<function-name> in the Regions near the affected users, such as ap-southeast-2, where the function ran for them"
+      },
+      "correct": [
+        "D"
+      ],
+      "choose": 1,
+      "explanation": "Lambda@Edge runs in AWS Regions close to the viewers and writes its logs in the Region where it ran. The default log group name there starts with the prefix us-east-1, because the function was created in that Region.",
+      "whyWrong": {
+        "A": "That is where CloudFront Functions write their logs. This is a Lambda@Edge function.",
+        "B": "Standard logs show that a request failed. They don't contain the function's log output.",
+        "C": "Lambda@Edge has no such replication setting. Its logs stay in the Region where the function ran."
+      }
+    },
+    {
+      "id": "d5b-050",
+      "domain": 5,
+      "topic": "Network ACL blocking ephemeral return traffic",
+      "question": "A security team replaced the default network ACL of a private application subnet with a custom one. It allows inbound TCP 8080 from the load balancer subnets and outbound TCP 443 to 0.0.0.0/0. Now the Application Load Balancer reports all targets in the subnet as unhealthy because of timeouts. The security groups weren't changed. VPC Flow Logs for the targets show ACCEPT for traffic arriving on port 8080 and REJECT for traffic from port 8080 back to the load balancer.\n\nWhich change fixes the health checks and follows least privilege?",
+      "options": {
+        "A": "Add an outbound network ACL rule that allows TCP ports 1024-65535 to the load balancer subnets, to cover the replies.",
+        "B": "Add an outbound network ACL rule that allows TCP port 8080 to the load balancer subnets, to match the present inbound rule.",
+        "C": "Add an outbound rule to the targets' security group that allows TCP ports 1024-65535 to the load balancer's security group.",
+        "D": "Add inbound and outbound network ACL rules that allow all traffic to and from 0.0.0.0/0, and rely on the security groups for filtering."
+      },
+      "correct": [
+        "A"
+      ],
+      "choose": 1,
+      "explanation": "Network ACLs are stateless, so replies need their own rule. The targets answer from port 8080 to the high-numbered ephemeral port that the load balancer used. An outbound rule for ports 1024-65535 to the load balancer subnets allows those replies.",
+      "whyWrong": {
+        "B": "Port 8080 is the source port of the replies. Their destination is an ephemeral port, so this rule wouldn't match.",
+        "C": "Security groups are stateful, so replies are already allowed. The network ACL is what rejects them.",
+        "D": "This would fix the health checks, but it removes the control that the security team wanted to add."
+      }
+    }
+  ]
+}

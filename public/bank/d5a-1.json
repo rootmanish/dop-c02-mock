@@ -73,9 +73,9 @@
       "topic": "EventBridge Pipes with enrichment",
       "question": "A monitoring vendor writes alert messages to an Amazon SQS queue. Only alerts with a severity of HIGH or CRITICAL need action. For each of those alerts, the company must look up the owning team from an internal REST API that is exposed through Amazon API Gateway, and then start an AWS Step Functions incident workflow with the alert and the owner details. The team wants to write and maintain as little code as possible.\n\nWhich solution meets these requirements?",
       "options": {
-        "A": "Create a Lambda function with an SQS event source mapping. In the function, drop low-severity alerts, call the API Gateway endpoint, and call StartExecution on the state machine with the merged result.",
+        "A": "Create a Lambda function with an SQS event source mapping that drops low-severity alerts, calls the API Gateway endpoint, and starts the state machine with the result.",
         "B": "Create an EventBridge rule with the SQS queue as the event source and a pattern that matches HIGH and CRITICAL alerts, and add the API Gateway endpoint and the state machine as two targets of the rule.",
-        "C": "Subscribe the queue to an Amazon SNS topic with a filter policy on severity, and subscribe the API Gateway endpoint to the topic so that it can start the state machine after the lookup finishes.",
+        "C": "Subscribe the queue to an Amazon SNS topic with a filter policy on severity, and subscribe the API Gateway endpoint so that it starts the state machine after the lookup.",
         "D": "Create an EventBridge pipe with the SQS queue as the source, a filter on the severity field, the API Gateway endpoint as the enrichment step, and the state machine as the target."
       },
       "correct": [
@@ -164,9 +164,9 @@
       "question": "Ten teams publish custom events to a shared EventBridge event bus. Consumers often break after producers add or rename fields, and developers hand-write classes for events by reading samples from logs. The platform team wants an up-to-date, versioned description of each event type and strongly typed classes for Java, Python and TypeScript consumers, with minimal effort from the producer teams.\n\nWhich solution meets these requirements?",
       "options": {
         "A": "Require each producer team to publish a JSON Schema file for every event to a shared Amazon S3 bucket, and run a nightly AWS CodeBuild project that generates classes from the files.",
-        "B": "Add a CloudWatch Logs target to a catch-all rule on the bus, and use CloudWatch Logs Insights to show the fields that appear in each event type so developers can update their classes.",
+        "B": "Send all events to CloudWatch Logs with a catch-all rule, and use Logs Insights to show developers the fields in each event type.",
         "C": "Turn on schema discovery for the event bus, and have developers download code bindings for each discovered schema from the EventBridge schema registry.",
-        "D": "Store an event definition in AWS AppConfig for each event type, and validate every PutEvents call against it with a Lambda authorizer in front of the bus."
+        "D": "Store an event definition in AWS AppConfig for each event type, and validate every PutEvents call with a Lambda authorizer on the bus."
       },
       "correct": [
         "C"
@@ -208,8 +208,8 @@
       "question": "An operations team publishes monitoring events to an Amazon SNS topic from a vendor agent. The agent writes a JSON message body that includes a severity field, but it cannot set SNS message attributes. A paging Lambda function subscribed to the topic must receive only events with a severity of critical. Other subscribers must keep receiving every event.\n\nWhich solution meets these requirements with the LEAST operational overhead?",
       "options": {
         "A": "Set a filter policy on the Lambda subscription that matches severity equal to critical, and set the subscription's filter policy scope to MessageBody.",
-        "B": "Set a filter policy on the topic that matches severity equal to critical, and leave the filter policy scope at the default of MessageAttributes so all subscribers are covered.",
-        "C": "Keep the subscription unfiltered and add a check at the start of the Lambda function that returns early when the severity field in the message is anything other than critical.",
+        "B": "Set a filter policy on the topic that matches severity equal to critical, and keep the default scope of MessageAttributes.",
+        "C": "Keep the subscription unfiltered, and have the Lambda function return early when the severity in the message is not critical.",
         "D": "Put a Lambda function between the agent and the topic that copies the severity field into a message attribute, then set an attribute-based filter policy on the paging subscription."
       },
       "correct": [
@@ -275,7 +275,7 @@
       "topic": "SQS visibility timeout for Lambda consumers",
       "question": "A Lambda function processes image jobs from an Amazon SQS standard queue through an event source mapping. The function timeout is 5 minutes, and most jobs take 2 to 4 minutes. The queue's visibility timeout is 60 seconds. Users report that many images are processed two or three times, and CloudWatch shows no function errors.\n\nWhat should a DevOps engineer change to stop the duplicate processing?",
       "options": {
-        "A": "Reduce the event source mapping batch size to 1 so that each invocation finishes its single message before the visibility timeout expires.",
+        "A": "Reduce the batch size to 1 so that each invocation finishes before the visibility timeout expires.",
         "B": "Convert the queue to an Amazon SQS FIFO queue with content-based deduplication so that the same message cannot be delivered to the function twice.",
         "C": "Set the queue's visibility timeout to at least six times the function timeout, for example 30 minutes.",
         "D": "Lower the function timeout to 60 seconds so that it matches the queue's visibility timeout, and let failed jobs retry from the queue until they finish."
@@ -298,8 +298,8 @@
       "question": "A fleet of 200 containers polls several Amazon SQS queues in a tight loop. Traffic is bursty, and most of the time the queues are empty. The monthly SQS bill is dominated by ReceiveMessage calls, and CloudWatch shows that NumberOfEmptyReceives is far higher than NumberOfMessagesReceived. Latency for messages that do arrive must stay low.\n\nWhich change is the MOST cost-effective way to fix this?",
       "options": {
         "A": "Configure each queue as a delay queue with a 20-second delivery delay so that messages are released in batches and the workers make fewer calls to receive them.",
-        "B": "Add a fixed 20-second sleep in the workers after every empty response before they call ReceiveMessage again, and keep short polling enabled on the queues.",
-        "C": "Raise MaxNumberOfMessages to 10 on every ReceiveMessage call so that each call returns more messages when the queues are busy and fewer calls are needed overall.",
+        "B": "Add a 20-second sleep in the workers after every empty response, and keep short polling on the queues.",
+        "C": "Raise MaxNumberOfMessages to 10 on every ReceiveMessage call so that fewer calls are needed.",
         "D": "Enable long polling by setting ReceiveMessageWaitTimeSeconds to 20 on the queues, or WaitTimeSeconds on each ReceiveMessage call."
       },
       "correct": [
@@ -389,9 +389,9 @@
       "topic": "SQS partial batch responses in Lambda",
       "question": "A Lambda function processes Amazon SQS messages in batches of 10. When one message in a batch fails validation, the function throws an exception, and all 10 messages return to the queue. The nine good messages are processed again, which creates duplicate shipments. The team wants only failed messages to be retried, with the smallest change.\n\nWhat should a DevOps engineer do?",
       "options": {
-        "A": "Set the batch size to 1 on the event source mapping so that each invocation processes only one message, and a failure can only ever return that single message.",
+        "A": "Set the batch size to 1 on the event source mapping so that a failure can only ever return that single message.",
         "B": "Add ReportBatchItemFailures to the event source mapping's function response types, and return the IDs of failed messages in batchItemFailures.",
-        "C": "Lower the maxReceiveCount on the source queue's redrive policy to 1 so that any message that fails once moves straight to the dead-letter queue instead.",
+        "C": "Lower maxReceiveCount on the source queue to 1 so that a message that fails once moves straight to the dead-letter queue.",
         "D": "Have the function call DeleteMessage for each successful message during processing, and then throw an exception at the end if any message in the batch failed."
       },
       "correct": [
@@ -475,7 +475,7 @@
       "id": "d5a-022",
       "domain": 5,
       "topic": "Incident Manager response plan automation",
-      "question": "A company wants a consistent response when the CloudWatch alarm for checkout errors goes into ALARM. The response must automatically open an incident with a defined impact level, engage the on-call engineer, open a shared Slack channel for responders, and run an SSM Automation runbook that collects diagnostics. Responders must be able to see a timeline of what happened and run a post-incident analysis.\n\nWhich solution meets these requirements?",
+      "question": "A company has used AWS Systems Manager OpsCenter, Automation and Incident Manager since 2024. It wants a consistent response when the CloudWatch alarm for checkout errors goes into ALARM. The response must automatically open an incident with a defined impact level, engage the on-call engineer, open a shared Slack channel for responders, and run an SSM Automation runbook that collects diagnostics. Responders must be able to see a timeline of what happened and run a post-incident analysis.\n\nWhich solution meets these requirements?",
       "options": {
         "A": "Configure the alarm to create an OpsCenter OpsItem with a high severity, and associate an SSM Automation runbook with the OpsItem so that responders can run it from the OpsItem page.",
         "B": "Create an AWS Systems Manager Incident Manager response plan with the impact, the on-call escalation, a chat channel and the runbook, and make it the target of the alarm.",
@@ -486,7 +486,7 @@
         "B"
       ],
       "choose": 1,
-      "explanation": "An Incident Manager response plan defines the incident title and impact, the contacts or escalation plan to engage, the chat channel, and runbooks to run. A CloudWatch alarm or EventBridge rule can start it. Incident Manager records a timeline and supports post-incident analysis.",
+      "explanation": "An Incident Manager response plan defines the incident title and impact, the contacts or escalation plan to engage, the chat channel, and runbooks to run. A CloudWatch alarm or EventBridge rule can start it. Incident Manager records a timeline and supports post-incident analysis. Incident Manager closed to new customers on 7 November 2025, but existing customers can keep using it.",
       "whyWrong": {
         "A": "OpsItems track operational issues, but they do not engage on-call contacts, open a chat channel, or provide an incident timeline and analysis.",
         "C": "It pages and starts the runbook, but you build the workflow yourself and get no incident record, timeline or analysis.",
@@ -510,7 +510,7 @@
         "D"
       ],
       "choose": 2,
-      "explanation": "On-call schedules in Incident Manager rotate contacts automatically. An escalation plan engages contacts or schedules in stages with a set duration, and it stops escalating once someone acknowledges. Pointing the response plan at the escalation plan covers both requirements.",
+      "explanation": "On-call schedules in Incident Manager rotate contacts automatically. An escalation plan engages contacts or schedules in stages with a set duration, and it stops escalating once someone acknowledges. Pointing the response plan at the escalation plan covers both requirements. Incident Manager closed to new customers on 7 November 2025, but existing customers can keep using it.",
       "whyWrong": {
         "A": "A contact's engagement plan only lists that person's own contact channels. It does not rotate duty and is not meant for escalating to someone else.",
         "C": "This is a manual rotation, and alarms cannot wait for an acknowledgement before escalating.",

@@ -217,7 +217,7 @@
       },
       "correct": ["A"],
       "choose": 1,
-      "explanation": "Stage conditions can use rules. A DeploymentWindow rule checks the current time against a cron expression and time zone, so a before-entry condition on Prod only lets deployments into the stage during the allowed window. Earlier stages are not affected.",
+      "explanation": "Stage conditions can use rules. A DeploymentWindow rule checks the current time against a cron expression and time zone, so a before-entry condition on Prod only lets deployments into the stage during the allowed window. Outside the window the rule fails and the condition's result (Fail or Skip) applies, so nothing is deployed to Prod. Earlier stages are not affected.",
       "whyWrong": {
         "B": "It works, but it is custom scheduling code to maintain.",
         "C": "This would block builds and staging runs too, because it stops the whole pipeline from starting.",

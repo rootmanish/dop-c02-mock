@@ -174,14 +174,12 @@ async function progress(req, env) {
   });
 }
 
-// Question ids in the published bank, loaded once per isolate. Only these get per-question stats.
+// Every question id ever published (current and retired), loaded once per isolate. Only these get per-question stats.
+// A small generated index, so a request never has to parse the whole bank.
 let bankIds = null;
 async function getBankIds(env, url) {
   if (bankIds) return bankIds;
-  const m = await (await env.ASSETS.fetch(new URL("/bank/manifest.json", url))).json();
-  const ids = new Set();
-  for (const f of m.files) (await (await env.ASSETS.fetch(new URL(`/bank/${f}`, url))).json()).questions.forEach(q => ids.add(q.id));
-  return (bankIds = ids);
+  return (bankIds = new Set(await (await env.ASSETS.fetch(new URL("/bank/ids.json", url))).json()));
 }
 
 async function body(req, max) {

@@ -1,0 +1,565 @@
+{
+  "title": "Domain 2 drill B1 – 25 questions",
+  "questions": [
+    {
+      "id": "d2b-001",
+      "domain": 2,
+      "topic": "Coverage limits of proactive controls",
+      "question": "A company uses AWS Control Tower. Accounts in the Restricted OU must never have an internet gateway attached to a customer-managed VPC. A platform engineer turned on a proactive control on the OU that checks networking resources before they are deployed. A month later, an audit found internet gateways in four accounts. Two had been created with Terraform, one with the AWS CLI and one in the console.\n\nThe company wants these requests to be blocked no matter which tool makes them. Which solution meets this requirement with the LEAST operational overhead?",
+      "options": {
+        "A": "Enable a detective control on the Restricted OU and send its AWS Config findings to a Lambda function that deletes any internet gateway that it reports.",
+        "B": "Enable the preventive control for the same objective on the Restricted OU, so that an SCP denies the API calls that create or attach an internet gateway.",
+        "C": "Keep the proactive control and register the same CloudFormation hook in every Region of each account, so that it also evaluates Terraform and AWS CLI requests.",
+        "D": "Re-register the Restricted OU so that Control Tower repairs the drift and applies the proactive control again to all resources in its accounts."
+      },
+      "correct": [
+        "B"
+      ],
+      "choose": 1,
+      "explanation": "Proactive controls are CloudFormation hooks, so they only check resources created or updated through CloudFormation stack operations. Preventive controls are policies such as SCPs. They are enforced on the API call itself, so they apply to the console, the AWS CLI, Terraform and CloudFormation alike.",
+      "whyWrong": {
+        "A": "This reacts after the gateway exists, so there is a window of exposure. It also adds code to maintain. The requirement is to block the request.",
+        "C": "Proactive controls run as CloudFormation hooks on stack operations. Registering a hook in more places doesn't make it see direct API calls.",
+        "D": "There is no drift. The control works as designed, but it only checks resources that CloudFormation creates or updates."
+      }
+    },
+    {
+      "id": "d2b-002",
+      "domain": 2,
+      "topic": "Repairing a modified Control Tower SCP",
+      "question": "An administrator edited an SCP named aws-guardrails-AbCdEf directly in the AWS Organizations console to unblock a project. The SCP is managed by AWS Control Tower and is attached to a registered OU that has 60 accounts. Control Tower now reports drift of type SCP_UPDATED on the OU. The project has ended, and the company wants the original controls back in force.\n\nWhat is the FASTEST supported way to resolve the drift?",
+      "options": {
+        "A": "Detach the SCP from the OU, delete it in AWS Organizations, and wait for the daily Control Tower scan to create it again.",
+        "B": "Call the ResetEnabledControl API operation for each control that is implemented by the SCP.",
+        "C": "Update the provisioned product in Account Factory for each of the 60 accounts in the OU, so that each account gets the baseline again.",
+        "D": "Open the Organization page of the AWS Control Tower console and re-register the OU, which restores the managed SCPs on it."
+      },
+      "correct": [
+        "D"
+      ],
+      "choose": 1,
+      "explanation": "For an OU with up to 1,000 accounts, re-registering the OU is the fastest way to fix a managed SCP that was changed outside Control Tower. Updating the landing zone also works but takes longer. Managed SCPs should not be edited directly.",
+      "whyWrong": {
+        "A": "The daily scan detects and reports drift. It doesn't recreate policies. Detaching a managed SCP causes a second kind of drift.",
+        "B": "ResetEnabledControl doesn't work for controls that are implemented with SCPs.",
+        "C": "Updating accounts one at a time is slow and is meant for account-level drift such as a moved account. The changed policy is attached to the OU."
+      }
+    },
+    {
+      "id": "d2b-003",
+      "domain": 2,
+      "topic": "Region deny for a single OU",
+      "question": "A company's AWS Control Tower landing zone governs eu-west-1 (the home Region), eu-central-1, us-east-1 and ap-southeast-2. Workloads in most OUs use all four Regions. A new Payments OU may only operate in eu-west-1 and eu-central-1. A deployment role named PlatformDeploy must be exempt from the restriction in that OU.\n\nThe company wants a control that Control Tower manages and shows in its console. Other OUs must not be affected. Which solution meets these requirements?",
+      "options": {
+        "A": "Enable the CT.MULTISERVICE.PV.1 control on the Payments OU. Set AllowedRegions to eu-west-1 and eu-central-1, and add the PlatformDeploy role to ExemptedPrincipalARNs.",
+        "B": "Turn on the Region deny setting in the landing zone settings, and remove us-east-1 and ap-southeast-2 from the governed Regions of the landing zone.",
+        "C": "Write a custom SCP with aws:RequestedRegion, attach it to the Payments OU in AWS Organizations, and add a condition that exempts the PlatformDeploy role.",
+        "D": "Enable a detective control on the Payments OU that marks resources outside the two Regions as noncompliant, and alert the security team through Amazon SNS."
+      },
+      "correct": [
+        "A"
+      ],
+      "choose": 1,
+      "explanation": "The OU Region deny control, CT.MULTISERVICE.PV.1, is configurable per OU. It takes the allowed Regions (the home Region must be included), exempted principals and exempted actions. The landing zone version, AWS-GR_REGION_DENY, applies to the landing zone as a whole.",
+      "whyWrong": {
+        "B": "The landing zone Region deny control applies to the whole landing zone and can't be set for one OU. This would block the other OUs too.",
+        "C": "It can restrict the Regions, but it is a self-managed policy. Control Tower doesn't manage it or show it as an enabled control.",
+        "D": "A detective control reports resources after they are created. It doesn't stop the OU from operating in the other Regions."
+      }
+    },
+    {
+      "id": "d2b-004",
+      "domain": 2,
+      "topic": "Enrolling an account with existing Config resources",
+      "question": "A company acquired a business and invited its AWS account into the organization. The account was created outside AWS Control Tower. It still has an AWS Config recorder and a delivery channel in the governed Regions, which no one uses any more. The platform team wants to enroll the account into an OU that Control Tower already governs. The first attempt to enroll it programmatically failed.\n\nWhich TWO actions prepare the account for enrollment? (Choose TWO.)",
+      "options": {
+        "A": "Delete the existing AWS Config recorder and delivery channel in the governed Regions.",
+        "B": "Delete the default VPC in every Region and create a VPC that matches the Account Factory network settings.",
+        "C": "Create the AWSControlTowerExecution role in the account, with a trust policy for the management account.",
+        "D": "Leave the organization, create a new account through Account Factory, and restore the workloads into it from AWS Backup.",
+        "E": "Register the account as a delegated administrator for AWS Config, so that Control Tower can manage its recorder."
+      },
+      "correct": [
+        "A",
+        "C"
+      ],
+      "choose": 2,
+      "explanation": "Control Tower needs the AWSControlTowerExecution role so that the management account can set up the account's baseline. It also deploys its own AWS Config recorder and delivery channel, so existing ones conflict with it. Since they are unused, deleting them is the simple path. If they had to stay, the account would need to go through the AWS Support allow list process.",
+      "whyWrong": {
+        "B": "Enrollment doesn't create a VPC or remove existing ones, so existing VPCs don't have to change.",
+        "D": "Control Tower can enroll existing accounts. A rebuild is far more work than needed.",
+        "E": "Delegated administration lets an account manage AWS Config for the organization. It doesn't prepare the account to be enrolled."
+      }
+    },
+    {
+      "id": "d2b-005",
+      "domain": 2,
+      "topic": "Automatic enrollment of moved accounts",
+      "question": "A company runs an AWS Control Tower landing zone on version 3.3. An internal portal creates accounts with the AWS Organizations CreateAccount API and then calls MoveAccount to place each one in a registered OU. After each move, Control Tower reports inheritance drift, and an engineer re-registers the OU by hand.\n\nThe company wants moved accounts to get the baseline resources and controls of the destination OU without manual steps. The portal must not change. Which solution requires the LEAST effort?",
+      "options": {
+        "A": "Create an Amazon EventBridge rule for MoveAccount events that starts a Lambda function, and have the function re-register the destination OU each time.",
+        "B": "Change the portal to call Account Factory through AWS Service Catalog, so that each account is created as a provisioned product.",
+        "C": "Turn on automatic account enrollment in the landing zone settings of AWS Control Tower, so that it reacts to account moves and enrolls each account.",
+        "D": "Create a service-managed CloudFormation StackSet with automatic deployment that targets the registered OUs and contains copies of the Control Tower baseline resources."
+      },
+      "correct": [
+        "C"
+      ],
+      "choose": 1,
+      "explanation": "With auto-enrollment on (landing zone 3.1 or later), Control Tower reacts to account moves in AWS Organizations. It applies the baseline and controls of the destination OU, which fixes inheritance drift without a manual step. Moving an account to an unregistered OU unenrolls it in the same way.",
+      "whyWrong": {
+        "A": "This could work, but it is custom code that repeats a built-in feature. It also reprocesses the whole OU for every move.",
+        "B": "The portal must not change, and this would mean rewriting how it creates accounts.",
+        "D": "Copying the baseline doesn't enroll the accounts. Control Tower would still report drift, and the copies would have to be kept up to date."
+      }
+    },
+    {
+      "id": "d2b-006",
+      "domain": 2,
+      "topic": "Account-specific customizations in AFT",
+      "question": "A company vends accounts with AWS Control Tower Account Factory for Terraform (AFT). Global customizations already create the same IAM roles in every account. Now accounts for the data team need a set of AWS Glue and Amazon S3 resources that no other accounts should get. About 15 data accounts exist or are planned, and all of them need the same resources.\n\nWhich approach fits the AFT design with the LEAST duplication?",
+      "options": {
+        "A": "Add the Terraform code to the global customizations repository, and use a count expression that compares the current account ID with a list of the data accounts.",
+        "B": "Create one folder per data account in the account customizations repository, name each folder after the account ID, and copy the Terraform code into all of them.",
+        "C": "Add a data-team folder to the account customizations repository. Set account_customizations_name to that folder in each data account's request.",
+        "D": "Put the Terraform code in the account request repository next to each data account's request, so that AFT applies it when it creates the account."
+      },
+      "correct": [
+        "C"
+      ],
+      "choose": 1,
+      "explanation": "In AFT, each folder in the account customizations repository is a named customization. An account request selects one with account_customizations_name, and any number of requests can use the same name. These customizations run after the global ones.",
+      "whyWrong": {
+        "A": "Global customizations run for every AFT account. The list of IDs must be edited for each new account, and a mistake affects all accounts.",
+        "B": "This makes 15 copies of the same code. Many accounts can point to one customization folder by name.",
+        "D": "The account request repository holds the parameters of account requests. It isn't where AFT looks for customization code."
+      }
+    },
+    {
+      "id": "d2b-007",
+      "domain": 2,
+      "topic": "Re-running AFT customizations on existing accounts",
+      "question": "A platform team uses AWS Control Tower Account Factory for Terraform (AFT) to manage 180 accounts. The team added a new Terraform module to the global customizations repository and merged it to the main branch. New accounts receive the module. A week later, the team noticed that existing accounts had not changed.\n\nThe team wants to apply the new module to existing accounts in the Sandbox OU first, and then to all other accounts. Which solution meets these requirements?",
+      "options": {
+        "A": "Run the aft-invoke-customizations Step Functions state machine in the AFT management account, with an input that includes only the Sandbox OU. Run it again later for all accounts.",
+        "B": "Push an empty commit to the global customizations repository, because AFT applies the repository to all accounts each time the main branch changes.",
+        "C": "Edit a tag in the account request file of each Sandbox account and push the change. Repeat this for the remaining accounts after the Sandbox accounts have been checked.",
+        "D": "Re-register the Sandbox OU in AWS Control Tower, so that the AFT pipelines run again for each account in the OU. Re-register the other OUs after testing."
+      },
+      "correct": [
+        "A"
+      ],
+      "choose": 1,
+      "explanation": "AFT doesn't apply changed customizations to existing accounts by itself. The aft-invoke-customizations state machine starts the pipelines again. Its input can include or exclude accounts by OU, tag or account ID, or target all of them, so a staged rollout is simple.",
+      "whyWrong": {
+        "B": "Pushing changes doesn't start the customization pipelines of existing accounts. It also couldn't limit the change to one OU first.",
+        "C": "This needs an edit to every one of 180 account requests. AFT has a supported way to select accounts by OU.",
+        "D": "Re-registering an OU applies the Control Tower baseline and controls. It doesn't run AFT customizations."
+      }
+    },
+    {
+      "id": "d2b-008",
+      "domain": 2,
+      "topic": "Managing Control Tower controls as code",
+      "question": "A company enables elective and strongly recommended AWS Control Tower controls on 12 OUs by hand in the console. Auditors want every change to these controls to be reviewed in a pull request and deployed by a pipeline. The controls must still appear as enabled controls in Control Tower. The platform team already deploys CloudFormation templates to the management account through a pipeline.\n\nWhich solution meets these requirements with the LEAST operational overhead?",
+      "options": {
+        "A": "Export the SCPs that Control Tower created, store them in the repository, and have the pipeline attach the copies to the OUs with the AWS Organizations API.",
+        "B": "Define AWS::ControlTower::EnabledControl resources with the control ARN and the OU ARN in a template, and deploy it with the existing pipeline.",
+        "C": "Deploy a service-managed StackSet from the management account that creates the matching AWS Config rules in every account of the 12 OUs.",
+        "D": "Write a Lambda-backed custom resource that calls the EnableControl and DisableControl API operations, and deploy it with the existing pipeline."
+      },
+      "correct": [
+        "B"
+      ],
+      "choose": 1,
+      "explanation": "The AWS::ControlTower::EnabledControl resource type enables a strongly recommended or elective control on an OU. Changes then go through the same review and pipeline as other templates, and Control Tower keeps track of the controls.",
+      "whyWrong": {
+        "A": "The copies are ordinary SCPs, so Control Tower wouldn't show them as enabled controls. Controls based on AWS Config rules or hooks would be missed.",
+        "C": "This recreates only detective checks as separate rules. It doesn't enable Control Tower controls.",
+        "D": "It would work, but it is custom code to maintain for something that CloudFormation supports natively."
+      }
+    },
+    {
+      "id": "d2b-009",
+      "domain": 2,
+      "topic": "SCP deny inheritance and exception OUs",
+      "question": "An SCP on the Workloads OU denies the creation of Amazon Redshift resources. One analytics account in that OU now has approval to use Redshift. An engineer attached another SCP to the analytics account that explicitly allows redshift:*, but users in the account still get access denied errors. The other 45 accounts in the OU must stay blocked.\n\nWhich change solves the problem?",
+      "options": {
+        "A": "Attach the SCP that allows redshift:* to the Workloads OU as well, so that the allow statement is present at every level above the account.",
+        "B": "Add a permissions boundary that allows redshift:* to the IAM roles in the analytics account, so that the roles are evaluated before the SCP.",
+        "C": "Detach the FullAWSAccess policy from the analytics account and leave only the SCP that allows redshift:* attached to it directly.",
+        "D": "Move the analytics account to a separate OU that isn't under the Workloads OU, and attach the other SCPs that the account still needs to that OU."
+      },
+      "correct": [
+        "D"
+      ],
+      "choose": 1,
+      "explanation": "A deny in any SCP between the root and the account applies to the account, and an allow lower down can't undo it. An account that needs an exception should sit in an OU where that deny isn't in its path. Another option is to add a condition for the exception to the deny statement itself.",
+      "whyWrong": {
+        "A": "An explicit deny at any level always wins. Adding more allow statements doesn't change the result.",
+        "B": "A permissions boundary can only limit permissions. It can't override a deny in an SCP.",
+        "C": "This would block everything except Redshift at the account level, and Redshift would still be denied by the SCP on the OU."
+      }
+    },
+    {
+      "id": "d2b-010",
+      "domain": 2,
+      "topic": "Protecting security baseline roles with an SCP",
+      "question": "A security team deploys IAM roles whose names begin with org-security- into every member account by using CloudFormation StackSets. Administrators in member accounts have broad IAM permissions, and some have edited or deleted these roles. The company wants to stop this in all member accounts, including accounts that are added later. The StackSets execution role must still be able to update the roles.\n\nWhich solution meets these requirements?",
+      "options": {
+        "A": "Turn on termination protection for the stack in every account, so that member account administrators can't change or delete the resources that the stack contains.",
+        "B": "Attach a permissions boundary to the org-security- roles that denies iam:DeleteRole and iam:PutRolePolicy, and deploy it with the same StackSet.",
+        "C": "Create an AWS Config rule in every account that checks the roles, with automatic remediation that deploys the StackSet again after a change.",
+        "D": "Attach an SCP that denies IAM write actions on arn:aws:iam::*:role/org-security-*, unless aws:PrincipalArn matches the StackSets execution role."
+      },
+      "correct": [
+        "D"
+      ],
+      "choose": 1,
+      "explanation": "An SCP limits all principals in member accounts, even administrators, and also applies to new accounts. Limiting the deny to the role name pattern protects only the baseline. The aws:PrincipalArn condition lets the deployment role keep the roles up to date.",
+      "whyWrong": {
+        "A": "Termination protection only stops the stack from being deleted. The roles can still be changed or deleted through IAM.",
+        "B": "The boundary limits what those roles can do. It doesn't limit what administrators can do to the roles.",
+        "C": "This repairs the roles after they have been changed. The company wants to stop the changes."
+      }
+    },
+    {
+      "id": "d2b-011",
+      "domain": 2,
+      "topic": "Safe rollout of a new SCP",
+      "question": "A cloud team plans to attach an SCP that denies about 30 services the company believes it doesn't use. The organization has 200 accounts, and many teams run old workloads with little documentation. An earlier SCP that was attached directly to the root caused an outage. The team wants to lower the risk that this one breaks a workload.\n\nWhich TWO actions should the team take before it applies the SCP widely? (Choose TWO.)",
+      "options": {
+        "A": "Attach the SCP to the root in report-only mode for 30 days, and review the requests that it would have denied.",
+        "B": "Attach the SCP to a test OU, move a small number of accounts into it, and look for new access denied errors in CloudTrail.",
+        "C": "Move the test workloads to the management account and attach the SCP to it, because its CloudTrail trail covers the organization.",
+        "D": "Attach the SCP to the root together with a second SCP that allows the same 30 services, and remove the second one after a month.",
+        "E": "Search the organization trail's CloudTrail events for calls to the services that will be denied, and contact the account owners."
+      },
+      "correct": [
+        "B",
+        "E"
+      ],
+      "choose": 2,
+      "explanation": "CloudTrail events show which accounts have called a service, so real use can be found and discussed first. A test OU with a few accounts then shows the actual effect on a small scale before the SCP is attached higher up.",
+      "whyWrong": {
+        "A": "SCPs have no report-only mode. Once attached to the root, the SCP would be enforced on all member accounts.",
+        "C": "SCPs don't affect users or roles in the management account, so the test would prove nothing.",
+        "D": "An explicit deny always wins over an allow. The services would be blocked at once in every member account."
+      }
+    },
+    {
+      "id": "d2b-012",
+      "domain": 2,
+      "topic": "Direct account transfer between organizations",
+      "question": "A company bought a business unit and must move a member account from the seller's organization in AWS Organizations into its own. The account runs a production workload. The company doesn't want the account to become a standalone account with its own payment method at any point. An SCP in the seller's organization denies organizations:LeaveOrganization for all member accounts.\n\nWhich TWO steps are needed to move the account? (Choose TWO.)",
+      "options": {
+        "A": "Remove the account from the seller's organization first, add a payment method to it, and then send the invitation from the new organization.",
+        "B": "Create a new account in the company's organization and use AWS Application Migration Service to replicate the workload to it before the old account is closed.",
+        "C": "Ask the seller to exempt the account from the SCP, and make sure the principal that accepts the invitation has the organizations:LeaveOrganization permission.",
+        "D": "Send an invitation from the management account of the company's organization, and accept it from the account while it is still in the seller's organization.",
+        "E": "Have both management accounts turn on trusted access for AWS RAM, and share the account's OU with the company's organization."
+      },
+      "correct": [
+        "C",
+        "D"
+      ],
+      "choose": 2,
+      "explanation": "An account can move directly between organizations by accepting an invitation from the new one. It doesn't have to leave and become standalone first. Accepting the invitation takes the account out of its current organization, so organizations:LeaveOrganization must be allowed in IAM and must not be denied by an SCP.",
+      "whyWrong": {
+        "A": "This makes the account standalone, which the company wants to avoid. Direct transfer makes this step unnecessary.",
+        "B": "This rebuilds the workload in another account. The account itself can be moved without a migration.",
+        "E": "AWS RAM shares resources. It can't move an account, and OUs can't be shared between organizations."
+      }
+    },
+    {
+      "id": "d2b-013",
+      "domain": 2,
+      "topic": "Organization ID conditions during account migration",
+      "question": "A company is moving 20 accounts from Organization A to Organization B in small batches over three months. An artifacts bucket in a shared services account in Organization A has a bucket policy that allows access only when aws:PrincipalOrgID equals the ID of Organization A. In a pilot, builds in the first moved account failed with access denied errors on the bucket.\n\nAccounts that have moved and accounts that haven't must both keep access throughout the migration. Access must not be opened to other AWS accounts. Which solution requires the LEAST ongoing work?",
+      "options": {
+        "A": "Replace the aws:PrincipalOrgID condition with a list of the 20 account root principals, and update the bucket policy after each batch has moved.",
+        "B": "Remove the aws:PrincipalOrgID condition for the three months, and rely on IAM policies in the calling accounts to limit access to the bucket.",
+        "C": "List the IDs of both organizations as values for the aws:PrincipalOrgID condition in the bucket policy, and remove the old ID when the migration has finished.",
+        "D": "Attach an SCP in Organization B that allows s3:GetObject on the artifacts bucket for all accounts, so that moved accounts regain access."
+      },
+      "correct": [
+        "C"
+      ],
+      "choose": 1,
+      "explanation": "The value of aws:PrincipalOrgID changes as soon as an account joins the new organization. A condition with two values matches either organization, so moved and unmoved accounts both keep access and all others stay out. It is wise to search for policies with organization IDs before the first move.",
+      "whyWrong": {
+        "A": "This also needs an entry for each account in Organization A that uses the bucket, and it has to be updated often. A condition with two organization IDs covers all of them.",
+        "B": "Without the condition, a policy with a broad principal lets any AWS account in. That breaks the security requirement.",
+        "D": "SCPs don't grant access. The bucket policy would still reject callers from Organization B."
+      }
+    },
+    {
+      "id": "d2b-014",
+      "domain": 2,
+      "topic": "Closing member accounts in bulk",
+      "question": "A company has 900 member accounts in AWS Organizations and wants to close 300 unused sandbox accounts. An engineer wrote a script that calls CloseAccount for all 300 accounts in parallel from the management account. Most of the calls fail. The company also wants to be sure that no one uses the accounts while they wait to be closed.\n\nWhich plan works within the service limits?",
+      "options": {
+        "A": "Request an increase of the account closure quota in Service Quotas from the management account. Then run the script again with exponential backoff until all 300 accounts have been closed.",
+        "B": "Move the accounts to an OU with an SCP that denies all actions. Close up to 250 now, no more than three at a time, and close the rest after the 30-day period.",
+        "C": "Move the 300 accounts to one OU and delete the OU. AWS Organizations then closes the accounts in the OU in the background, at the rate that the quotas allow.",
+        "D": "Remove the 300 accounts from the organization with RemoveAccountFromOrganization, because accounts outside an organization close automatically after 90 days without use."
+      },
+      "correct": [
+        "B"
+      ],
+      "choose": 1,
+      "explanation": "For an organization with fewer than 1,250 accounts, up to 250 member accounts can be closed in a 30-day period, and only three closures can be in progress at once. The 30-day quota can't be raised. An SCP that denies all actions in a holding OU stops use of the accounts until they are closed.",
+      "whyWrong": {
+        "A": "The quota for closing accounts in a 30-day period is not adjustable, so the request can't be granted.",
+        "C": "An OU must be empty before it can be deleted. Deleting an OU never closes accounts.",
+        "D": "Accounts that are removed become standalone and stay open. They keep costing money, and the company loses control of them."
+      }
+    },
+    {
+      "id": "d2b-015",
+      "domain": 2,
+      "topic": "Delegating Organizations policy management",
+      "question": "A governance team works in its own member account. It needs to create, update and attach tag policies for the whole organization in AWS Organizations. Security rules say that team members must not sign in to the management account or assume roles in it. The team must not be able to manage SCPs.\n\nWhich solution meets these requirements?",
+      "options": {
+        "A": "In the management account, create a resource-based delegation policy that lets the governance account manage only tag policies.",
+        "B": "Register the governance account as a delegated administrator for AWS Config, and manage the tag policies through an organization conformance pack.",
+        "C": "Create a role in the management account that allows only tag policy actions, and let the governance team assume it from the governance account.",
+        "D": "Attach an IAM policy that allows organizations:CreatePolicy and organizations:AttachPolicy to the governance team's permission set in the member account."
+      },
+      "correct": [
+        "A"
+      ],
+      "choose": 1,
+      "explanation": "AWS Organizations supports a resource-based delegation policy that lets chosen member accounts perform policy actions. Conditions can limit it to certain policy types, such as tag policies. The team then works from its own account and has no access to the management account or to SCPs.",
+      "whyWrong": {
+        "B": "Delegated administration for AWS Config covers rules and conformance packs. It doesn't give permission to manage tag policies.",
+        "C": "The permissions could be right, but the team would be assuming a role in the management account, which isn't allowed.",
+        "D": "IAM permissions in a member account aren't enough. By default, only the management account can manage organization policies."
+      }
+    },
+    {
+      "id": "d2b-016",
+      "domain": 2,
+      "topic": "Creating templates with the IaC generator",
+      "question": "A team built a workload in the console over two years. It has about 150 resources, including security groups, Amazon SQS queues, DynamoDB tables and IAM roles. No infrastructure as code exists. The team wants CloudFormation to manage the existing resources without recreating them, and wants to avoid writing the resource definitions by hand.\n\nWhich solution meets these requirements with the LEAST effort?",
+      "options": {
+        "A": "Scan the account's resources with the CloudFormation IaC generator, create a template from the ones that belong to the workload, and import them into a new stack.",
+        "B": "Run CloudFormation drift detection on the account, and save the detected resource configurations as a new template that can be deployed as a stack.",
+        "C": "Turn on AWS Config recording for all resource types, export the configuration items to Amazon S3, and use them as the template of a new CloudFormation stack.",
+        "D": "Write a CloudFormation template for all 150 resources, deploy it as a new stack, and move the data to the new resources before the old ones are deleted."
+      },
+      "correct": [
+        "A"
+      ],
+      "choose": 1,
+      "explanation": "The IaC generator scans the resources in a Region and generates a template from the ones that are selected, along with related resources. The template can then be used to import the existing resources into a stack, so nothing is recreated.",
+      "whyWrong": {
+        "B": "Drift detection only compares resources that already belong to a stack with their template. These resources aren't in a stack.",
+        "C": "Configuration items aren't CloudFormation templates. Someone would have to convert them, and a new stack would create new resources.",
+        "D": "This recreates the resources, and all the definitions are written by hand. Both are what the team wants to avoid."
+      }
+    },
+    {
+      "id": "d2b-017",
+      "domain": 2,
+      "topic": "Stack deployments with CloudFormation Git sync",
+      "question": "A small team keeps one CloudFormation template in GitHub and uses it for a test stack and a production stack that differ only in parameters and tags. The team wants a merge to the main branch to update the stacks, and wants reviewers to see the stack changes in the pull request. The team doesn't want to build or maintain a pipeline.\n\nWhich TWO actions meet these requirements? (Choose TWO.)",
+      "options": {
+        "A": "Connect the repository through AWS CodeConnections, create the stacks with Sync from Git, and turn on comments on pull requests.",
+        "B": "Create a GitHub webhook that starts an AWS CodeBuild project, and have the project run aws cloudformation deploy for each stack.",
+        "C": "Convert the template to a CloudFormation StackSet and store the parameter values for each environment as StackSet parameter overrides.",
+        "D": "Store the parameter values for each stack in AWS Systems Manager Parameter Store, and have CloudFormation poll Parameter Store for changes.",
+        "E": "Store a stack deployment file for each stack in the repository, with its template path, parameters and tags."
+      },
+      "correct": [
+        "A",
+        "E"
+      ],
+      "choose": 2,
+      "explanation": "Git sync watches a branch for changes to the template and to the stack deployment file, and updates the stack when either one changes. The deployment file holds the template path, parameters and tags, so one template can serve several stacks. CloudFormation can also post a summary of the changes on the pull request.",
+      "whyWrong": {
+        "B": "This is a pipeline that the team has to build and maintain. Reviewers also wouldn't see the stack changes unless more code is added.",
+        "C": "A StackSet isn't linked to a Git repository, so merges wouldn't update anything and pull requests would show no preview.",
+        "D": "CloudFormation doesn't watch Parameter Store and update stacks when a value changes. The values would also be outside the pull request."
+      }
+    },
+    {
+      "id": "d2b-018",
+      "domain": 2,
+      "topic": "Drift-aware change sets",
+      "question": "During an incident, an engineer raised the timeout and memory of an AWS Lambda function in the console. The function belongs to a CloudFormation stack. The template wasn't updated. The next week, a release changed the same function's memory in the template. The change set showed only the difference between the old and new templates, and no one noticed that the deployment would overwrite the incident fix.\n\nThe team wants to see the effect of a deployment on manual changes like this before it runs, while still deploying through change sets. Which solution meets this requirement with the LEAST effort?",
+      "options": {
+        "A": "Create change sets with nested stacks included, so that the change set reads the live configuration of every resource in the stack hierarchy.",
+        "B": "Attach a stack policy that denies updates to the Lambda function, and remove it during a release after an engineer has compared the function's settings with the template.",
+        "C": "Create drift-aware change sets, which compare the new template with both the live state of the resources and the last deployed state.",
+        "D": "Add an AWS Config rule that runs cloudformation-stack-drift-detection-check every day, and stop all deployments while any stack is reported as drifted."
+      },
+      "correct": [
+        "C"
+      ],
+      "choose": 1,
+      "explanation": "A standard change set compares two templates and doesn't take drift into account. A drift-aware change set makes a three-way comparison between the live state, the last deployment and the new template. The team can see that a manual change will be overwritten and update the template first.",
+      "whyWrong": {
+        "A": "Including nested stacks shows changes across a stack hierarchy. A standard change set still compares templates and ignores drift.",
+        "B": "This depends on a manual comparison every time. The change set itself still wouldn't show the overwrite.",
+        "D": "This says that a stack has drifted, but not what the next deployment will overwrite. It also blocks releases that could be safe."
+      }
+    },
+    {
+      "id": "d2b-019",
+      "domain": 2,
+      "topic": "Fine-grained assertions versus CDK snapshot tests",
+      "question": "A team maintains an AWS CDK construct library. Its only tests compare the full synthesized template with a stored snapshot. Refactoring and CDK upgrades often change the template in harmless ways, so the tests fail and developers update the snapshot without reading the differences. Last month, a change that turned off encryption on an Amazon SQS queue was accepted this way.\n\nThe team wants unit tests that fail when a required property is wrong but still pass after harmless changes. Which solution meets these requirements?",
+      "options": {
+        "A": "Split the snapshot into one file per resource type, and require a second approver on any pull request that changes a snapshot file.",
+        "B": "Run cdk diff against the deployed stack in the build, and fail the build if the output contains any change to an existing resource.",
+        "C": "Run CloudFormation drift detection after each deployment, and fail the pipeline when any resource differs from the synthesized template.",
+        "D": "Use the CDK assertions module to check only the properties that are required, for example with Template.fromStack and hasResourceProperties."
+      },
+      "correct": [
+        "D"
+      ],
+      "choose": 1,
+      "explanation": "Fine-grained assertions test specific parts of the synthesized template. hasResourceProperties does a partial match by default, so other properties can change without breaking the test. Snapshot tests are useful for spotting unexpected changes in a refactor, but they don't say which properties matter.",
+      "whyWrong": {
+        "A": "The snapshots would still fail for harmless changes. The team would still depend on people reading every difference.",
+        "B": "This would block every intended change as well. It also needs a deployed stack, so it isn't a unit test.",
+        "C": "Drift detection finds changes made outside CloudFormation. If the template itself is wrong, the stack isn't drifted."
+      }
+    },
+    {
+      "id": "d2b-020",
+      "domain": 2,
+      "topic": "Integration tests for CDK constructs",
+      "question": "A platform team publishes an AWS CDK construct that connects an Amazon SNS topic, an Amazon SQS queue and a Lambda function. Unit tests on the synthesized template pass. Even so, a release broke message processing because the queue policy was wrong at run time. The team wants each release candidate to be deployed to a test account, checked by sending a real message, and removed afterwards. The tests should be written with the CDK.\n\nWhich solution meets these requirements with the LEAST custom code?",
+      "options": {
+        "A": "Add more hasResourceProperties assertions that compare the queue policy in the synthesized template with the topic ARN and the queue ARN.",
+        "B": "Write tests with the CDK IntegTest construct that publish a message and check the result with AWS API call assertions, and run them with integ-runner.",
+        "C": "Create a CloudFormation change set from the synthesized template in the test account, and fail the release if the change set can't be created.",
+        "D": "Write a shell script that runs cdk deploy, publishes a message with the AWS CLI, polls a log group for the result, and runs cdk destroy."
+      },
+      "correct": [
+        "B"
+      ],
+      "choose": 1,
+      "explanation": "The CDK integration test library defines a test case as a CDK app. IntegTest can call AWS APIs against the deployed resources and compare the results with expected values. The integ-runner tool deploys the test stacks, runs the assertions and destroys the stacks.",
+      "whyWrong": {
+        "A": "These are still unit tests on the template. They don't deploy anything or send a real message.",
+        "C": "A change set previews changes. It doesn't create the resources, so message processing isn't tested.",
+        "D": "It could work, but it is custom deployment, polling and cleanup code that the CDK integration test tools already provide."
+      }
+    },
+    {
+      "id": "d2b-021",
+      "domain": 2,
+      "topic": "Stable logical IDs when moving CDK constructs",
+      "question": "A developer moved an Amazon DynamoDB table in a CDK app from the stack class into a new reusable construct in the same stack. The table's properties didn't change, and it has a generated name. cdk diff now shows that the production table will be destroyed and a new one created. The table holds customer data that must stay in place.\n\nThe team wants to keep the new code structure and deploy it with no change to the table. Which solution meets these requirements?",
+      "options": {
+        "A": "Set the table's removalPolicy to RemovalPolicy.RETAIN in the new construct and deploy, so that CloudFormation keeps using the existing table.",
+        "B": "In the new construct, get the table's underlying CfnTable resource and call overrideLogicalId with the logical ID that the table has in the deployed stack.",
+        "C": "Set tableName in the new construct to the physical name of the existing table, so that CloudFormation recognizes it as the same resource.",
+        "D": "Run cdk context --clear and synthesize again, so that the CDK looks up the deployed table and gives it the same logical ID as before."
+      },
+      "correct": [
+        "B"
+      ],
+      "choose": 1,
+      "explanation": "The CDK builds a logical ID from the construct's path in the tree, so moving a construct changes the ID. CloudFormation then sees one resource removed and another added. Setting the old logical ID on the L1 resource makes the template match the deployed stack again.",
+      "whyWrong": {
+        "A": "RETAIN stops the old table from being deleted, but CloudFormation still creates a new, empty table and the application would use that one.",
+        "C": "CloudFormation tracks resources by logical ID. It would try to create a table with a name that is already in use, and the update would fail.",
+        "D": "Context stores values such as VPC lookups. It has no effect on logical IDs, which come from the construct path."
+      }
+    },
+    {
+      "id": "d2b-022",
+      "domain": 2,
+      "topic": "CDK feature flags in existing projects",
+      "question": "A company has two AWS CDK v2 projects that use the same version of aws-cdk-lib. One was created three years ago and has been upgraded regularly. The other was created last month with cdk init. The same construct code produces templates with different defaults in the two projects. The team wants the older project to adopt the newer behavior in a controlled way, without unexpected resource replacement in production.\n\nWhich solution meets these requirements?",
+      "options": {
+        "A": "Add the missing feature flags to the older project's cdk.json a few at a time, and review cdk diff before each deployment.",
+        "B": "Delete cdk.context.json from the older project and synthesize again, so that the CDK uses the current default values for all constructs.",
+        "C": "Bootstrap the older project's environments again with the latest bootstrap template, so that both projects deploy with the same defaults.",
+        "D": "Copy all feature flags from the new project's cdk.json in one commit and deploy, because feature flags affect only the synthesized metadata."
+      },
+      "correct": [
+        "A"
+      ],
+      "choose": 1,
+      "explanation": "The CDK puts possibly breaking changes behind feature flags in cdk.json. An upgraded project keeps its old behavior until a flag is added, while cdk init turns on all current flags for a new project. Adding a few flags at a time and checking cdk diff shows what each one changes.",
+      "whyWrong": {
+        "B": "cdk.context.json holds cached lookups, such as VPC and AZ data. Feature flags aren't stored there and aren't set by a new synthesis.",
+        "C": "Bootstrapping updates the staging bucket and the deployment roles. It doesn't change how constructs are synthesized.",
+        "D": "Feature flags can change resource properties and names. Turning them all on at once, without a review, could replace production resources."
+      }
+    },
+    {
+      "id": "d2b-023",
+      "domain": 2,
+      "topic": "Promoting one CDK cloud assembly",
+      "question": "A pipeline runs cdk deploy in a separate job for the test, staging and production environments. Each job checks out the code, installs the dependencies and synthesizes the app again. Last week, a transitive dependency released a new version between the staging and production jobs, so production received a template that had never been tested.\n\nThe app already defines a stack for each environment. The team wants production to receive exactly the templates and assets that were produced and reviewed at the start of the pipeline. Which solution meets this requirement with the FEWEST changes?",
+      "options": {
+        "A": "Add cdk diff to the production job and require an engineer to approve its output before the job runs cdk deploy from the source code.",
+        "B": "Replace the environment settings with CloudFormation parameters, and let each job synthesize the app and pass its own values with the --parameters option.",
+        "C": "Cache the node_modules folder in Amazon S3 for 24 hours, so that jobs that run on the same day use the same dependency versions.",
+        "D": "Run cdk synth once, store the cdk.out folder as a pipeline artifact, and have each job run cdk deploy --app cdk.out for its own stack."
+      },
+      "correct": [
+        "D"
+      ],
+      "choose": 1,
+      "explanation": "cdk synth writes a cloud assembly that holds the templates for all stacks and the assets they need. The CDK CLI can deploy directly from that folder with --app, without running the app code again. Every environment then gets output from the same synthesis.",
+      "whyWrong": {
+        "A": "The production job still synthesizes the app again. The approver might spot a difference, but production isn't sure to get what was tested.",
+        "B": "Each job would still install dependencies and synthesize again, so the template could still differ between environments.",
+        "C": "A cache can expire or be missed, and each job still synthesizes separately. This lowers the risk but doesn't remove it."
+      }
+    },
+    {
+      "id": "d2b-024",
+      "domain": 2,
+      "topic": "Removing a CDK cross-stack reference",
+      "question": "A CDK app has a Data stack that creates an Amazon S3 bucket and an App stack whose Lambda function uses the bucket. The CDK created the CloudFormation export and import automatically. A developer removed the bucket and the code that uses it in one commit. cdk deploy updates the Data stack first and fails with the message that the export cannot be deleted because it is in use by the App stack.\n\nWhich solution removes the bucket safely?",
+      "options": {
+        "A": "Delete the export from the Data stack with a stack policy that allows Update:Delete on outputs, and then run cdk deploy again for both of the stacks.",
+        "B": "Add a DependsOn attribute to the Lambda function in the App stack that points to the bucket in the Data stack, so that CloudFormation updates the stacks in the right order.",
+        "C": "Deploy the App stack without the reference while exportValue keeps the export in the Data stack. Then remove the bucket and exportValue in a second deployment.",
+        "D": "Turn off termination protection on the App stack, and run cdk deploy with the --force option so that the Data stack ignores the import."
+      },
+      "correct": [
+        "C"
+      ],
+      "choose": 1,
+      "explanation": "CloudFormation refuses to delete an export that another stack imports. When the reference disappears from the code, the CDK also drops the export, and the producer stack is updated first. Calling exportValue keeps the export for one deployment while the consumer stops using it. After that, the bucket and the export can be removed.",
+      "whyWrong": {
+        "A": "Stack policies apply to resources, not to exports. CloudFormation never removes an export while another stack imports it.",
+        "B": "DependsOn only works between resources in the same template. It can't set the order of two stacks.",
+        "D": "Termination protection only concerns stack deletion. The --force option deploys even if nothing has changed. It doesn't skip the check on exports."
+      }
+    },
+    {
+      "id": "d2b-025",
+      "domain": 2,
+      "topic": "Self-managed StackSets for accounts outside the organization",
+      "question": "A managed service provider must deploy one CloudFormation template to 25 customer accounts. Each customer account belongs to a different organization in AWS Organizations or to none. The provider wants to run the StackSet from its own operations account.\n\nWhich TWO steps set up the permissions that this StackSet needs? (Choose TWO.)",
+      "options": {
+        "A": "Turn on trusted access for CloudFormation StackSets in the provider's organization, and choose service-managed permissions for the StackSet.",
+        "B": "In the operations account, create an administration role that CloudFormation can assume and that can assume the execution role in each customer account.",
+        "C": "Register the operations account as a delegated administrator for CloudFormation StackSets in each customer's organization.",
+        "D": "In each customer account, create an execution role that trusts the operations account and can manage the resources in the template.",
+        "E": "In each customer account, create an IAM user with access keys, and store the keys as StackSet parameters in the operations account."
+      },
+      "correct": [
+        "B",
+        "D"
+      ],
+      "choose": 2,
+      "explanation": "With self-managed permissions, StackSets uses two roles. CloudFormation assumes the administration role in the administrator account, and that role assumes the execution role in each target account. This works for any account that creates the execution role, whatever organization it is in.",
+      "whyWrong": {
+        "A": "Service-managed permissions only reach accounts in the provider's own organization. The customer accounts aren't in it.",
+        "C": "A delegated administrator must be a member account of that organization, and some customers have no organization.",
+        "E": "StackSets doesn't use access keys as parameters to reach target accounts. Long-lived keys would also be a security risk."
+      }
+    }
+  ]
+}

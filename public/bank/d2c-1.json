@@ -1,0 +1,631 @@
+{
+ "title": "Domain 2 drill C1 – 28 questions",
+ "questions": [
+  {
+   "id": "d2c-001",
+   "domain": 2,
+   "topic": "Security groups that reference each other",
+   "question": "A CloudFormation template defines two security groups for an application tier and a cache tier. The relevant part is:\n\nAppSG:\n  Type: AWS::EC2::SecurityGroup\n  Properties:\n    SecurityGroupEgress:\n      - DestinationSecurityGroupId: !Ref CacheSG\n        (TCP 6379)\nCacheSG:\n  Type: AWS::EC2::SecurityGroup\n  Properties:\n    SecurityGroupIngress:\n      - SourceSecurityGroupId: !Ref AppSG\n        (TCP 6379)\n\nCreating the stack fails at once with \"Circular dependency between resources: [AppSG, CacheSG]\". Security rules say that each group must allow only the other group on this port, and that both groups must stay in one stack.\n\nWhat should a DevOps engineer do?",
+   "options": {
+    "A": "Add DependsOn: AppSG to CacheSG so that CloudFormation creates the application group first and resolves the reference in the cache group's inline rule afterward.",
+    "B": "Replace both !Ref calls with !GetAtt AppSG.GroupId and !GetAtt CacheSG.GroupId, because GetAtt is resolved after both groups have been created.",
+    "C": "Remove the inline rules and define them as separate AWS::EC2::SecurityGroupIngress and AWS::EC2::SecurityGroupEgress resources that refer to both groups.",
+    "D": "Replace the group references with the CIDR ranges of the application and cache subnets, and pass those ranges to the template as two parameters."
+   },
+   "correct": [
+    "C"
+   ],
+   "choose": 1,
+   "explanation": "Both groups can be created empty because neither refers to the other any more. The separate rule resources depend on both groups and are created last, so the graph has no loop. The rules still refer to security groups instead of address ranges.",
+   "whyWrong": {
+    "A": "DependsOn only adds another edge to the graph. AppSG still needs CacheSG, so the loop remains.",
+    "B": "Fn::GetAtt creates the same implicit dependency as Ref. The cycle doesn't change.",
+    "D": "This removes the loop but allows every host in the subnets, which breaks the rule that only the other group is allowed."
+   }
+  },
+  {
+   "id": "d2c-002",
+   "domain": 2,
+   "topic": "S3 notification destination validation in a template",
+   "question": "A template creates an S3 bucket, a Lambda function and an AWS::Lambda::Permission. The bucket's NotificationConfiguration points to the function. The permission has this property:\n\nSourceArn: !GetAtt UploadBucket.Arn\n\nThe first attempt fails with a circular dependency. A developer removes SourceArn from the permission. The stack now sometimes works and sometimes fails on the bucket with \"Unable to validate the following destination configurations\". The security team also rejects the version without SourceArn.\n\nThe bucket name is built from a stack parameter. Which change makes the deployment reliable and keeps the permission restricted to this bucket?",
+   "options": {
+    "A": "Set BucketName from the parameter, build SourceArn from the same parameter with Fn::Sub, and add DependsOn for the permission to the bucket so that the permission is created first.",
+    "B": "Restore SourceArn with !GetAtt UploadBucket.Arn, and add DependsOn for the Lambda function to the bucket so that the function always exists before the notification is validated.",
+    "C": "Keep SourceArn out of the permission, add SourceAccount with the AWS::AccountId pseudo parameter, and add a CreationPolicy to the bucket so that it waits for the permission.",
+    "D": "Add DependsOn for the bucket to the permission, so that S3 finds the finished bucket when it validates the notification, and keep SourceArn as !GetAtt UploadBucket.Arn."
+   },
+   "correct": [
+    "A"
+   ],
+   "choose": 1,
+   "explanation": "S3 checks that it can invoke the function when the notification is set, so the permission must exist before the bucket. Building the ARN from the known name means that the permission no longer refers to the bucket resource. The bucket can then depend on the permission without a loop.",
+   "whyWrong": {
+    "B": "The permission still needs the bucket, and the bucket needs the permission. The circular dependency returns, or the bucket is validated before the permission exists.",
+    "C": "SourceAccount alone lets any bucket in the account invoke the function. S3 buckets also don't support CreationPolicy.",
+    "D": "This is the wrong order. S3 checks the permission while it creates the bucket, so the permission must exist first."
+   }
+  },
+  {
+   "id": "d2c-003",
+   "domain": 2,
+   "topic": "Internet gateway attachment ordering",
+   "question": "A template creates a VPC, an internet gateway, an AWS::EC2::VPCGatewayAttachment, a public route table, a default route to the internet gateway, and an Elastic IP address for an instance. The template has no DependsOn attributes.\n\nAbout one deployment in five fails. The events show errors such as \"route table rtb-0abc and network gateway igw-0def belong to different networks\" on the default route, or a message on the Elastic IP address that the VPC isn't attached to an internet gateway. Running the same template again usually works.\n\nWhat is the correct fix?",
+   "options": {
+    "A": "Add DependsOn with the logical ID of the InternetGateway to the VPC, so that the gateway is always created before any networking resource in the stack.",
+    "B": "Move the default route and the Elastic IP address to the end of the Resources section, because CloudFormation creates unrelated resources in template order.",
+    "C": "Have the pipeline retry the create-stack call up to three times with a delay, and set the stack failure option to preserve successfully provisioned resources.",
+    "D": "Add DependsOn with the logical ID of the VPCGatewayAttachment to the default route and to the Elastic IP address."
+   },
+   "correct": [
+    "D"
+   ],
+   "choose": 1,
+   "explanation": "The route and the address refer to the gateway or the instance, but nothing refers to the attachment. CloudFormation therefore may create them before the gateway is attached. This is one of the documented cases in which an explicit DependsOn on the gateway attachment is required.",
+   "whyWrong": {
+    "A": "The gateway already exists when the errors occur. What's missing is the attachment to the VPC, and this change doesn't wait for it.",
+    "B": "CloudFormation ignores the order of resources in a template. It creates resources in parallel unless there is a dependency.",
+    "C": "This hides a race condition behind retries. The template stays unreliable and deployments take longer."
+   }
+  },
+  {
+   "id": "d2c-004",
+   "domain": 2,
+   "topic": "Reading stack outputs across accounts and Regions",
+   "question": "A network account (111111111111) has a CloudFormation stack named dns-core in eu-west-1. Its output CertArn isn't exported. An application account (222222222222) deploys a stack in us-east-1 that needs the current value of CertArn when it is created or updated.\n\nToday an engineer copies the value into a parameter by hand. The team wants CloudFormation to read it directly, without custom resources or replicated parameters.\n\nWhich actions meet these requirements? (Choose TWO.)",
+   "options": {
+    "A": "Add an Export name to the CertArn output, and use Fn::ImportValue with the full export ARN in the application template.",
+    "B": "In the application template, use Fn::GetStackOutput with the stack name, output name, Region eu-west-1 and a RoleArn from the network account.",
+    "C": "Share the dns-core stack with the application account through AWS RAM, and accept the resource share in us-east-1.",
+    "D": "In the network account, create a role that allows cloudformation:DescribeStacks on dns-core and trusts the application stack's execution role.",
+    "E": "Turn on trusted access for CloudFormation StackSets, so that stacks in member accounts can read outputs of other stacks in the organization."
+   },
+   "correct": [
+    "B",
+    "D"
+   ],
+   "choose": 2,
+   "explanation": "Fn::GetStackOutput reads an output from another stack, and it can do so across accounts and Regions. The output doesn't need an export. For another account you give a role in that account that can describe the stack, and the consuming stack's execution role must be able to assume it.",
+   "whyWrong": {
+    "A": "Exports work only inside one account and one Region. Fn::ImportValue doesn't accept an ARN from another account.",
+    "C": "CloudFormation stacks aren't a resource type that you can share through AWS RAM.",
+    "E": "StackSets trusted access is for deploying stacks to accounts. It doesn't give templates access to the outputs of other stacks."
+   }
+  },
+  {
+   "id": "d2c-005",
+   "domain": 2,
+   "topic": "Strong and weak references between stacks",
+   "question": "A data team's stack creates a KMS key and shows its ARN as a stack output. Nine application stacks in the same account and Region use the key. The application stacks read the ARN with Fn::GetStackOutput.\n\nLast week someone replaced the key resource in the data stack. The update succeeded. CloudFormation gave no warning, and the application stacks kept the old ARN until workloads started to fail.\n\nThe data team wants CloudFormation itself to block any change to or removal of this value while other stacks use it. Which solution meets this requirement with the LEAST custom work?",
+   "options": {
+    "A": "Keep Fn::GetStackOutput and turn on termination protection for the data stack, so that CloudFormation refuses operations that would change an output that is in use.",
+    "B": "Add an Export name to the output in the data stack, and have the nine application stacks read the ARN with Fn::ImportValue instead of Fn::GetStackOutput.",
+    "C": "Write the ARN to a Systems Manager parameter, and have the application stacks read it through an SSM parameter type so that Parameter Store tracks its consumers.",
+    "D": "Add an AWS::CloudFormation::WaitCondition to each application stack, and have the data stack wait for all nine signals before it changes the key."
+   },
+   "correct": [
+    "B"
+   ],
+   "choose": 1,
+   "explanation": "Fn::ImportValue is a strong reference. CloudFormation refuses to change or remove an exported value while another stack imports it. Fn::GetStackOutput is a weak reference that is read only when the consuming stack is created or updated, so the producer can change freely.",
+   "whyWrong": {
+    "A": "Termination protection only blocks deleting the whole stack. A stack update can still replace the key and change the output.",
+    "C": "Parameter Store doesn't track which stacks use a parameter, so nothing blocks a change to the value.",
+    "D": "Wait conditions pause a stack until it receives signals. They don't record that other stacks use an output, and this needs a lot of custom work."
+   }
+  },
+  {
+   "id": "d2c-006",
+   "domain": 2,
+   "topic": "Updates that replace a custom-named resource",
+   "question": "A stack contains a DynamoDB table with TableName: sessions-prod. The table holds only short-lived session data that can be lost. A developer changes the partition key from userId to sessionId in the template. The update fails with this event:\n\n\"CloudFormation cannot update a stack when a custom-named resource requires replacing. Rename sessions-prod and update the stack again.\"\n\nThe application gets the table name from an environment variable that is set with !Ref SessionsTable. The team wants this type of update to work now and in the future.\n\nWhat should the team do?",
+   "options": {
+    "A": "Delete the sessions-prod table in the DynamoDB console, and then run the same stack update again so that CloudFormation can reuse the name for the new table.",
+    "B": "Remove the TableName property, so that CloudFormation generates a unique name for each new table, and deploy the key change in the same update.",
+    "C": "Add UpdateReplacePolicy: Delete to the table, so that CloudFormation deletes the old table before it creates the replacement with the same name.",
+    "D": "Attach a stack policy that allows Update:Replace on the table's logical ID, and run the update again with that policy as a temporary override."
+   },
+   "correct": [
+    "B"
+   ],
+   "choose": 1,
+   "explanation": "A change of key schema needs a new table. CloudFormation creates the replacement before it deletes the old one, and two tables can't have the same name. With a generated name there is no clash. The function keeps working because it gets the name through Ref.",
+   "whyWrong": {
+    "A": "CloudFormation still refuses the update because the name in the template hasn't changed. It also creates drift, because the stack still tracks the deleted table.",
+    "C": "UpdateReplacePolicy decides what happens to the old resource after the replacement. CloudFormation always creates the new resource first, so the name still clashes.",
+    "D": "The update wasn't blocked by a stack policy. The error is about the fixed name."
+   }
+  },
+  {
+   "id": "d2c-007",
+   "domain": 2,
+   "topic": "Changing the snapshot identifier of a running database",
+   "question": "A stack creates an Amazon RDS for MySQL DB instance. It was first restored from a snapshot, and the DBSnapshotIdentifier property is set from a parameter named SnapshotId.\n\nTo keep the template up to date, a pipeline looks up the newest automated snapshot and passes it as SnapshotId on every deployment. After the first run of this pipeline, the application loses all orders that were written since the night before. The DB instance also has a new resource ID.\n\nWhat caused the data loss, and how should the team prevent it?",
+   "options": {
+    "A": "CloudFormation restored the snapshot into the existing DB instance and overwrote its tables. Set DeletionPolicy: Snapshot so that every restore first saves the current data.",
+    "B": "The deployment ran during the maintenance window, so RDS rolled the DB instance back to its latest backup. Turn off automatic minor version upgrades and move the window.",
+    "C": "The update restarted the DB instance before its transaction logs had been applied. Turn on Multi-AZ so that the standby keeps the latest transactions during stack updates.",
+    "D": "A different snapshot value makes CloudFormation restore a new DB instance and delete the old one. Keep SnapshotId unchanged for existing stacks."
+   },
+   "correct": [
+    "D"
+   ],
+   "choose": 1,
+   "explanation": "If you give a different DBSnapshotIdentifier in an update, CloudFormation restores a new DB instance from that snapshot and deletes the original. If the value stays the same, the data isn't touched. Previewing a change set would also have shown the replacement.",
+   "whyWrong": {
+    "A": "RDS never restores a snapshot into an existing instance. The new resource ID also shows that the instance was replaced.",
+    "B": "RDS doesn't return an instance to a backup during maintenance. That wouldn't create a new resource ID either.",
+    "C": "A restart doesn't lose committed transactions. Multi-AZ wouldn't stop CloudFormation from replacing the instance."
+   }
+  },
+  {
+   "id": "d2c-008",
+   "domain": 2,
+   "topic": "Custom resource replacement through the physical ID",
+   "question": "A Lambda-backed custom resource registers a customer domain with an external provider. The domain should stay registered during stack updates. After every update that changes the resource's properties, the domain works for a moment and is then removed.\n\nThe function's logs for one update show:\n\nRequestType: Update  PhysicalResourceId: 2026/03/01/[$LATEST]a1b2\nResponse: SUCCESS    PhysicalResourceId: 2026/03/09/[$LATEST]c3d4\nRequestType: Delete  PhysicalResourceId: 2026/03/01/[$LATEST]a1b2\n\nThe Delete branch removes the domain by its name. What should the developer change?",
+   "options": {
+    "A": "Return the domain name as the PhysicalResourceId from both the Create and the Update branch of the function, instead of the name of the current log stream.",
+    "B": "Ignore every Delete request in the function and always return SUCCESS, so that CloudFormation can't remove the domain during an update.",
+    "C": "Add DeletionPolicy: Retain to the custom resource, so that CloudFormation doesn't send Delete requests to the function while an update is running.",
+    "D": "Increase the function timeout and the ServiceTimeout of the custom resource, so that CloudFormation doesn't treat the update as failed and send a Delete request."
+   },
+   "correct": [
+    "A"
+   ],
+   "choose": 1,
+   "explanation": "The function uses its log stream name as the physical ID, so the ID changes with new execution environments. When an Update response has a new physical ID, CloudFormation treats it as a replacement and sends Delete for the old ID. A stable ID tells CloudFormation that it is the same resource.",
+   "whyWrong": {
+    "B": "This stops the symptom, but the domain is then never removed when the stack or the resource is really deleted.",
+    "C": "DeletionPolicy doesn't apply to the old copy of a replaced resource. The domain would also stay registered when the stack is deleted.",
+    "D": "The update returned SUCCESS. The Delete request is a normal cleanup after a replacement, not a reaction to a timeout."
+   }
+  },
+  {
+   "id": "d2c-009",
+   "domain": 2,
+   "topic": "Applying changed instance metadata with cfn-hup",
+   "question": "A stack contains one long-running EC2 instance. Its AWS::CloudFormation::Init metadata installs nginx and writes /etc/nginx/nginx.conf. User data runs cfn-init when the instance is launched.\n\nAn engineer changes the nginx.conf content in the metadata and updates the stack. The stack reaches UPDATE_COMPLETE, but the file on the instance doesn't change. The instance must not be replaced, and future metadata changes must be applied without anyone signing in.\n\nWhat should the engineer add to the instance configuration?",
+   "options": {
+    "A": "A CreationPolicy with a ResourceSignal on the instance, and a cfn-signal call that makes CloudFormation run cfn-init again on every update.",
+    "B": "The cloud-init option that runs user data scripts on every boot, so that cfn-init applies the newest metadata during the next stack update.",
+    "C": "The cfn-hup daemon, with a hook that watches the path of the instance's AWS::CloudFormation::Init metadata and runs cfn-init whenever this metadata is updated.",
+    "D": "An UpdatePolicy with AutoScalingRollingUpdate on the instance, so that CloudFormation runs the configuration again in place on each metadata change."
+   },
+   "correct": [
+    "C"
+   ],
+   "choose": 1,
+   "explanation": "CloudFormation only stores new metadata. It doesn't push it to the instance. The cfn-hup daemon checks the metadata regularly, and its hook runs cfn-init when the watched path changes. This applies the new file in place.",
+   "whyWrong": {
+    "A": "CreationPolicy applies only when the resource is created. cfn-signal reports a result and doesn't run cfn-init.",
+    "B": "A metadata change doesn't restart the instance, so nothing runs until someone reboots it.",
+    "D": "UpdatePolicy with a rolling update applies to Auto Scaling groups, not to a single instance. It also replaces instances."
+   }
+  },
+  {
+   "id": "d2c-010",
+   "domain": 2,
+   "topic": "Rolling updates that outrun application startup",
+   "question": "A stack contains an Auto Scaling group of eight instances behind an Application Load Balancer. Its update policy is:\n\nAutoScalingRollingUpdate:\n  MinInstancesInService: 4\n  MaxBatchSize: 4\n  PauseTime: PT2M\n\nThe application needs 3 to 9 minutes to start. During the last AMI update, CloudFormation replaced all eight instances, although the new AMI had a broken configuration and never served a request. The stack ended in UPDATE_COMPLETE.\n\nThe update must continue only after new instances really work, and it must fail if they don't. Which changes are required? (Choose TWO.)",
+   "options": {
+    "A": "Set WaitOnResourceSignals to true, and raise PauseTime above the longest startup time, for example PT15M.",
+    "B": "Set MinInstancesInService to 8 and MaxBatchSize to 1, and leave the pause time as it is.",
+    "C": "In user data, check the application locally and then call cfn-signal with the result for the Auto Scaling group.",
+    "D": "Add a CreationPolicy with a count of 8 to the Auto Scaling group, and keep the current rolling update settings.",
+    "E": "Add HealthCheck to the SuspendProcesses list, so that Auto Scaling doesn't end instances that are still starting."
+   },
+   "correct": [
+    "A",
+    "C"
+   ],
+   "choose": 2,
+   "explanation": "Without signals, PauseTime is only a fixed wait. With WaitOnResourceSignals it becomes a timeout, and CloudFormation continues only after it receives success signals. The instances must send those signals after a real check. A failure signal or a timeout makes the update fail and roll back.",
+   "whyWrong": {
+    "B": "This keeps more capacity in service, but CloudFormation still moves on after two minutes without checking the new instances.",
+    "D": "CreationPolicy is used when the group is created. It doesn't make a rolling update wait.",
+    "E": "This hides unhealthy instances. CloudFormation still doesn't learn whether the application works."
+   }
+  },
+  {
+   "id": "d2c-011",
+   "domain": 2,
+   "topic": "Scheduled scaling reset by stack updates",
+   "question": "A stack defines an Auto Scaling group with MinSize 2, DesiredCapacity 2 and MaxSize 40. It also defines two scheduled actions. One raises the minimum and desired capacity to 24 at 07:00, and the other lowers them to 2 at 20:00.\n\nAt 11:00 on a working day, the team deployed a template change that only edited the group's tags and launch template. The group shrank from 24 instances to 2, and the site became slow. Deployments during the day must remain possible.\n\nWhich change prevents this with the LEAST effort?",
+   "options": {
+    "A": "Add AlarmNotification and ScheduledActions to the SuspendProcesses list of the group's AutoScalingRollingUpdate policy, so that the group size can't change during updates.",
+    "B": "Before each deployment, have the pipeline read the current group size, pass it to the template as three parameters, and restore the original values in the evening.",
+    "C": "Attach a stack policy that denies Update:Modify on the Auto Scaling group, and override the policy for deployments that need to change the launch template.",
+    "D": "Add an UpdatePolicy with AutoScalingScheduledAction to the group, and set IgnoreUnmodifiedGroupSizeProperties to true so that unchanged sizes in the template aren't applied."
+   },
+   "correct": [
+    "D"
+   ],
+   "choose": 1,
+   "explanation": "When scheduled actions have changed the group size, the live values differ from the template. With this policy, CloudFormation leaves the minimum, maximum and desired sizes alone unless you changed them in the template.",
+   "whyWrong": {
+    "A": "Suspending processes stops scaling actions during the update. It doesn't stop CloudFormation itself from applying the sizes in the template.",
+    "B": "This can work, but it adds pipeline logic and a race condition. A built-in policy does the same job.",
+    "C": "The deployment does need to change the group, so it would be blocked. With the override, the size would be reset again."
+   }
+  },
+  {
+   "id": "d2c-012",
+   "domain": 2,
+   "topic": "Different StackSet values for a few accounts",
+   "question": "A platform team uses one StackSet to deploy a logging baseline to 140 accounts in two Regions. The template has a parameter LogRetentionDays, which is 90 in the StackSet.\n\nSix accounts that handle payments must keep logs for 400 days. This must also hold after the team updates the StackSet template for all accounts. The team wants to keep one template and one StackSet.\n\nWhat should the team do?",
+   "options": {
+    "A": "Sign in to each of the six accounts and update the LogRetentionDays parameter directly on the stack that the StackSet created there.",
+    "B": "Set a parameter override of 400 for LogRetentionDays on the stack instances of the six accounts in both Regions, and keep 90 as the value in the StackSet.",
+    "C": "Add a mapping to the template that lists all 140 account IDs with their retention values, and maintain it whenever an account joins or leaves.",
+    "D": "Change LogRetentionDays to 400 in the StackSet, start an update for the six accounts only, and then set the StackSet value back to 90 for the other accounts."
+   },
+   "correct": [
+    "B"
+   ],
+   "choose": 1,
+   "explanation": "StackSets lets you override parameter values for chosen accounts and Regions. The overridden values are kept when the StackSet is updated later. All accounts still use the same template.",
+   "whyWrong": {
+    "A": "Changing a stack instance outside the StackSet causes drift, and the next StackSet update sets the value back to 90.",
+    "C": "This works for known accounts, but the team must edit the template for each account change. Overrides exist for this case.",
+    "D": "The value in the StackSet applies to all stack instances without an override. The next full update returns the six accounts to 90."
+   }
+  },
+  {
+   "id": "d2c-013",
+   "domain": 2,
+   "topic": "Global resources in a multi-Region StackSet",
+   "question": "A StackSet deploys a security baseline to 60 accounts in eu-west-1, eu-central-1 and us-east-1. The template creates an IAM role with RoleName: sec-audit, an AWS Config rule and an EventBridge rule.\n\nIn every account, the stack in the first Region succeeds. The other two stacks fail with \"sec-audit already exists\". The security tool needs the exact role name in every account, and the two other resources are needed in all three Regions.\n\nWhat should the team do?",
+   "options": {
+    "A": "Remove RoleName so that CloudFormation generates a different role name in each Region, and send the list of names to the security tool after every deployment.",
+    "B": "Set the StackSet's Region concurrency to sequential with a failure tolerance of 2, so that the second and third Regions reuse the role from the first one.",
+    "C": "Move the IAM role to its own StackSet that targets one Region, and keep the Regional resources in the current StackSet.",
+    "D": "Add DeletionPolicy: Retain and DependsOn to the role in the template, so that later Regions detect the existing role and skip creating it."
+   },
+   "correct": [
+    "C"
+   ],
+   "choose": 1,
+   "explanation": "IAM is a global service, so a role name must be unique in an account across all Regions. Creating the role once from a StackSet with one Region avoids the clash. The Regional rules can still go to every Region.",
+   "whyWrong": {
+    "A": "This avoids the clash, but it creates three roles for each account, and the tool needs the exact name sec-audit.",
+    "B": "Sequential deployment doesn't make a stack adopt an existing resource. The later stacks still fail.",
+    "D": "Neither attribute checks whether a resource exists. CloudFormation still tries to create the role."
+   }
+  },
+  {
+   "id": "d2c-014",
+   "domain": 2,
+   "topic": "Outputs that refer to conditional resources",
+   "question": "A template is used for development and production. It has the condition IsProd, which is true only in production. A read replica has Condition: IsProd. The Outputs section contains:\n\nReplicaEndpoint:\n  Value: !GetAtt ReadReplica.Endpoint.Address\n\nProduction deployments work. Development deployments fail before any resource is created, with \"Unresolved resource dependencies [ReadReplica] in the Outputs block of the template\". Development must not have a replica, and nothing in development reads this output.\n\nWhich change fixes the problem?",
+   "options": {
+    "A": "Add Condition: IsProd to the ReplicaEndpoint output.",
+    "B": "Add DependsOn: ReadReplica to the ReplicaEndpoint output, so that CloudFormation waits until it knows whether the replica will be created.",
+    "C": "Replace !GetAtt with !Ref ReadReplica, because Ref returns an empty string when a conditional resource isn't created.",
+    "D": "Remove the condition from the replica, and give the development stack a smaller instance class through a mapping so that the endpoint always exists."
+   },
+   "correct": [
+    "A"
+   ],
+   "choose": 1,
+   "explanation": "In development the condition is false, so the replica isn't part of the stack and nothing can refer to it. An output can have a condition too. With the same condition, CloudFormation leaves out the output whenever it leaves out the replica.",
+   "whyWrong": {
+    "B": "Outputs don't support DependsOn, and in development there is no resource to wait for.",
+    "C": "Ref to a resource that isn't created causes the same error. It doesn't return an empty string.",
+    "D": "This makes the output valid, but it creates a replica in development, which isn't allowed and costs money."
+   }
+  },
+  {
+   "id": "d2c-015",
+   "domain": 2,
+   "topic": "Designing an OU structure for guardrails",
+   "question": "A company with 90 accounts is redesigning its AWS Organizations structure. The current OUs copy the company's departments, with up to five levels. After each reorganization, accounts are moved and lose or gain SCPs by accident. Many SCPs are attached directly to accounts, and nobody can test a policy change safely.\n\nWhich design decisions follow AWS recommendations and fix these problems? (Choose TWO.)",
+   "options": {
+    "A": "Keep the department OUs, but limit them to three levels and give each department head permission to attach SCPs.",
+    "B": "Put all accounts directly under the root, and use account tags in the conditions of one SCP to separate environments.",
+    "C": "Create OUs by function and shared control needs, such as Security, Infrastructure, and Workloads with Prod and non-production OUs.",
+    "D": "Run shared services and pipelines in the management account, so that no SCP change can ever interrupt them.",
+    "E": "Attach SCPs to OUs, and test policy changes in a separate policy staging OU with a few test accounts first."
+   },
+   "correct": [
+    "C",
+    "E"
+   ],
+   "choose": 2,
+   "explanation": "AWS recommends OUs that reflect function, compliance needs or common controls, not the reporting structure. Policies are easier to manage on OUs than on single accounts. A staging OU lets you see the effect of a policy change before it reaches real workloads.",
+   "whyWrong": {
+    "A": "The OUs would still change with every reorganization, and spreading control over SCPs makes accidents more likely.",
+    "B": "One flat level with one complex SCP is hard to test and to maintain, and an error affects every account.",
+    "D": "AWS recommends keeping workloads out of the management account, because SCPs can't restrict it."
+   }
+  },
+  {
+   "id": "d2c-016",
+   "domain": 2,
+   "topic": "Triggering account setup from Control Tower lifecycle events",
+   "question": "A company vends accounts with AWS Control Tower. After an account is ready, an AWS Step Functions workflow must register it with a CMDB and an IP address tool. Today someone starts the workflow by hand.\n\nA first attempt used an EventBridge rule in the new member account, but it never matched. A second attempt started the workflow on the Organizations CreateAccountResult event, but the account wasn't yet fully provisioned. Accounts whose setup failed and was then retried must also be handled.\n\nWhich steps should the DevOps engineer take? (Choose TWO.)",
+   "options": {
+    "A": "Create the EventBridge rule in the management account, in the Control Tower home Region, for the source aws.controltower.",
+    "B": "Create the rule in the log archive account, because Control Tower sends its lifecycle events to the account that stores the logs.",
+    "C": "Match only CreateManagedAccount events, and set a retry policy of 24 hours on the target for failed accounts.",
+    "D": "Keep the Organizations event, and add a Wait state of 30 minutes to the workflow before the first registration step.",
+    "E": "Match both CreateManagedAccount and UpdateManagedAccount events, and continue only when the state is SUCCEEDED."
+   },
+   "correct": [
+    "A",
+    "E"
+   ],
+   "choose": 2,
+   "explanation": "Control Tower records a lifecycle event in the management account when an action is complete. The event contains the state and the account ID. If account creation fails and is retried, the end of the retry is recorded as UpdateManagedAccount, so the rule must match both names.",
+   "whyWrong": {
+    "B": "The log archive account stores log files. Control Tower lifecycle events are sent to EventBridge in the management account.",
+    "C": "When a failed setup is retried, Control Tower records UpdateManagedAccount instead. Those accounts would be missed.",
+    "D": "A fixed wait is a guess. The account may need longer, or its setup may have failed."
+   }
+  },
+  {
+   "id": "d2c-017",
+   "domain": 2,
+   "topic": "Limiting stack operations to an approved service role",
+   "question": "Developers deploy application stacks in a production account. The security team wants the following:\n\n- Developers must not have direct permissions to create or change EC2, RDS or IAM resources.\n- Stacks may use only the permissions of an approved role, cfn-app-deploy.\n- A developer must not be able to create a stack without this role.\n\nThe role already exists and trusts cloudformation.amazonaws.com. Which permissions should the developers' policy contain? (Choose TWO.)",
+   "options": {
+    "A": "Allow sts:AssumeRole on cfn-app-deploy, so that developers can start stack operations with the role's own session.",
+    "B": "Allow stack create, update and delete actions only if cloudformation:RoleArn equals the ARN of cfn-app-deploy.",
+    "C": "Allow iam:PassRole on the cfn-app-deploy role.",
+    "D": "Allow all EC2, RDS and IAM actions if aws:CalledVia contains cloudformation.amazonaws.com, and deny them otherwise.",
+    "E": "Allow all CloudFormation actions if cloudformation:TemplateUrl matches the approved template bucket."
+   },
+   "correct": [
+    "B",
+    "C"
+   ],
+   "choose": 2,
+   "explanation": "With a service role, CloudFormation uses the role's permissions, so developers need none of their own on the resources. They need iam:PassRole to hand the role to CloudFormation. The cloudformation:RoleArn condition stops them from leaving the role out or using another one.",
+   "whyWrong": {
+    "A": "Developers would then hold the role's EC2, RDS and IAM permissions directly. The role also doesn't trust them.",
+    "D": "This gives developers the resource permissions through any stack, and it doesn't make them use the approved role.",
+    "E": "This limits where templates come from. It doesn't control which permissions a stack uses."
+   }
+  },
+  {
+   "id": "d2c-018",
+   "domain": 2,
+   "topic": "Slow stack failures from a broken ECS service",
+   "question": "A CloudFormation stack updates an Amazon ECS service on Fargate that uses rolling deployments. When a release contains a container that crashes at startup, ECS keeps starting new tasks. The stack stays in UPDATE_IN_PROGRESS for up to three hours before it fails, and the team can't deploy anything else during that time.\n\nThe team wants the stack to fail quickly and return to the last working version without manual steps. Which change to the template meets this requirement?",
+   "options": {
+    "A": "In the service's DeploymentConfiguration, turn on DeploymentCircuitBreaker with both Enable and Rollback set to true, so that repeated task failures end the deployment.",
+    "B": "Set MinimumHealthyPercent to 0 and MaximumPercent to 100 in the service's DeploymentConfiguration, so that ECS stops retrying after the old tasks have been removed.",
+    "C": "Add a CreationPolicy with a 10-minute timeout to the AWS::ECS::Service resource, and signal success from the container's entry point.",
+    "D": "Set HealthCheckGracePeriodSeconds to 600 on the service, so that CloudFormation marks the deployment as failed after ten minutes without a healthy task."
+   },
+   "correct": [
+    "A"
+   ],
+   "choose": 1,
+   "explanation": "CloudFormation waits until the service is stable. Without a circuit breaker, ECS retries the failing tasks and the stack waits until it times out. The circuit breaker marks the deployment as failed after repeated task failures and returns the service to the last completed deployment. CloudFormation then sees the failure and rolls back the stack.",
+   "whyWrong": {
+    "B": "ECS keeps retrying the broken tasks. This setting also stops all working tasks first and causes an outage.",
+    "C": "ECS services don't support CreationPolicy, and it wouldn't apply to updates.",
+    "D": "The grace period makes ECS ignore failed load balancer checks for a while. It isn't a deployment timeout, so failures take longer to show."
+   }
+  },
+  {
+   "id": "d2c-019",
+   "domain": 2,
+   "topic": "Keeping EKS add-on settings in code",
+   "question": "A CloudFormation template manages the CoreDNS add-on of an Amazon EKS cluster as AWS::EKS::Addon with ResolveConflicts: OVERWRITE. An engineer used kubectl to raise the CoreDNS replica count to 6 and to increase its memory limit. When the stack later updated AddonVersion, both values returned to the defaults and DNS lookups slowed down.\n\nThe values must survive add-on updates, be reviewed in pull requests, and be the same when new clusters are created from the template.\n\nWhich solution meets these requirements?",
+   "options": {
+    "A": "Change ResolveConflicts to PRESERVE, and document the kubectl commands in the runbook for creating new clusters.",
+    "B": "Set PreserveOnDelete to true, and let the pipeline delete and create the add-on again for every version change.",
+    "C": "Set the replica count and the resource limits in the ConfigurationValues property of the add-on resource in the template.",
+    "D": "Add a Lambda-backed custom resource that runs the kubectl patch commands again after every update of the add-on resource."
+   },
+   "correct": [
+    "C"
+   ],
+   "choose": 1,
+   "explanation": "ConfigurationValues holds supported add-on settings as part of the template. EKS applies them on create and on update, so OVERWRITE no longer returns them to the defaults. The template is again the single source for every cluster.",
+   "whyWrong": {
+    "A": "PRESERVE keeps manual changes during updates, but the values aren't in the template. They aren't reviewed, and new clusters don't get them.",
+    "B": "PreserveOnDelete leaves the software on the cluster when the add-on is removed. It doesn't put your settings under version control.",
+    "D": "This is extra code to maintain, and the defaults are active until the patch runs. The add-on has a property for these values."
+   }
+  },
+  {
+   "id": "d2c-020",
+   "domain": 2,
+   "topic": "ECS service created before its listener",
+   "question": "A template creates an Application Load Balancer, a target group, a listener that forwards to the target group, and an Amazon ECS service. The service's LoadBalancers property contains !Ref for the target group. The first deployment in a new account fails on the service with this message:\n\n\"The target group with targetGroupArn arn:aws:elasticloadbalancing:... does not have an associated load balancer.\"\n\nThe load balancer is active and the target group exists. The listener shows CREATE_IN_PROGRESS in the events. How should the template be fixed?",
+   "options": {
+    "A": "Add DependsOn to the ECS service with the logical ID of the target group, because Ref alone doesn't create a dependency on it.",
+    "B": "Add DependsOn to the ECS service with the logical ID of the listener.",
+    "C": "Add the load balancer's ARN to the LoadBalancers property of the ECS service, so that ECS can associate the target group itself.",
+    "D": "Raise HealthCheckGracePeriodSeconds on the ECS service, so that ECS waits for the listener before it registers the tasks."
+   },
+   "correct": [
+    "B"
+   ],
+   "choose": 1,
+   "explanation": "A target group is associated with a load balancer only when a listener or rule forwards to it. The service refers to the target group but not to the listener, so CloudFormation may create the service first. An explicit DependsOn on the listener corrects the order.",
+   "whyWrong": {
+    "A": "Ref does create a dependency, and the target group already exists. The missing part is the listener.",
+    "C": "ECS doesn't associate target groups with a load balancer. A listener or a listener rule does that.",
+    "D": "The grace period applies to health checks of running tasks. The service couldn't even be created."
+   }
+  },
+  {
+   "id": "d2c-021",
+   "domain": 2,
+   "topic": "Ordering baseline StackSets for new accounts",
+   "question": "A company deploys three service-managed StackSets to its Workloads OU with automatic deployment. The first creates a KMS key and IAM roles, the second turns on logging with that key, and the third deploys monitoring that uses the log groups.\n\nWhen an account joins the OU, all three StackSets start at the same time. The second and third often fail because the resources that they need don't exist yet. An engineer then retries them.\n\nWhat is the MOST operationally efficient way to fix this?",
+   "options": {
+    "A": "Turn off automatic deployment, and create a Step Functions workflow that starts each StackSet operation when an account joins the OU and polls until it is complete.",
+    "B": "Set the Region concurrency of all three StackSets to sequential, so that each StackSet waits for the previous one in the same account.",
+    "C": "Add a DependsOn attribute to the first resource in the second and third templates, with the logical ID of the KMS key from the first template.",
+    "D": "In the automatic deployment settings of the second and third StackSets, set DependsOn to the ARN of the StackSet that each one needs."
+   },
+   "correct": [
+    "D"
+   ],
+   "choose": 1,
+   "explanation": "The automatic deployment settings of a service-managed StackSet accept the ARNs of other StackSets that it depends on. When an account joins the OU, StackSets deploys them in that order. No extra orchestration is needed.",
+   "whyWrong": {
+    "A": "This works, but the company must build and maintain an orchestration that StackSets already offers.",
+    "B": "Region concurrency controls the order of Regions inside one StackSet. It doesn't order separate StackSets.",
+    "C": "The DependsOn attribute of a resource works only inside one template. A logical ID from another stack isn't valid."
+   }
+  },
+  {
+   "id": "d2c-022",
+   "domain": 2,
+   "topic": "Several index changes in one table update",
+   "question": "A CloudFormation stack manages a DynamoDB table with 900 GB of data. A new release needs two new global secondary indexes and no longer needs one existing index. A developer makes all three changes in one commit. The stack update fails on the table and rolls back.\n\nThe table must stay online and must not be replaced. How should the team deliver these changes?",
+   "options": {
+    "A": "Turn on the preserve successfully provisioned resources option and run the same update again, so that CloudFormation continues with the remaining indexes.",
+    "B": "Put the three indexes in separate AWS::DynamoDB::GlobalSecondaryIndex resources, and connect them with DependsOn so that they are changed one after another.",
+    "C": "Deploy three separate stack updates, with one index created or deleted in each, and wait for each index to finish.",
+    "D": "Switch the table to on-demand capacity in the same update, so that DynamoDB has enough write capacity to build both indexes in parallel."
+   },
+   "correct": [
+    "C"
+   ],
+   "choose": 1,
+   "explanation": "A table update through CloudFormation can create or delete only one index at a time. If it changes more, it fails. Splitting the work into steps keeps the table online. CloudFormation doesn't wait for the backfill, so check that an index is active before the next step.",
+   "whyWrong": {
+    "A": "The update itself is invalid, because it changes more than one index at a time. The failure option doesn't change this rule.",
+    "B": "This resource type doesn't exist. Global secondary indexes are a property of the table.",
+    "D": "Capacity isn't the cause. The number of index changes in one update is limited in both capacity modes."
+   }
+  },
+  {
+   "id": "d2c-023",
+   "domain": 2,
+   "topic": "Engine version behind an automatic minor upgrade",
+   "question": "A stack manages an Amazon RDS for PostgreSQL DB instance with EngineVersion: 16.3 and AutoMinorVersionUpgrade: true. Six months later, a developer changes EngineVersion to 16.4 and also raises the storage size. The stack update fails with \"Cannot upgrade postgres from 16.6 to 16.4\" and rolls back.\n\nThe company wants to keep automatic minor upgrades. The database must not lose data. What should the developer do?",
+   "options": {
+    "A": "Set EngineVersion in the template to 16.6, which is the version that the DB instance runs now, and deploy the storage change with this value.",
+    "B": "Restore the DB instance from a snapshot that was taken on version 16.3, import it into the stack, and then upgrade it to 16.4 through the template.",
+    "C": "Set AllowMajorVersionUpgrade to true in the template, so that RDS accepts any engine version that differs from the version it runs now.",
+    "D": "Delete the EngineVersion property and add UpdateReplacePolicy: Snapshot, so that CloudFormation replaces the DB instance with one on version 16.4."
+   },
+   "correct": [
+    "A"
+   ],
+   "choose": 1,
+   "explanation": "RDS upgraded the instance to 16.6 in a maintenance window, so the template no longer matched reality. The request for 16.4 was a downgrade, which RDS doesn't support. If automatic upgrades stay on, the team must check the running version before it edits EngineVersion.",
+   "whyWrong": {
+    "B": "This throws away six months of data and isn't needed. The database can stay on the newer version.",
+    "C": "That property is for upgrades to a new major version. RDS doesn't allow a downgrade of the engine.",
+    "D": "This doesn't request version 16.4, and replacing a production database to get an older version adds risk without a benefit."
+   }
+  },
+  {
+   "id": "d2c-024",
+   "domain": 2,
+   "topic": "Finishing a stack deletion that a bucket blocks",
+   "question": "A team deletes a retired application's stack. All resources are removed except an S3 bucket, and the stack is now in DELETE_FAILED with \"The bucket you tried to delete is not empty\".\n\nThe bucket holds invoices that must be kept for seven years. The team wants the stack to disappear and the bucket and its content to stay as they are. Later, the bucket will be managed by an archive stack.\n\nWhat should the team do?",
+   "options": {
+    "A": "Update the stack in DELETE_FAILED with a template that adds DeletionPolicy: Retain to the bucket, and then start the deletion again.",
+    "B": "Copy the objects to a new bucket in the archive stack, empty the original bucket, and then delete the stack again without any options.",
+    "C": "Leave the stack in DELETE_FAILED and turn on termination protection, so that nobody can delete the bucket through CloudFormation before the archive stack is ready.",
+    "D": "Delete the stack again and list the bucket as a resource to retain. When the archive stack is ready, bring the bucket under its control with a resource import."
+   },
+   "correct": [
+    "D"
+   ],
+   "choose": 1,
+   "explanation": "For a stack in DELETE_FAILED, you can repeat the deletion and list resources to retain. CloudFormation removes the stack and leaves the bucket untouched. A bucket without a stack can then be imported into another stack.",
+   "whyWrong": {
+    "A": "A stack in DELETE_FAILED can't be updated. The policy had to be in the template before the deletion.",
+    "B": "This works, but it copies all data and removes the original bucket, which should stay as it is.",
+    "C": "The retired stack would still exist. The team wants it to be gone."
+   }
+  },
+  {
+   "id": "d2c-025",
+   "domain": 2,
+   "topic": "Keeping good resources after a failed creation",
+   "question": "A data platform stack takes 70 minutes to create, because it contains an Amazon Redshift cluster and an Amazon OpenSearch Service domain. In a development account, an engineer is testing new IAM policies and Lambda functions near the end of the stack. Each mistake in these small resources makes CloudFormation delete everything, and the next attempt takes another 70 minutes.\n\nThe engineer wants to fix the template and continue from the point of failure. Which approach meets this requirement with the LEAST effort?",
+   "options": {
+    "A": "Split the template into nested stacks for data stores and functions, so that a failure in one nested stack leaves the other nested stacks in place.",
+    "B": "Create the stack with the option to preserve successfully provisioned resources, and after a failure update the same stack with the fixed template.",
+    "C": "Add DeletionPolicy: Retain to the cluster and the domain, and import both into a new stack after each failed creation.",
+    "D": "Add a rollback trigger with a monitoring time of 180 minutes, so that the engineer can fix the failed resources before the rollback starts."
+   },
+   "correct": [
+    "B"
+   ],
+   "choose": 1,
+   "explanation": "With this option, CloudFormation keeps the resources that were created and leaves only the failed ones in a failed state. The engineer corrects the template and updates the stack, which continues with the failed and remaining resources.",
+   "whyWrong": {
+    "A": "When a nested stack fails, the root stack rolls back all of its nested stacks, so the data stores are still deleted.",
+    "C": "The data stores survive, but the engineer has to run an import after every mistake. This is far more work.",
+    "D": "Rollback triggers watch alarms and start a rollback. They don't delay one after a resource has failed."
+   }
+  },
+  {
+   "id": "d2c-026",
+   "domain": 2,
+   "topic": "Spotting a replacement in change set output",
+   "question": "A pipeline creates a change set for a production stack and shows it to an approver. The change set contains these entries:\n\n1) LogicalId: OrdersDb, Type: AWS::RDS::DBInstance, Action: Modify, Replacement: True\n   Target: Attribute Properties, Name DBName, RequiresRecreation Always\n   Evaluation: Static\n2) LogicalId: WebFn, Type: AWS::Lambda::Function, Action: Modify, Replacement: False\n   Target: Attribute Properties, Name Environment, RequiresRecreation Never\n   Evaluation: Dynamic, CausingEntity OrdersDb.Endpoint.Address\n\nThe commit was meant to rename the default database and nothing else. What should the approver conclude?",
+   "options": {
+    "A": "CloudFormation renames the database in place with a short restart. WebFn changes because it reads the new name. The approver can accept it during a maintenance window.",
+    "B": "The change creates a new, empty DB instance. WebFn changes only because the endpoint may change. The approver should reject it.",
+    "C": "The evaluation is Static, so the DB instance stays the same and only its metadata changes. The Dynamic entry for WebFn is the one that could cause data loss.",
+    "D": "The change set can't tell whether the DB instance is replaced until it runs. The approver should run it and rely on automatic rollback if the instance is replaced."
+   },
+   "correct": [
+    "B"
+   ],
+   "choose": 1,
+   "explanation": "A change to DBName needs a replacement, so CloudFormation creates a new DB instance without the existing data. The function is updated in place because its environment variable uses the endpoint, which may change. To rename the database, the team should use SQL or a planned migration.",
+   "whyWrong": {
+    "A": "Replacement: True with RequiresRecreation Always means that a new DB instance is created. It isn't an in-place change.",
+    "C": "Static means that CloudFormation already knows the new value. It doesn't mean that the change is harmless.",
+    "D": "The output clearly says that the instance is replaced. A successful replacement also doesn't trigger a rollback."
+   }
+  },
+  {
+   "id": "d2c-027",
+   "domain": 2,
+   "topic": "ARNs that work in every AWS partition",
+   "question": "A company sells a product that customers install with a CloudFormation template. The template contains lines such as:\n\nManagedPolicyArns:\n  - arn:aws:iam::aws:policy/service-role/AWSLambdaBasicExecutionRole\nResource: !Sub \"arn:aws:s3:::${DataBucket}/*\"\n\nIt works in all commercial Regions. A new customer in AWS GovCloud (US) reports that the stack fails with invalid ARN errors. The company also expects customers in the China Regions. It wants to maintain one template and ask customers for no extra input.\n\nWhat should the company do?",
+   "options": {
+    "A": "Add a Partition parameter with the allowed values aws, aws-us-gov and aws-cn, and use it in every ARN through Fn::Join.",
+    "B": "Replace the fixed partition with the AWS::URLSuffix pseudo parameter, which returns the right identifier for each group of Regions.",
+    "C": "Publish the template through StackSets with one parameter override for each Region, so that every Region gets its own ARN prefix.",
+    "D": "Replace the fixed aws partition in every ARN with the AWS::Partition pseudo parameter by using Fn::Sub."
+   },
+   "correct": [
+    "D"
+   ],
+   "choose": 1,
+   "explanation": "Commercial Regions, GovCloud and China are separate partitions, and the partition is the second part of an ARN. AWS::Partition returns the right value for the Region in which the stack runs. The same template then works everywhere without input.",
+   "whyWrong": {
+    "A": "This works, but customers must give a value that CloudFormation already knows, and a wrong choice breaks the stack.",
+    "B": "AWS::URLSuffix returns a domain such as amazonaws.com. It isn't the partition part of an ARN.",
+    "C": "StackSets can't deploy across partitions, and customers install the template in their own accounts."
+   }
+  },
+  {
+   "id": "d2c-028",
+   "domain": 2,
+   "topic": "Auto Scaling groups pinned to an old template version",
+   "question": "A stack contains a launch template and an Auto Scaling group with this property:\n\nLaunchTemplate:\n  LaunchTemplateId: !Ref WebTemplate\n  Version: \"1\"\n\nThe group also has an AutoScalingRollingUpdate policy. An engineer updates the AMI ID in the launch template. The stack reaches UPDATE_COMPLETE, and version 2 of the launch template exists. No instance is replaced, and new instances still use the old AMI.\n\nEvery change to the launch template must start the rolling update. Which change should the engineer make?",
+   "options": {
+    "A": "Set Version to !GetAtt WebTemplate.LatestVersionNumber.",
+    "B": "Set Version to $Latest, so that the group always takes the newest version of the launch template when CloudFormation updates the stack.",
+    "C": "Add DependsOn: WebTemplate to the Auto Scaling group, so that CloudFormation updates the group after each change to the launch template.",
+    "D": "Add an instance refresh to the pipeline after each stack update, and keep the version in the Auto Scaling group's properties at 1."
+   },
+   "correct": [
+    "A"
+   ],
+   "choose": 1,
+   "explanation": "The group's properties didn't change, so CloudFormation had nothing to update. LatestVersionNumber changes with each new version of the launch template. This changes the group's Version property and triggers its rolling update policy.",
+   "whyWrong": {
+    "B": "CloudFormation doesn't support $Latest or $Default for this property. The text would also never change, so no update would start.",
+    "C": "Ref already creates the dependency. DependsOn only sets the order and doesn't change any property of the group.",
+    "D": "The refresh would start new instances from version 1, which has the old AMI."
+   }
+  }
+ ]
+}

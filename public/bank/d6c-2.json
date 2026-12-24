@@ -1,0 +1,609 @@
+{
+  "title": "Domain 6 drill C2 – 27 questions",
+  "questions": [
+    {
+      "id": "d6c-029",
+      "domain": 6,
+      "topic": "Request bodies larger than the AWS WAF inspection limit",
+      "question": "An API behind Amazon CloudFront has an AWS WAF web ACL with a custom SQL injection rule on the JSON body. Attackers put 30 KB of harmless data in front of the malicious part, and the request reaches the application. The web ACL uses default settings.\n\nLegitimate requests are never larger than 50 KB. The company wants to inspect all legitimate bodies in full and block anything that is too large to inspect.\n\nWhich TWO actions meet these requirements? (Choose TWO.)",
+      "options": {
+        "A": "Set oversize handling to Continue for the body in the blocking rule, so that AWS WAF reads on past the size limit.",
+        "B": "Add a text transformation that compresses white space, so that the padded body fits within the default limit.",
+        "C": "Move the web ACL to the origin's load balancer, because AWS WAF inspects bodies of any size on regional resources.",
+        "D": "Raise the body inspection size limit for CloudFront to 64 KB in the web ACL's settings.",
+        "E": "Set oversize handling to Match for the body in the blocking rule."
+      },
+      "correct": [
+        "D",
+        "E"
+      ],
+      "choose": 2,
+      "explanation": "For CloudFront, AWS WAF inspects the first 16 KB of a body by default, so an attack after 30 KB isn't seen. The limit can be raised to 64 KB, which covers all legitimate requests. With oversize handling set to Match, the rule treats larger bodies as a match and blocks them.",
+      "whyWrong": {
+        "A": "Continue only inspects the part of the body that is within the limit. The rest isn't checked.",
+        "B": "AWS WAF receives only the first part of the body, up to the limit. Transformations are applied to that part only.",
+        "C": "Regional resources have limits too. The default for an Application Load Balancer is 8 KB, which is even lower."
+      }
+    },
+    {
+      "id": "d6c-030",
+      "domain": 6,
+      "topic": "Deny with NotPrincipal that blocks a role session",
+      "question": "A company wants only the role payroll-app to use an S3 bucket. The bucket policy contains:\n\n{\n  \"Effect\": \"Deny\",\n  \"NotPrincipal\": {\"AWS\": \"arn:aws:iam::111122223333:role/payroll-app\"},\n  \"Action\": \"s3:*\",\n  \"Resource\": [\"arn:aws:s3:::payroll\", \"arn:aws:s3:::payroll/*\"]\n}\n\nEveryone is now denied, including the application itself. The application runs on Amazon EC2 with payroll-app as its instance role, and new instances start several times a day. The role's IAM policy allows the S3 actions.\n\nWhich change gives the intended result with the LEAST ongoing maintenance?",
+      "options": {
+        "A": "Add arn:aws:sts::111122223333:assumed-role/payroll-app/* to the NotPrincipal element so that every session of the role is exempt.",
+        "B": "Add an Allow statement for payroll-app above the Deny statement, so that the bucket policy grants access before the Deny is evaluated.",
+        "C": "Set Principal to \"*\" in the Deny statement, and add an ArnNotEquals condition on aws:PrincipalArn with the role's ARN.",
+        "D": "Replace the role ARN in NotPrincipal with the instance profile ARN, because EC2 applications authenticate with the instance profile."
+      },
+      "correct": [
+        "C"
+      ],
+      "choose": 1,
+      "explanation": "With NotPrincipal and Deny, the role session and the account also have to be exempted, and the session name differs for each instance. aws:PrincipalArn resolves to the role's ARN for every session of that role, so one condition value covers them all. AWS recommends this pattern instead of NotPrincipal.",
+      "whyWrong": {
+        "A": "Principal elements don't accept a wildcard for part of a session ARN. Each session name would have to be listed.",
+        "B": "Statement order doesn't matter. An explicit deny that matches the request always overrides an allow.",
+        "D": "An instance profile is only a container for a role. It isn't a principal and can't be used in a policy."
+      }
+    },
+    {
+      "id": "d6c-031",
+      "domain": 6,
+      "topic": "Custom rotation for a partner API key",
+      "question": "A service calls a partner's REST API with an API key stored in AWS Secrets Manager. The partner has endpoints to create and revoke keys and allows two active keys for each customer. Company policy now requires a new key every 30 days. The service runs many tasks that read the secret from a cache that refreshes every 10 minutes.\n\nWhich solution rotates the key without failed calls?",
+      "options": {
+        "A": "Write a rotation Lambda function that creates a new key at the partner, tests it, and makes it current. Have it revoke the previous key only at the start of the next rotation.",
+        "B": "Turn on managed rotation for the secret with a 30-day schedule. Secrets Manager detects the partner endpoint from the secret's value and replaces the key without a function.",
+        "C": "Use an EventBridge schedule to run a Lambda function that revokes the current key, creates another one, and then writes the new value to the secret with PutSecretValue.",
+        "D": "Use the Secrets Manager rotation template for a single database user, and put the partner's hostname in the secret's host field so that the function can log in and change the key."
+      },
+      "correct": [
+        "A"
+      ],
+      "choose": 1,
+      "explanation": "A custom rotation function follows the create, set, test and finish steps. The partner allows two active keys, so the old key can stay valid while tasks still have it cached. Revoking it at the next rotation gives every task plenty of time to change over.",
+      "whyWrong": {
+        "B": "Managed rotation only covers secrets that certain AWS services and supported partners manage. It can't discover any REST API.",
+        "C": "The old key stops working before the tasks have the new one. Calls fail until every cache has refreshed.",
+        "D": "The database templates speak database protocols. They can't call a partner's key management API."
+      }
+    },
+    {
+      "id": "d6c-032",
+      "domain": 6,
+      "topic": "AWS access for pods in a self-managed Kubernetes cluster",
+      "question": "A company runs its own Kubernetes cluster in its data center. It isn't part of Amazon EKS. Pods need to read from Amazon S3 and write to Amazon SQS. Today all pods share one IAM user's access key, which is stored in a Kubernetes Secret.\n\nEach service account must get its own temporary AWS credentials. The company's internal PKI team can't issue certificates to pods.\n\nWhich solution meets these requirements?",
+      "options": {
+        "A": "Install the EKS Pod Identity Agent as a DaemonSet in the cluster, and create one pod identity association for each service account in the AWS account that owns the resources.",
+        "B": "Publish the cluster's OIDC discovery document and signing keys at a public HTTPS URL, and create an IAM OIDC provider. Let each role trust one service account through the token's sub claim.",
+        "C": "Register each Kubernetes node with a Systems Manager hybrid activation, and give the activation's service role access to Amazon S3 and Amazon SQS, so that pods get credentials from the node.",
+        "D": "Use IAM Roles Anywhere with a trust anchor for the cluster's own certificate authority, and mount the certificate of each node into the pods that run on it, with one profile for each service."
+      },
+      "correct": [
+        "B"
+      ],
+      "choose": 1,
+      "explanation": "Kubernetes can issue signed service account tokens. If AWS can fetch the cluster's public signing keys, IAM can trust the cluster as an OIDC provider. Pods then exchange their token with AssumeRoleWithWebIdentity. The condition on the sub claim ties each role to one namespace and service account.",
+      "whyWrong": {
+        "A": "EKS Pod Identity only works with Amazon EKS clusters. Pod identity associations belong to an EKS cluster.",
+        "C": "The credentials belong to the node's role, so all pods on it would share the same permissions.",
+        "D": "Node certificates identify a node and not a service account. Sharing the node's private key with pods is also unsafe."
+      }
+    },
+    {
+      "id": "d6c-033",
+      "domain": 6,
+      "topic": "Inspecting URL paths in outbound HTTPS traffic",
+      "question": "All outbound traffic from a company's workload VPCs goes through AWS Network Firewall in an inspection VPC. A domain list allows github.com. The security team now wants to allow only paths under github.com/example-corp/ and block all other paths on that site.\n\nThe team wrote a Suricata rule on the HTTP URI, but it never matches HTTPS requests.\n\nWhich TWO actions make the rule work? (Choose TWO.)",
+      "options": {
+        "A": "Add a TLS inspection configuration for outbound traffic to the firewall policy, with a CA certificate that is imported into ACM.",
+        "B": "Install that CA certificate in the trust store of the workloads that send the traffic.",
+        "C": "Change the domain list entry to github.com/example-corp/, because domain list rules also compare the path of the request.",
+        "D": "Request a public ACM certificate for github.com, and associate it with the firewall endpoint in each Availability Zone.",
+        "E": "Change the stateful rule order to strict, so that the URI rule is evaluated before the TLS handshake is completed."
+      },
+      "correct": [
+        "A",
+        "B"
+      ],
+      "choose": 2,
+      "explanation": "The path of an HTTPS request is encrypted, so the firewall sees only the host name. Outbound TLS inspection decrypts the traffic, applies the stateful rules, and encrypts it again. The firewall creates server certificates from the company's CA certificate, so clients must trust that CA or their connections will fail.",
+      "whyWrong": {
+        "C": "Domain lists compare host names from the TLS SNI or the HTTP Host header. They can't check a path.",
+        "D": "The company doesn't own github.com, so it can't pass validation for a certificate for that domain.",
+        "E": "Rule order doesn't decrypt anything. The path is inside the encrypted request, so the firewall still can't see it."
+      }
+    },
+    {
+      "id": "d6c-034",
+      "domain": 6,
+      "topic": "Encrypting volumes already attached to running instances",
+      "question": "A company turned on EBS encryption by default in every Region it uses. A month later, AWS Config still reports 260 unencrypted volumes. They were created before the change and are attached to long-running Amazon EC2 instances that can't be rebuilt from an image. Each instance has its own approved 1-hour maintenance window.\n\nWhich solution makes the volumes compliant with the LEAST manual effort?",
+      "options": {
+        "A": "Use a maintenance window to stop and start every instance. When the volumes attach to new hardware, EBS applies the account's encryption default to the data that they already hold.",
+        "B": "Call ModifyVolume on each volume with the KMS key ID, and use an EventBridge rule on volume modification events to confirm that the optimization phase has finished.",
+        "C": "Take a snapshot of each volume and turn on encryption for the snapshot. The source volume picks up the new setting the next time the instance reads a block.",
+        "D": "Run an SSM Automation runbook in each window that stops the instance, takes a snapshot, creates an encrypted volume from it in the same AZ, and swaps the volumes at the same device name."
+      },
+      "correct": [
+        "D"
+      ],
+      "choose": 1,
+      "explanation": "An existing EBS volume can't be encrypted in place. You create a new encrypted volume from a snapshot of the old one and attach it in its place. An Automation runbook makes the steps repeatable and can run in each instance's window.",
+      "whyWrong": {
+        "A": "The default only applies to new volumes and new snapshot copies. A stop and start doesn't encrypt an existing volume.",
+        "B": "ModifyVolume can change size, type, IOPS and throughput. It can't change encryption.",
+        "C": "You can't turn on encryption for an existing snapshot in place, and a snapshot never changes its source volume."
+      }
+    },
+    {
+      "id": "d6c-035",
+      "domain": 6,
+      "topic": "Emergency fix for a fleet built from an AMI",
+      "question": "A critical remote code execution flaw is announced in a package on 400 Amazon EC2 instances. The instances are in several Auto Scaling groups that launch from one company AMI through a launch template. They scale out and in all day. Systems Manager manages all of them, and the vendor's fixed package is available.\n\nRunning instances must be fixed within 2 hours without replacing them. Instances that launch later must never run the flawed package.\n\nWhich TWO actions should a DevOps engineer take? (Choose TWO.)",
+      "options": {
+        "A": "Create a State Manager association that installs the package on all instances every 30 minutes, and leave the AMI unchanged.",
+        "B": "Turn on Amazon Inspector deep inspection for the instances, and send each critical finding to the on-call engineer.",
+        "C": "Use Run Command with rate control to install the fixed package on all of the running instances.",
+        "D": "Build and test a new AMI with the fixed package, and make a launch template version with it the one that the groups use.",
+        "E": "Suspend the Launch process on every Auto Scaling group until the next regular AMI release, so that no flawed instance can start."
+      },
+      "correct": [
+        "C",
+        "D"
+      ],
+      "choose": 2,
+      "explanation": "The two groups of instances need different fixes. Run Command patches the running instances quickly, and rate control limits the damage if the update fails. A new AMI in the launch template makes sure that every later launch already has the fixed package.",
+      "whyWrong": {
+        "A": "New instances would start with the flawed package and run it until the association is applied.",
+        "B": "Inspector finds vulnerable packages. It doesn't install a fix on running or future instances.",
+        "E": "This stops scale-out and the replacement of failed instances for a long time. It also doesn't fix the running instances."
+      }
+    },
+    {
+      "id": "d6c-036",
+      "domain": 6,
+      "topic": "Privilege escalation through a new policy version",
+      "question": "Developers use a role that has two customer managed policies attached: app-dev-access and app-dev-iam. The second one contains:\n\n{\n  \"Effect\": \"Allow\",\n  \"Action\": [\"iam:GetPolicy\", \"iam:ListPolicyVersions\", \"iam:CreatePolicyVersion\"],\n  \"Resource\": \"arn:aws:iam::111122223333:policy/app-*\"\n}\n\nThe statement is meant to let developers maintain the policies of their applications. The role has no permissions boundary and no other IAM write permissions. A security engineer says that a developer could become an administrator.\n\nWhich finding is correct, and what is the BEST fix?",
+      "options": {
+        "A": "Developers can attach AdministratorAccess to their role. Add an explicit deny for iam:AttachRolePolicy on their own role.",
+        "B": "There is no risk without iam:SetDefaultPolicyVersion, because a new version has no effect until it is the default. Add a comment that says so.",
+        "C": "The wildcard lets developers edit policies in other accounts. Replace the account ID with the aws:PrincipalAccount variable.",
+        "D": "Developers can write a new default version of the policies on their own role. Move those two policies outside the app-* pattern."
+      },
+      "correct": [
+        "D"
+      ],
+      "choose": 1,
+      "explanation": "iam:CreatePolicyVersion with the set-as-default option replaces the content of a policy at once. The role's own policies match app-*, so a developer can give the role any permission. The policies that control the developers' own role must be out of their reach, for example under another name or path.",
+      "whyWrong": {
+        "A": "The statement doesn't allow iam:AttachRolePolicy, and nothing else does. The risk comes from editing a policy that is already attached.",
+        "B": "CreatePolicyVersion can make the new version the default in the same call. No separate permission is needed.",
+        "C": "The ARN already names one account, and IAM policies can't be edited across accounts. The variable changes nothing."
+      }
+    },
+    {
+      "id": "d6c-037",
+      "domain": 6,
+      "topic": "Separate accounts for log storage and security tooling",
+      "question": "A company with 80 accounts runs Amazon GuardDuty, AWS Security Hub CSPM and Amazon Inspector from its AWS Organizations management account. The organization's CloudTrail logs are in an S3 bucket in the same account. Twelve security analysts and several automation tools sign in to this account every day.\n\nAn audit makes two demands. Fewer people must have access to the management account. A person who can change security tools must not be able to change the stored logs.\n\nWhich design meets these demands?",
+      "options": {
+        "A": "Move the logs and the security services to one new security account, and give the analysts and the tools administrator access there through a permission set.",
+        "B": "Move the logs to a log archive account with very limited access, and make a separate security tooling account the delegated administrator for the security services.",
+        "C": "Keep the current accounts, and attach an SCP to the organization root that denies changes to the log bucket for everyone except a small group of log administrators.",
+        "D": "Make the log archive account the delegated administrator for all of the security services, and give the analysts read-only access to the management account."
+      },
+      "correct": [
+        "B"
+      ],
+      "choose": 1,
+      "explanation": "The management account can't be restricted by SCPs, so as few people as possible should use it. Delegated administration lets analysts manage the security services from another account. A separate log archive account makes sure that access to the tools doesn't give access to the logs. This matches the AWS multi-account guidance.",
+      "whyWrong": {
+        "A": "This removes people from the management account, but the same people could still change both the tools and the logs.",
+        "C": "SCPs don't affect principals in the management account, and that is where the bucket and the analysts are.",
+        "D": "The people who manage the security tools would then work in the account that stores the logs. The two duties must be separate."
+      }
+    },
+    {
+      "id": "d6c-038",
+      "domain": 6,
+      "topic": "GuardDuty suppression rule for an approved scanner",
+      "question": "A company runs an approved vulnerability scanner on one Amazon EC2 instance. Amazon GuardDuty creates Recon:EC2/Portscan findings for it all day. The findings go through Amazon EventBridge and page the on-call engineer.\n\nThe security team wants these pages to stop. It still wants alerts if the scanner instance shows other suspicious behavior, such as contact with a command-and-control server. It also wants to keep a record of the port scan findings for audits.\n\nWhich solution meets these requirements with the LEAST effort?",
+      "options": {
+        "A": "Add the scanner's IP address to a GuardDuty trusted list, so that GuardDuty treats all activity from the instance as approved.",
+        "B": "Turn off the VPC flow log data source in GuardDuty for the scanner's account, because port scan findings are based on flow data.",
+        "C": "Create a GuardDuty suppression rule that matches the finding type Recon:EC2/Portscan and the scanner's instance ID.",
+        "D": "Change the EventBridge rule so that it ignores all findings for the scanner's instance ID, and review those findings once a month."
+      },
+      "correct": [
+        "C"
+      ],
+      "choose": 1,
+      "explanation": "A suppression rule archives new findings that match all of its criteria. Suppressed findings aren't sent to EventBridge, so the pages stop, but they can still be viewed in GuardDuty for 90 days. The rule names one finding type and one instance, so all other findings still raise alerts.",
+      "whyWrong": {
+        "A": "GuardDuty creates no findings at all for trusted entries. Other suspicious behavior would be missed and no record would be kept.",
+        "B": "VPC flow logs are a foundational data source that can't be turned off on its own. Doing so would also hide many other threats.",
+        "D": "This would also stop the pages for serious findings on that instance, such as command-and-control traffic."
+      }
+    },
+    {
+      "id": "d6c-039",
+      "domain": 6,
+      "topic": "Private CA hierarchy for many accounts",
+      "question": "A company has 60 AWS accounts and needs private TLS certificates for internal load balancers in all of them. Certificates must renew automatically. The security team wants to control the root of trust in one place, and it must be possible to replace a compromised issuing CA without changing the root certificate that clients trust.\n\nCreating a separate CA in every account is considered too expensive.\n\nWhich solution meets these requirements?",
+      "options": {
+        "A": "Create a root CA and a subordinate CA with AWS Private CA in a security account, share the subordinate through AWS RAM, and let accounts request certificates in ACM.",
+        "B": "Create one root CA with AWS Private CA in a security account, share it with every account through AWS RAM, and let each account request its certificates directly from it.",
+        "C": "Create a CA with AWS Private CA in a security account, issue certificates there with the IssueCertificate API, and import the certificates into ACM in each of the 60 accounts.",
+        "D": "Request public wildcard certificates in ACM in a security account, and share them with the load balancers in the other accounts through AWS RAM resource shares."
+      },
+      "correct": [
+        "A"
+      ],
+      "choose": 1,
+      "explanation": "A subordinate CA issues the daily certificates, so the root is used only to sign subordinates. If the subordinate is compromised, it can be revoked and replaced under the same root. AWS RAM shares the CA with other accounts. ACM can renew certificates that it requested from a shared private CA.",
+      "whyWrong": {
+        "B": "If the root issues certificates directly, a compromise means that the root must be replaced on every client.",
+        "C": "ACM doesn't renew imported certificates. The team would have to issue and import every one of them again before it expires.",
+        "D": "ACM certificates can't be shared through AWS RAM. Public certificates also don't use the company's own root of trust."
+      }
+    },
+    {
+      "id": "d6c-040",
+      "domain": 6,
+      "topic": "Rotation function blocked by a secret's resource policy",
+      "question": "A secret in AWS Secrets Manager holds an API credential for a partner on the internet. The secret has this resource policy statement:\n\n{\n  \"Effect\": \"Deny\",\n  \"Principal\": \"*\",\n  \"Action\": \"secretsmanager:GetSecretValue\",\n  \"Resource\": \"*\",\n  \"Condition\": {\"StringNotEquals\": {\"aws:SourceVpce\": \"vpce-0a1b2c3d\"}}\n}\n\nThe application reads the secret through that VPC endpoint. Rotation now fails. The rotation Lambda function isn't attached to a VPC, and its log shows AccessDeniedException for GetSecretValue. The function's IAM policy is correct.\n\nThe network restriction must stay as strict as it is now. What should a DevOps engineer do?",
+      "options": {
+        "A": "Attach the function to private subnets in that VPC, so that it calls Secrets Manager through the endpoint, and give the subnets a NAT gateway route to the partner.",
+        "B": "Add a condition to the Deny so that it applies only when aws:ViaAWSService is false, because Secrets Manager starts the rotation function during each rotation.",
+        "C": "Add an Allow statement for the function's execution role to the resource policy, so that the role has permission from the secret as well as from its IAM policy.",
+        "D": "Replace aws:SourceVpce with aws:SourceIp in the Deny, and list the public address ranges that AWS publishes for Lambda functions in the Region."
+      },
+      "correct": [
+        "A"
+      ],
+      "choose": 1,
+      "explanation": "Without a VPC attachment, the function calls the public Secrets Manager endpoint, so aws:SourceVpce is missing and the Deny applies. In the VPC, its calls go through the allowed endpoint. A function in a VPC has no direct internet access, so it needs a NAT gateway to reach the partner.",
+      "whyWrong": {
+        "B": "The function calls Secrets Manager directly with its own role, so aws:ViaAWSService is false for these requests. They would still be denied.",
+        "C": "An explicit Deny that matches the request overrides every Allow, wherever the Allow is.",
+        "D": "This would let in requests from outside the company, so the restriction would be weaker. The application's calls through the endpoint would also fail."
+      }
+    },
+    {
+      "id": "d6c-041",
+      "domain": 6,
+      "topic": "Isolating production and development on a transit gateway",
+      "question": "Twenty production VPCs, thirty development VPCs and one shared services VPC are attached to one AWS Transit Gateway. All attachments use the default route table, so every VPC can reach every other VPC.\n\nProduction and development must not be able to reach each other. Both must reach shared services. New VPCs are attached every week, and the solution must not need a list of CIDR ranges.\n\nWhich solution meets these requirements?",
+      "options": {
+        "A": "Keep the default route table, and add a security group rule in every VPC that rejects traffic from the CIDR ranges of the other environment.",
+        "B": "Create two route tables. Associate every attachment with both, and use blackhole routes for the other environment's CIDR ranges.",
+        "C": "Associate production, development and shared services with three separate route tables. Propagate only shared services into the first two, and propagate every VPC into the third.",
+        "D": "Associate production and development with separate route tables, and propagate every VPC into both of them so that shared services stays reachable."
+      },
+      "correct": [
+        "C"
+      ],
+      "choose": 1,
+      "explanation": "The route table that an attachment is associated with decides where its traffic can go. If the production and development tables only learn the shared services routes, neither has a path to the other. The shared services table learns all VPCs so that replies can return. Propagation adds new CIDR ranges automatically.",
+      "whyWrong": {
+        "A": "Security groups have no deny rules, and this design would need lists of CIDR ranges that change each week.",
+        "B": "An attachment can be associated with only one route table. Blackhole routes would also need a list of CIDR ranges.",
+        "D": "If every VPC is propagated into both tables, production still has routes to development and the other way round."
+      }
+    },
+    {
+      "id": "d6c-042",
+      "domain": 6,
+      "topic": "Pinning versions of AWS WAF managed rule groups",
+      "question": "A company uses several AWS Managed Rules rule groups in its production web ACL. The version setting was never changed from the default. Last week AWS moved the default version of one group, and a new rule began to block a mobile application.\n\nThe company wants to test new rules before they affect production. It must not fall behind for long, and it wants to know when a new version is available.\n\nWhich solution meets these requirements?",
+      "options": {
+        "A": "Keep the default version in production, and override all rules in each group to Count. Review the logs every week, and set the rules that caused no problems back to their normal action.",
+        "B": "Select a static version in production and leave it in place. A static version never changes and doesn't expire, so the company can plan an upgrade once a year.",
+        "C": "Copy the rules of each managed group into a customer managed rule group with the same capacity, and compare the copy with the AWS version once a month in a pipeline.",
+        "D": "Select a static version in production, subscribe to the rule groups' SNS notifications, and test each new version in a staging web ACL before moving production to it."
+      },
+      "correct": [
+        "D"
+      ],
+      "choose": 1,
+      "explanation": "With the default version, the provider decides when the rules change. A static version stays the same until the company changes it or it expires. The SNS notifications announce new versions and updates, so the team can test in staging and then move production before the old version expires.",
+      "whyWrong": {
+        "A": "The rules would stop protecting production, and the default version could still change without a test.",
+        "B": "Static versions do expire. The company would fall behind and could be moved to another version without testing.",
+        "C": "AWS doesn't publish the full details of its managed rules, so they can't be copied. It would also be a lot of work."
+      }
+    },
+    {
+      "id": "d6c-043",
+      "domain": 6,
+      "topic": "ForAllValues condition satisfied by a request with no tags",
+      "question": "Developers may create AWS Secrets Manager secrets only if they tag them with both CostCenter and Owner, and with no other tag keys. Their policy contains:\n\n{\n  \"Effect\": \"Allow\",\n  \"Action\": [\"secretsmanager:CreateSecret\", \"secretsmanager:TagResource\"],\n  \"Resource\": \"*\",\n  \"Condition\": {\n    \"ForAllValues:StringEquals\": {\"aws:TagKeys\": [\"CostCenter\", \"Owner\"]}\n  }\n}\n\nAn audit finds many secrets with no tags at all. No other policy allows these actions.\n\nWhat should a DevOps engineer do?",
+      "options": {
+        "A": "Replace ForAllValues with ForAnyValue, so that at least one tag key in the request must match the list before the call is allowed.",
+        "B": "Add a Null condition that requires aws:RequestTag/CostCenter and aws:RequestTag/Owner to be present.",
+        "C": "Change the effect to Deny and keep the same condition, so that the statement blocks requests that don't follow the tagging rule.",
+        "D": "Remove ForAllValues and use plain StringEquals on aws:TagKeys, because the qualifier is what makes the condition optional."
+      },
+      "correct": [
+        "B"
+      ],
+      "choose": 1,
+      "explanation": "ForAllValues returns true when the request has no tag keys, because there is no value that breaks the rule. A Null condition with the value false for both aws:RequestTag keys makes the tags mandatory. The existing ForAllValues condition still blocks any extra keys.",
+      "whyWrong": {
+        "A": "A request with only one of the two tags would pass, and so would a request that adds other tag keys.",
+        "C": "The condition is true for correctly tagged requests and for untagged requests, so this would deny exactly the wrong calls.",
+        "D": "aws:TagKeys has multiple values and needs a set operator. Dropping it doesn't express that both keys must be present."
+      }
+    },
+    {
+      "id": "d6c-044",
+      "domain": 6,
+      "topic": "Plaintext passwords in old ECS task definition revisions",
+      "question": "A review finds that an Amazon ECS task definition holds a database password as a plaintext environment variable. The task definition has 48 revisions, and many developers are allowed to call ecs:DescribeTaskDefinition. The service must keep running.\n\nWhich TWO actions remove the exposure? (Choose TWO.)",
+      "options": {
+        "A": "Register a new revision without the variable. ECS removes the values from earlier revisions when they are no longer in use by a service.",
+        "B": "Change the password in the database, store the new one in AWS Secrets Manager, and reference it from the secrets section of a new revision.",
+        "C": "Turn on Fargate ephemeral storage encryption with a customer managed key, so that environment variables in the task definition are encrypted.",
+        "D": "Move the variable to an environment file in Amazon S3 that is encrypted with SSE-KMS, and keep the current password to avoid an outage.",
+        "E": "After the service has moved to the new revision, deregister the older revisions and then delete them."
+      },
+      "correct": [
+        "B",
+        "E"
+      ],
+      "choose": 2,
+      "explanation": "A password that many people could read must be treated as exposed, so it has to be changed. Referencing Secrets Manager keeps the new value out of the task definition. Old revisions stay readable even when they are inactive, so they must be deregistered and then deleted.",
+      "whyWrong": {
+        "A": "ECS never edits old revisions. They stay readable until they are deregistered and deleted.",
+        "C": "That setting encrypts the task's temporary disk. The API would still return the environment variable in plaintext.",
+        "D": "The password has already been exposed in 48 revisions, so keeping it leaves the risk in place."
+      }
+    },
+    {
+      "id": "d6c-045",
+      "domain": 6,
+      "topic": "Row-level tenant isolation in a shared DynamoDB table",
+      "question": "A SaaS application stores all tenants' orders in one Amazon DynamoDB table. The partition key is the tenant ID. An AWS Lambda function reads the tenant ID from a verified token and adds it to each query.\n\nA coding error once returned another tenant's orders. The company wants AWS to block such reads even if the application code is wrong. It has 4,000 tenants and doesn't want a role or a table for each one.\n\nWhich solution meets these requirements?",
+      "options": {
+        "A": "Add a FilterExpression on the tenant ID to every query in a shared library, and require all functions to use that library.",
+        "B": "Have the function assume a data role with the tenant ID as a session tag, and limit the role with dynamodb:LeadingKeys equal to that tag.",
+        "C": "Create a global secondary index for each group of tenants, and give each function version access to only one index.",
+        "D": "Attach a resource-based policy to the table that allows only the function's execution role, and turn on deletion protection for the table as well."
+      },
+      "correct": [
+        "B"
+      ],
+      "choose": 1,
+      "explanation": "The dynamodb:LeadingKeys condition key checks the partition key values in a request. If the policy compares it with aws:PrincipalTag/TenantId, one role serves every tenant. Each session can only reach items with its own tenant ID, so a wrong key in the code gives AccessDenied. The policy should also leave out dynamodb:Scan, which has no key value to check.",
+      "whyWrong": {
+        "A": "This still depends on the code being right. A filter also runs after DynamoDB has already read the items.",
+        "C": "Many tenants would still share an index, and a table can't have thousands of indexes.",
+        "D": "This limits who can call the table. The function's role can still read the items of every tenant."
+      }
+    },
+    {
+      "id": "d6c-046",
+      "domain": 6,
+      "topic": "Blocking internet access for all VPCs in a Region",
+      "question": "A research account has 45 VPCs in one Region. Teams keep adding internet gateways and public subnets, which breaks policy. No VPC in the Region may send traffic to or receive traffic from the internet.\n\nThere is one exception. The VPC tools needs outbound internet access through its internet gateway and NAT gateway, but it must not accept inbound connections. The control must also cover VPCs that are created later.\n\nWhich solution meets these requirements with the LEAST operational overhead?",
+      "options": {
+        "A": "Turn on VPC Block Public Access in ingress-only mode for the Region, and create a bidirectional exclusion for the tools VPC.",
+        "B": "Attach an SCP that denies ec2:CreateInternetGateway and ec2:AttachInternetGateway, with an exception for the tools VPC.",
+        "C": "Use an AWS Config rule that finds route tables with a route to an internet gateway, and remove the routes with SSM Automation.",
+        "D": "Turn on VPC Block Public Access in bidirectional mode for the Region, and create an egress-only exclusion for the tools VPC."
+      },
+      "correct": [
+        "D"
+      ],
+      "choose": 1,
+      "explanation": "VPC Block Public Access is a setting for the account in a Region. It overrides routes and internet gateways in all current and future VPCs. Bidirectional mode blocks traffic in both directions. An egress-only exclusion lets one VPC start outbound connections while inbound traffic stays blocked.",
+      "whyWrong": {
+        "A": "Ingress-only mode still lets VPCs reach the internet through NAT gateways. The exclusion would open the tools VPC to inbound traffic.",
+        "B": "This stops new internet gateways, but those already attached to the 45 VPCs keep working.",
+        "C": "This acts after the fact, so VPCs are exposed for a time. The team must also maintain the remediation."
+      }
+    },
+    {
+      "id": "d6c-047",
+      "domain": 6,
+      "topic": "Moving archived S3 objects from SSE-S3 to SSE-KMS",
+      "question": "A versioned S3 bucket holds 700 million objects encrypted with SSE-S3. About half are in S3 Glacier Deep Archive, and some are larger than 100 GB. None of them has Object Lock. New uploads already use SSE-KMS with a customer managed key.\n\nAn auditor now requires that all existing current objects use the same key. Last modified dates must not change because lifecycle rules depend on them. The company doesn't want to pay to restore archived data.\n\nWhich solution meets these requirements?",
+      "options": {
+        "A": "Run an S3 Batch Operations job with the Update object encryption operation, and specify the customer managed key.",
+        "B": "Run an S3 Batch Operations job with the Copy operation to copy each object onto itself with the customer managed key.",
+        "C": "Turn on S3 Batch Replication to a second bucket whose default encryption uses the customer managed key, and then point the applications to it.",
+        "D": "Turn on S3 Bucket Keys and change the default encryption again, so that S3 re-encrypts existing objects as they are next read."
+      },
+      "correct": [
+        "A"
+      ],
+      "choose": 1,
+      "explanation": "The UpdateObjectEncryption operation changes SSE-S3 objects to SSE-KMS without moving the data. It works in every general purpose storage class, for any object size, and keeps the last modified date. S3 Batch Operations runs it across a very large number of objects.",
+      "whyWrong": {
+        "B": "Copy creates new versions with new dates and is limited to 5 GB for each object. Archived objects must be restored first.",
+        "C": "This doubles the storage during the move and changes the bucket name. Objects in S3 Glacier Deep Archive also aren't replicated without a restore.",
+        "D": "Default encryption and Bucket Keys only affect new writes. Reading an object never re-encrypts it."
+      }
+    },
+    {
+      "id": "d6c-048",
+      "domain": 6,
+      "topic": "Inspector suppression rules for an accepted risk",
+      "question": "Amazon Inspector reports one CVE on 25 Amazon EC2 instances that run a vendor appliance. The vendor has no fix yet, and the network design makes the flaw unreachable. The risk board accepts this CVE for these instances until March.\n\nThe finding makes the team's list of active findings hard to use. Other findings on these instances, and this CVE on any other instance, must stay visible. The company uses a delegated administrator for Inspector.\n\nWhich solution meets these requirements?",
+      "options": {
+        "A": "Add the InspectorEc2Exclusion tag to the 25 instances until March, and remove the tag when the vendor releases a fix.",
+        "B": "Create a suppression rule that matches the CVE ID in all member accounts, so that analysts can concentrate on flaws with a fix.",
+        "C": "As the delegated administrator, create a suppression rule that matches the CVE ID and a tag on the 25 instances, and delete the rule in March.",
+        "D": "Have each member account suppress its own findings with a rule that matches the instance IDs, and review these rules in March."
+      },
+      "correct": [
+        "C"
+      ],
+      "choose": 1,
+      "explanation": "A suppression rule hides findings that match all of its criteria, but Inspector keeps scanning and tracking them. The CVE ID combined with a resource tag covers only the accepted risk. When the rule is deleted, findings that are still open become active again.",
+      "whyWrong": {
+        "A": "This excludes the instances from scanning, so every other vulnerability on them would also be missed.",
+        "B": "This hides the CVE on every instance, including those that aren't covered by the accepted risk.",
+        "D": "Only the delegated administrator can manage suppression rules in an organization. Matching only instance IDs would also hide other CVEs."
+      }
+    },
+    {
+      "id": "d6c-049",
+      "domain": 6,
+      "topic": "Allow with NotAction that grants too much",
+      "question": "Contractors should only be able to use Amazon S3 and AWS Lambda. Their role has this single policy:\n\n{\n  \"Effect\": \"Allow\",\n  \"NotAction\": [\"iam:*\", \"organizations:*\", \"account:*\"],\n  \"Resource\": \"*\"\n}\n\nA contractor stopped the AWS CloudTrail trail by mistake. The author of the policy thought that NotAction only blocks the listed services and that everything else needs its own Allow.\n\nWhat should a DevOps engineer do to give the contractors the intended access?",
+      "options": {
+        "A": "Change the effect to Deny and keep NotAction as it is, so that the statement turns into a block list for these three services.",
+        "B": "Add cloudtrail:*, config:* and guardduty:* to the NotAction list, so that the security services are protected as well.",
+        "C": "Replace the statement with an Allow that lists only the needed s3 and lambda actions in Action, with specific resources.",
+        "D": "Keep the statement, and add a second Allow for s3:* and lambda:*, so that the more specific statement limits the wider one."
+      },
+      "correct": [
+        "C"
+      ],
+      "choose": 1,
+      "explanation": "Allow with NotAction allows every action in AWS except those listed. That includes stopping a trail. Least privilege needs an Action list with just the required actions. NotAction is mostly useful with Deny, for example to block everything except a few services.",
+      "whyWrong": {
+        "A": "This would deny every action except the listed ones. Contractors would lose S3 and Lambda, and nothing would be allowed.",
+        "B": "All other services, such as EC2, RDS and KMS, would still be allowed. New AWS services would be allowed automatically.",
+        "D": "Allow statements add up. A specific Allow never limits a wider one."
+      }
+    },
+    {
+      "id": "d6c-050",
+      "domain": 6,
+      "topic": "Bucket owner blocked from objects that a partner uploaded",
+      "question": "A company owns an S3 bucket that was created in 2019. A partner's AWS account uploads files to it every night. The bucket policy lets the partner upload and lets the company's analytics role read all objects. The role's IAM policy allows the reads too. The bucket ACL has only the default owner grant.\n\nThe role can read files that the company uploaded, but gets AccessDenied for the partner's files. The files use SSE-S3. The bucket's Object Ownership setting is \"Object writer\". The partner's upload tool doesn't set an ACL, and the partner can't change it soon.\n\nWhich solution gives the company access to existing and future files with the LEAST effort?",
+      "options": {
+        "A": "Set Object Ownership to Bucket owner enforced on the bucket.",
+        "B": "Set Object Ownership to Bucket owner preferred, so that S3 takes ownership of each existing and future object in the bucket.",
+        "C": "Add the partner's account root as a principal in the bucket policy, with s3:GetObject and s3:PutObjectAcl on all of the objects.",
+        "D": "Create a role in the partner's account that the analytics role assumes to read the files, and ask the partner to maintain its policy."
+      },
+      "correct": [
+        "A"
+      ],
+      "choose": 1,
+      "explanation": "With the Object writer setting, the partner's account owns the objects it uploads, and the company's bucket policy doesn't apply to them. Bucket owner enforced turns ACLs off and makes the bucket owner the owner of every object, including existing ones. The bucket policy then applies to all of them.",
+      "whyWrong": {
+        "B": "This only affects new objects that are uploaded with the bucket-owner-full-control ACL. The partner's tool doesn't set an ACL.",
+        "C": "This gives permissions to the partner. It doesn't change who owns the objects or let the company's role read them.",
+        "D": "This can work, but it needs work from the partner and a change to the analytics jobs. A single bucket setting is simpler."
+      }
+    },
+    {
+      "id": "d6c-051",
+      "domain": 6,
+      "topic": "Analyst-triggered remediation with Security Hub custom actions",
+      "question": "Security analysts review findings in the AWS Security Hub CSPM console. For some findings they want to isolate the affected Amazon EC2 instance. The decision must stay with a person, because automatic isolation has caused outages before.\n\nAnalysts must not get direct permissions to change EC2 resources. They want to start the isolation from the finding itself in the console.\n\nWhich solution meets these requirements?",
+      "options": {
+        "A": "Create an EventBridge rule that matches every high-severity imported finding and starts an SSM Automation runbook with its own role.",
+        "B": "Create a Security Hub CSPM custom action. Add an EventBridge rule for that action's ARN that starts an SSM Automation runbook with its own role.",
+        "C": "Create a Security Hub CSPM automation rule that sets the workflow status to NOTIFIED and calls the isolation runbook for the instance.",
+        "D": "Give the analysts an IAM policy that allows ec2:ModifyInstanceAttribute on tagged instances, and link to a runbook in each finding's note."
+      },
+      "correct": [
+        "B"
+      ],
+      "choose": 1,
+      "explanation": "A custom action adds a choice to the finding in the console. When an analyst uses it, Security Hub CSPM sends an event to EventBridge that contains the custom action's ARN and the finding. The rule starts a runbook that uses its own role, so analysts don't need EC2 permissions.",
+      "whyWrong": {
+        "A": "This isolates instances automatically, without a decision by an analyst. That is what caused the earlier outages.",
+        "C": "Automation rules only update finding fields, and they run without a person. They can't start a runbook.",
+        "D": "Analysts must not get direct permissions to change EC2 resources. They would also have to leave the finding to do the work."
+      }
+    },
+    {
+      "id": "d6c-052",
+      "domain": 6,
+      "topic": "KMS key policy that ignores IAM policies",
+      "question": "A customer managed KMS key has a key policy with two statements:\n\n- The role KeyAdmins may manage the key, including kms:PutKeyPolicy.\n- The role orders-app may use kms:Decrypt and kms:GenerateDataKey.\n\nA new role, analytics, is in the same account. Its IAM policy allows kms:Decrypt on the key's ARN, but its requests get AccessDenied. There are no grants, SCPs or permissions boundaries. The company wants to control access to this key through IAM policies from now on.\n\nWhat should a DevOps engineer do?",
+      "options": {
+        "A": "Attach the AWS managed policy AWSKeyManagementServicePowerUser to the analytics role, because kms:Decrypt needs supporting read actions.",
+        "B": "Sign in as the account's root user and call kms:Decrypt once, so that IAM policies are turned on for the key in that account.",
+        "C": "Add a kms:ViaService condition to the analytics role's policy, so that KMS accepts requests that come from an integrated service.",
+        "D": "Use the KeyAdmins role to add a key policy statement that allows the account principal (arn:aws:iam::ACCOUNT:root) to use kms:* on the key."
+      },
+      "correct": [
+        "D"
+      ],
+      "choose": 1,
+      "explanation": "Unlike most resources, a KMS key doesn't trust IAM policies unless its key policy says so. A statement for the account principal lets the account delegate access through IAM policies. The analytics role's existing policy then works. KeyAdmins can make this change because it has kms:PutKeyPolicy.",
+      "whyWrong": {
+        "A": "No IAM policy has any effect on this key, because its key policy doesn't allow the account to use IAM policies.",
+        "B": "The root user has no automatic access to a KMS key. No call turns on IAM policies; only the key policy does that.",
+        "C": "A condition can only make an Allow narrower. It doesn't change the fact that the key policy ignores IAM policies."
+      }
+    },
+    {
+      "id": "d6c-053",
+      "domain": 6,
+      "topic": "Session tags rejected by a role trust policy",
+      "question": "A build system in account A assumes the role deploy in account B. It worked until the team started to pass the session tags Project and Environment for attribute-based access control. Now every call fails with:\n\n\"User: arn:aws:sts::111111111111:assumed-role/build/run-812 is not authorized to perform: sts:TagSession on resource: arn:aws:iam::222222222222:role/deploy\"\n\nThe build role's IAM policy allows sts:AssumeRole and sts:TagSession on the deploy role. The trust policy of deploy allows sts:AssumeRole for the build role.\n\nWhat should a DevOps engineer do?",
+      "options": {
+        "A": "Add iam:TagRole and iam:ListRoleTags to the permissions policy of the deploy role, so that it can accept tags from callers.",
+        "B": "Add Project and Environment as tags on the deploy role itself, because session tags must match tags that already exist on the role.",
+        "C": "Mark both tags as transitive in the AssumeRole call, so that account B trusts tag values that were set in account A.",
+        "D": "Add sts:TagSession for the build role to the trust policy of the deploy role in account B."
+      },
+      "correct": [
+        "D"
+      ],
+      "choose": 1,
+      "explanation": "Passing session tags needs the sts:TagSession permission as well as sts:AssumeRole. In a cross-account call, both sides must allow it: the caller's IAM policy and the target role's trust policy. The caller already has it, so only the trust policy is missing it.",
+      "whyWrong": {
+        "A": "These actions manage tags that are stored on the role. They have nothing to do with tags passed in a session.",
+        "B": "A session can carry tags that the role doesn't have. If the keys are the same, the session tag overrides the role tag.",
+        "C": "Transitive tags carry over to later roles in a role chain. They don't grant permission to pass tags."
+      }
+    },
+    {
+      "id": "d6c-054",
+      "domain": 6,
+      "topic": "CloudFront VPC origins for a load balancer with no public access",
+      "question": "A web application runs behind an internet-facing Application Load Balancer. Amazon CloudFront and an AWS WAF web ACL sit in front of it. Attackers found the load balancer's DNS name and send requests straight to it, which bypasses the web ACL.\n\nThe company wants the load balancer to have no public exposure at all. It doesn't want to manage shared secrets or IP lists.\n\nWhich solution meets these requirements?",
+      "options": {
+        "A": "Keep the public ALB, and allow inbound traffic only from the AWS managed prefix list for CloudFront origin-facing servers.",
+        "B": "Replace it with an internal ALB in private subnets, add that ALB to the distribution as a VPC origin, and allow only the CloudFront VPC origins security group.",
+        "C": "Have CloudFront add a secret custom header to origin requests, and add a listener rule on the public ALB that returns a fixed 403 response when the header is missing or wrong.",
+        "D": "Move the web ACL from the distribution to the public ALB, so that direct requests go through the same rules."
+      },
+      "correct": [
+        "B"
+      ],
+      "choose": 1,
+      "explanation": "A CloudFront VPC origin reaches a load balancer in a private subnet through network interfaces that CloudFront manages. The internal ALB has no public address, so the only way in is through the distribution and its web ACL. The security group reference avoids IP lists and secrets.",
+      "whyWrong": {
+        "A": "The ALB still has public addresses. Anyone's CloudFront distribution could also reach it, because the list covers all of CloudFront.",
+        "C": "The ALB is still public, and the team must store and rotate the shared secret.",
+        "D": "This filters direct requests, but the load balancer is still exposed to the internet."
+      }
+    },
+    {
+      "id": "d6c-055",
+      "domain": 6,
+      "topic": "Root user controls in the management account",
+      "question": "A security review looks at the root user of a company's AWS Organizations management account. The root user has an access key that an old billing script used until last year. It has one virtual MFA device on the phone of an administrator who is about to leave. The email address is a group mailbox. Member account root users are already managed centrally.\n\nThe company wants to lower the risk of misuse, and it must not lose root access if one device is lost.\n\nWhich TWO actions should the company take? (Choose TWO.)",
+      "options": {
+        "A": "Delete the root user's access key, after checking that nothing has used it recently.",
+        "B": "Attach an SCP to the organization root that denies all actions when the principal is a root user, to block the management account's root user.",
+        "C": "Register two hardware security keys as MFA devices for the root user, store them in separate safe places, and remove the virtual device.",
+        "D": "Use centralized root access to delete the management account's root password and MFA, and recover them only when they are needed.",
+        "E": "Store the root password and the MFA seed together in AWS Secrets Manager in the management account, so that all administrators can use them."
+      },
+      "correct": [
+        "A",
+        "C"
+      ],
+      "choose": 2,
+      "explanation": "The root user of the management account can't be limited by an SCP, so its credentials must be protected directly. Root access keys give unlimited access and should be removed. A root user can have several MFA devices, so two hardware keys in separate places protect against both phishing and the loss of one device.",
+      "whyWrong": {
+        "B": "SCPs don't affect users or roles in the management account, including its root user.",
+        "D": "Centralized root access manages the root credentials of member accounts. It can't remove those of the management account.",
+        "E": "This puts both factors in one place, and anyone who can read the secret becomes root. It is also unavailable if access to the account is lost."
+      }
+    }
+  ]
+}

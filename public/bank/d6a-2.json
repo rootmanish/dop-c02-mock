@@ -5,7 +5,7 @@
       "id": "d6a-026",
       "domain": 6,
       "topic": "Shield Advanced proactive engagement setup",
-      "question": "A gaming company subscribes to AWS Shield Advanced and protects its CloudFront distributions, Application Load Balancers and Elastic IP addresses. The company has an AWS Business Support plan. Leadership wants the Shield Response Team (SRT) to contact the on-call team directly when a large DDoS event affects application health, instead of waiting for the company to open a case.\n\nWhich TWO actions are required to set this up? (Choose TWO.)",
+      "question": "A gaming company subscribes to AWS Shield Advanced and protects its CloudFront distributions, Application Load Balancers and Elastic IP addresses. The company has an AWS Enterprise Support plan. Leadership wants the Shield Response Team (SRT) to contact the on-call team directly when a large DDoS event affects application health, instead of waiting for the company to open a case.\n\nWhich TWO actions are required to set this up? (Choose TWO.)",
       "options": {
         "A": "Create Amazon Route 53 health checks that reflect application health and associate them with the Shield Advanced protected resources.",
         "B": "Add AWS WAF rate-based rules to every web ACL that protects the distributions and load balancers, so the SRT has a baseline of normal request rates.",
@@ -18,7 +18,7 @@
         "D"
       ],
       "choose": 2,
-      "explanation": "Proactive engagement uses health-based detection. Shield needs Route 53 health checks associated with the protected resources to know when an event is hurting the application. You also add emergency contacts and turn the feature on. A Business or Enterprise Support plan is a prerequisite, which the company already has.",
+      "explanation": "Proactive engagement uses health-based detection. Shield needs Route 53 health checks associated with the protected resources to know when an event is hurting the application. You also add emergency contacts and turn the feature on. An eligible AWS Support plan, such as Enterprise Support, is a prerequisite, which the company already has.",
       "whyWrong": {
         "B": "Rate-based rules are good practice, but they are not what proactive engagement needs.",
         "C": "Firewall Manager helps keep protections applied at scale, but it isn't required for the SRT to contact you.",
@@ -97,8 +97,8 @@
       "topic": "GuardDuty Runtime Monitoring for containers",
       "question": "A company runs workloads on Amazon EKS managed node groups and on Amazon ECS with AWS Fargate. The security team wants alerts when a container runs a reverse shell, launches a crypto miner, or tries privilege escalation on the host. They want to avoid deploying and patching security agents themselves wherever AWS can manage it.\n\nWhich solution meets these requirements?",
       "options": {
-        "A": "Turn on GuardDuty EKS Protection so that GuardDuty analyzes the Kubernetes audit logs from each cluster's control plane for these behaviors.",
-        "B": "Turn on Amazon Inspector container image scanning in Amazon ECR and EC2 scanning for the worker nodes, and send findings to Security Hub.",
+        "A": "Turn on GuardDuty EKS Protection to analyze the Kubernetes audit logs from each cluster for these behaviors.",
+        "B": "Turn on Amazon Inspector scanning for Amazon ECR images and for the EC2 worker nodes.",
         "C": "Turn on Amazon CloudWatch Container Insights with enhanced observability for EKS and ECS, and create alarms on unusual CPU and process metrics.",
         "D": "Turn on GuardDuty Runtime Monitoring with automated agent configuration for Amazon EKS and for AWS Fargate (ECS only)."
       },
@@ -168,7 +168,7 @@
         "A": "Turn on Database Activity Streams for each cluster, send the stream through Amazon Kinesis to a Lambda function, and compare each login with a baseline kept in DynamoDB.",
         "B": "Turn on the GuardDuty RDS Protection plan for the account so that GuardDuty profiles and monitors login activity to the Aurora databases.",
         "C": "Turn on the log_connections parameter, publish the PostgreSQL logs to CloudWatch Logs, and create CloudWatch anomaly detection alarms on metric filters for failed logins.",
-        "D": "Turn on the Security Hub AWS Foundational Security Best Practices standard and alert on any failed control for RDS and Aurora clusters in the account."
+        "D": "Turn on the Security Hub AWS Foundational Security Best Practices standard, and alert on failed RDS and Aurora controls."
       },
       "correct": [
         "B"
@@ -188,9 +188,9 @@
       "question": "A company has more than 4,000 S3 buckets holding several petabytes across 90 accounts. The privacy office wants an ongoing view of which buckets are likely to contain personal data such as names, passport numbers and payment card numbers, so it can prioritize deeper reviews. Scanning every object regularly would be too expensive.\n\nWhich solution meets these requirements MOST cost-effectively?",
       "options": {
         "A": "Create a daily Macie sensitive data discovery job in each account that scans every object in every bucket, and send the findings to a central Security Hub account.",
-        "B": "Use the AWS Glue sensitive data detection transform in a nightly ETL job that reads all objects from every bucket and writes the results to a reporting table.",
+        "B": "Use the AWS Glue sensitive data detection transform in a nightly ETL job that reads all objects from every bucket.",
         "C": "Designate a Macie delegated administrator for the organization and turn on automated sensitive data discovery for the member accounts.",
-        "D": "Create an IAM Access Analyzer organization analyzer and review which buckets are shared outside the organization, since those are the most likely to contain personal data."
+        "D": "Create an IAM Access Analyzer organization analyzer, and review which buckets are shared outside the organization."
       },
       "correct": [
         "C"
@@ -229,7 +229,7 @@
       "id": "d6a-036",
       "domain": 6,
       "topic": "Audit Manager assessments for an external audit",
-      "question": "A payments company prepares for its annual PCI DSS audit. Each year engineers spend weeks collecting screenshots and configuration exports. The compliance team wants evidence collected continuously from AWS Config, CloudTrail and Security Hub, mapped to each PCI DSS control, with a way to upload manual evidence such as policy documents, and to produce a report that auditors can review.\n\nWhich solution meets these requirements?",
+      "question": "A payments company prepares for its annual PCI DSS audit. Its organization has used AWS Config, AWS Security Hub, AWS Audit Manager and AWS Artifact since 2024, but for PCI DSS engineers still spend weeks each year collecting screenshots and configuration exports. The compliance team wants evidence collected continuously from AWS Config, CloudTrail and Security Hub, mapped to each PCI DSS control, with a way to upload manual evidence such as policy documents, and to produce a report that auditors can review.\n\nWhich solution meets these requirements?",
       "options": {
         "A": "Create an AWS Audit Manager assessment from the prebuilt PCI DSS framework, scoped to the in-scope accounts and services, and generate an assessment report for the auditors.",
         "B": "Deploy the Operational Best Practices for PCI DSS conformance pack to every account and export the compliance history from the AWS Config aggregator for the auditors.",
@@ -240,7 +240,7 @@
         "A"
       ],
       "choose": 1,
-      "explanation": "Audit Manager continuously collects evidence from Config, CloudTrail, Security Hub and API calls, maps it to the controls in a framework, accepts manual evidence, and produces assessment reports for auditors.",
+      "explanation": "Audit Manager continuously collects evidence from Config, CloudTrail, Security Hub and API calls, maps it to the controls in a framework, accepts manual evidence, and produces assessment reports for auditors. Since April 30, 2026 it is closed to new customers, but existing customers like this one can keep creating assessments.",
       "whyWrong": {
         "B": "Conformance packs evaluate rules, but they don't map evidence to every control, accept manual evidence or produce an audit report.",
         "C": "Security Hub shows check results only, not organized evidence for each control.",
@@ -255,8 +255,8 @@
       "options": {
         "A": "Add an IpAddress condition on aws:SourceIp that lists the published GitHub Actions hosted runner IP ranges, refreshed each week from GitHub's meta API by a scheduled Lambda function.",
         "B": "Add a StringEquals condition on token.actions.githubusercontent.com:sub with the value repo:<org>/payments-api:ref:refs/heads/main.",
-        "C": "Add a StringEquals condition on aws:PrincipalOrgID with the company's AWS organization ID, so that only callers that belong to the organization can assume the role from GitHub.",
-        "D": "Replace the OIDC provider with an IAM user for each repository, and store the user's access keys as encrypted secrets in that repository's GitHub Actions settings."
+        "C": "Add a StringEquals condition on aws:PrincipalOrgID with the company's AWS organization ID.",
+        "D": "Replace the OIDC provider with an IAM user, and store its access keys as encrypted secrets in GitHub."
       },
       "correct": [
         "B"
@@ -273,18 +273,18 @@
       "id": "d6a-038",
       "domain": 6,
       "topic": "Object Lock compliance mode for regulated records",
-      "question": "A broker-dealer stores trade confirmations in an existing versioned S3 bucket. A regulation requires write-once-read-many storage for 7 years. During that time no user, including the account root user, may delete or overwrite a record version or shorten its retention period. The company wants to use the existing bucket.\n\nWhich solution meets these requirements?",
+      "question": "A broker-dealer stores trade confirmations in an existing versioned S3 bucket. A regulation requires write-once-read-many storage for 7 years for every new confirmation from next month. During that time no user, including the account root user, may delete or overwrite a record version or shorten its retention period. The company wants to use the existing bucket.\n\nWhich solution meets these requirements?",
       "options": {
         "A": "Turn on Object Lock for the bucket with a default retention of 7 years in governance mode, and use an SCP to deny s3:BypassGovernanceRetention for every principal in the organization.",
         "B": "Turn on MFA delete on the bucket with the root user's MFA device, add a lifecycle rule that keeps noncurrent versions for 7 years, and lock away the root credentials in a safe.",
         "C": "Turn on Object Lock for the existing bucket with a default retention of 7 years in compliance mode.",
-        "D": "Move the records to an S3 Glacier Flexible Retrieval storage class with a lifecycle rule and add a bucket policy that denies s3:DeleteObject and s3:PutObject to all principals."
+        "D": "Move the records to S3 Glacier Flexible Retrieval, and add a bucket policy that denies deletes."
       },
       "correct": [
         "C"
       ],
       "choose": 1,
-      "explanation": "In compliance mode, no user, including the root user, can delete a locked version or shorten its retention until it expires. Object Lock can now be turned on for existing versioned buckets.",
+      "explanation": "In compliance mode, no user, including the root user, can delete a locked version or shorten its retention until it expires. Object Lock can now be turned on for existing versioned buckets. The default retention applies only to objects added after it is set. To lock objects already in the bucket, set a retention on them separately, for example with S3 Batch Operations.",
       "whyWrong": {
         "A": "SCPs don't apply to the management account, and they can be changed or detached by organization administrators, so this isn't true WORM.",
         "B": "The root user can still delete versions with MFA, and lifecycle rules don't stop deletion.",
@@ -548,9 +548,9 @@
       "question": "A customer managed KMS key in us-east-1 encrypts an S3 bucket with SSE-KMS and the EBS volumes of an application. The application role needs to read objects and use the volumes. The security team wants this key usable only when S3 or EC2 in us-east-1 call KMS on the role's behalf. The role must not be able to call kms:Decrypt directly, for example from the CLI, on data keys or ciphertext it has copied.\n\nWhich key policy condition meets this requirement?",
       "options": {
         "A": "A Bool condition on aws:ViaAWSService set to true on the statement that allows the role to use the key, so only calls made through an AWS service are accepted.",
-        "B": "A StringEquals condition on kms:CallerAccount set to the application's account ID on the statement that allows the application role to use the key.",
+        "B": "A StringEquals condition on kms:CallerAccount set to the application's account ID.",
         "C": "A StringEquals condition on kms:ViaService with the values s3.us-east-1.amazonaws.com and ec2.us-east-1.amazonaws.com.",
-        "D": "A StringEquals condition on aws:SourceVpce set to the ID of the KMS interface VPC endpoint in the application VPC that the instances use to reach KMS."
+        "D": "A StringEquals condition on aws:SourceVpce set to the ID of the KMS interface VPC endpoint."
       },
       "correct": [
         "C"

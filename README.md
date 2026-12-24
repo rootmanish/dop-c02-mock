@@ -32,10 +32,10 @@ Colours, type, spacing and the shared components come from the DOP-C02 design sy
 ## Add questions
 
 1. Add `public/bank/<name>.json` (same schema as the in-app import) and list it in `public/bank/manifest.json`.
-2. Run `npm run validate`. It checks the schema, that ids are unique across the whole bank, and that every file is listed.
+2. Run `npm run bank:index`. It checks the schema, that ids are unique across the whole bank, and that every file is listed, then updates `public/bank/ids.json`, the id index the server uses. (`npm run validate` runs the same checks without writing.)
 3. Commit and push. CI runs the same check and won't deploy a broken bank.
 
-Never change or reuse a question id once it's published: users' per-question stats are keyed by id.
+Never change or reuse a question id once it's published: users' per-question stats are keyed by id. To remove a question, delete it and add its id to `"retired"` in the manifest, so that results saved in someone's browser can still sync.
 
 ## Pipeline
 

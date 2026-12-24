@@ -1,0 +1,455 @@
+{
+ "title": "Domain 3 drill C2 – 20 questions",
+ "questions": [
+  {
+   "id": "d3c-021",
+   "domain": 3,
+   "topic": "Spot interruptions in checkpointed batch jobs",
+   "question": "A research group runs 6-hour simulation jobs in AWS Batch on EC2 Spot Instances. When an instance is reclaimed, the job fails with a status reason that starts with \"Host EC2\" and has to be submitted again by hand. All its work is lost.\n\nSome jobs also fail because of errors in the researchers' code. Those jobs must stop at once and must not be retried. The group wants to keep using Spot Instances.\n\nWhich TWO changes meet these requirements? (Choose TWO.)",
+   "options": {
+    "A": "Set the retry attempts in the job definition to 10 without any conditions, so that every failed job is started again.",
+    "B": "Add a retry strategy with evaluateOnExit rules that retry when the status reason matches \"Host EC2*\" and exit for every other reason.",
+    "C": "Save the simulation state to the instance store of the Spot Instance every few minutes, and read it again after a retry.",
+    "D": "Change the simulation to save its state to Amazon S3 at regular intervals, and to resume from the latest saved state when it starts.",
+    "E": "Set the job timeout to 2 minutes, so that AWS Batch stops the job when the Spot interruption notice arrives."
+   },
+   "correct": [
+    "B",
+    "D"
+   ],
+   "choose": 2,
+   "explanation": "The evaluateOnExit rules separate a lost host from a code error, so only interrupted jobs are retried. Checkpoints outside the instance let a retry continue from the last saved state instead of starting the 6 hours again.",
+   "whyWrong": {
+    "A": "This also retries jobs that failed because of code errors, which must stop at once.",
+    "C": "Instance store data is lost when the instance is reclaimed, and the retry normally runs on another host.",
+    "E": "The timeout counts from the start of the job attempt. It would end every 6-hour job after 2 minutes."
+   }
+  },
+  {
+   "id": "d3c-022",
+   "domain": 3,
+   "topic": "Compute environment order for a batch deadline",
+   "question": "A bank runs nightly risk calculations in AWS Batch on EC2. All jobs must finish by 06:00. On most nights, Spot capacity is enough, and the bank wants to use it because of the price. On month-end nights, the work needs more vCPUs than the maximum of the managed Spot compute environment, and the deadline is missed.\n\nThe bank wants to use Spot first and pay for On-Demand Instances only for work that exceeds the Spot environment. Jobs are submitted to one job queue.\n\nWhich solution meets these requirements with the LEAST operational overhead?",
+   "options": {
+    "A": "Create a second job queue with an On-Demand compute environment, and have a Lambda function move waiting jobs from the first queue to it every 10 minutes.",
+    "B": "Attach a second compute environment that uses AWS Fargate to the same job queue, and place it after the Spot environment in the order.",
+    "C": "Attach a second managed compute environment that uses On-Demand Instances to the same job queue, and place it after the Spot environment in the order.",
+    "D": "Raise the priority of the job queue to a higher number on month-end nights, so that AWS Batch adds On-Demand Instances to the Spot environment."
+   },
+   "correct": [
+    "C"
+   ],
+   "choose": 1,
+   "explanation": "AWS Batch tries the compute environments of a queue in the order that you set. Jobs go to the Spot environment first. When it has reached its maximum vCPUs, jobs can be placed in the On-Demand environment, which scales back down when the work is done.",
+   "whyWrong": {
+    "A": "This needs custom code to cancel and submit jobs again. A job queue can already use more than one compute environment.",
+    "B": "A job queue can't mix EC2 and Fargate compute environments.",
+    "D": "Queue priority decides which queue is served first in a shared environment. It never changes the purchase option of an environment."
+   }
+  },
+  {
+   "id": "d3c-023",
+   "domain": 3,
+   "topic": "Fair-share scheduling between research teams",
+   "question": "Three teams share one AWS Batch job queue and one compute environment. Last week, one team submitted 20,000 jobs in the morning. The other teams' short jobs waited behind them until the next day.\n\nThe company wants each team to get a fair part of the capacity when all teams are active. A single team must still be able to use all of the capacity when the others are idle. The clinical team should receive about twice the share of each other team.\n\nWhich solution meets these requirements?",
+   "options": {
+    "A": "Attach a fair-share scheduling policy to a job queue, submit jobs with a share identifier for each team, and give the clinical team a lower weight factor.",
+    "B": "Create a separate compute environment and job queue for each team, and divide the maximum vCPUs between them in the ratio 2:1:1.",
+    "C": "Create three job queues that share the compute environment, and give the clinical team's queue the highest priority value.",
+    "D": "Keep the queue, and have each team submit its work as one array job, so that the scheduler treats all of a team's work as a single job."
+   },
+   "correct": [
+    "A"
+   ],
+   "choose": 1,
+   "explanation": "By default, a job queue is first in, first out. With a fair-share policy, the scheduler looks at the recent usage of each share identifier, so a large batch from one team can't hold back the rest. Idle capacity is still available to whoever has jobs. A lower weight factor gives a larger share.",
+   "whyWrong": {
+    "B": "Fixed limits prevent one team from using the idle capacity of the others.",
+    "C": "The highest-priority queue is always served first, so a large clinical batch could block the other teams completely.",
+    "D": "The child jobs of an array job are still scheduled in the queue's first-in, first-out order. The later teams would still wait."
+   }
+  },
+  {
+   "id": "d3c-024",
+   "domain": 3,
+   "topic": "Kafka min.insync.replicas equal to replication factor",
+   "question": "A company runs an Amazon MSK Provisioned cluster with 3 Standard brokers in three Availability Zones. During every maintenance window, producers fail for several minutes with this error:\n\norg.apache.kafka.common.errors.NotEnoughReplicasException: Messages are rejected since there are fewer in-sync replicas than required.\n\nThe topic has replication.factor=3 and min.insync.replicas=3. Producers use acks=all. Acknowledged messages must survive the loss of one broker.\n\nWhich change prevents the errors?",
+   "options": {
+    "A": "Change the producers to acks=1, and keep the replication factor at 3 and min.insync.replicas at 3.",
+    "B": "Lower the replication factor of the topic to 2 and set min.insync.replicas to 2, so that fewer brokers need to be in sync.",
+    "C": "Raise the producers' batch size and linger time, so that fewer requests are sent while a broker is restarting.",
+    "D": "Set min.insync.replicas to 2 for the topic, and keep the replication factor at 3 and acks=all."
+   },
+   "correct": [
+    "D"
+   ],
+   "choose": 1,
+   "explanation": "Maintenance takes brokers offline one at a time. If all three replicas must be in sync, one restart is enough to block writes. With a minimum of 2, writes continue on the two remaining replicas, and every acknowledged message is still on at least two brokers.",
+   "whyWrong": {
+    "A": "With acks=1, only the leader confirms a write. An acknowledged message can be lost if that broker fails before the others copy it.",
+    "B": "The minimum would still equal the replication factor, so one offline broker blocks writes again for its partitions.",
+    "C": "Batching changes the number of requests. The brokers would still reject every write while one replica is missing."
+   }
+  },
+  {
+   "id": "d3c-025",
+   "domain": 3,
+   "topic": "Consumer failover between MSK clusters in two Regions",
+   "question": "A company processes orders with Amazon MSK Provisioned in us-east-1 and wants an active-passive setup with a second MSK cluster in us-west-2. In a disaster, the consumers in us-west-2 must continue close to the point where the consumers in us-east-1 stopped. Topic names in the application configuration must not change. The team wants a managed solution.\n\nWhich TWO actions should the team take? (Choose TWO.)",
+   "options": {
+    "A": "Create an MSK Replicator from us-east-1 to us-west-2 that keeps the same topic names.",
+    "B": "Create an MSK Replicator with the default topic name setting, and give the consumers in us-west-2 a new consumer group ID.",
+    "C": "Run the consumers in us-west-2 with the same consumer group IDs as in us-east-1.",
+    "D": "Run MirrorMaker 2 on an Auto Scaling group in us-west-2 and store the consumer offsets in an Amazon DynamoDB table.",
+    "E": "Configure the consumers in us-west-2 with auto.offset.reset=earliest, so that no order is missed after a failover."
+   },
+   "correct": [
+    "A",
+    "C"
+   ],
+   "choose": 2,
+   "explanation": "MSK Replicator copies messages, topic settings and consumer group offsets. With identical topic names, clients need no renaming. With the same group IDs, the consumers in us-west-2 use the replicated offsets and start near the last position.",
+   "whyWrong": {
+    "B": "The default setting adds a prefix to topic names, which would need a configuration change. A new group ID has no offsets to continue from.",
+    "D": "This is a self-managed solution with extra custom work. The team asked for a managed one.",
+    "E": "This setting is used only when a group has no saved offset. Reading from the start would process all old orders again."
+   }
+  },
+  {
+   "id": "d3c-026",
+   "domain": 3,
+   "topic": "Fast broker scaling for event-driven Kafka peaks",
+   "question": "A sports data company runs an Amazon MSK Provisioned cluster with 9 Standard brokers in three Availability Zones. It runs Apache Kafka 3.9 in KRaft mode. Before each large event, the team adds brokers and moves partitions to them. The move takes up to 10 hours because terabytes of data are copied, and it slows down producers. The team also has to plan broker storage.\n\nThe company wants to add and remove brokers much faster and to stop managing storage. The clients must not change.\n\nWhich solution meets these requirements?",
+   "options": {
+    "A": "Turn on storage auto scaling for the Standard brokers, with a high maximum volume size.",
+    "B": "Upgrade the cluster from Standard brokers to Express brokers.",
+    "C": "Change to a larger Standard broker size before each event, and back to the smaller size afterward.",
+    "D": "Replace the cluster with Amazon Kinesis Data Streams in on-demand mode, and update the producers."
+   },
+   "correct": [
+    "B"
+   ],
+   "choose": 1,
+   "explanation": "Express brokers can scale and move partitions up to 20 times faster than Standard brokers, and their storage is managed and grows automatically. Clusters on Kafka 3.9 with KRaft in three Availability Zones can be upgraded in place, and they keep the same endpoints.",
+   "whyWrong": {
+    "A": "This adds disk space when it's needed. Moving partitions to new brokers would still copy the same data for hours.",
+    "C": "Each change restarts the brokers one at a time. The team would still have to plan storage.",
+    "D": "The producers and consumers would have to be rewritten for the Kinesis API, but the clients must not change."
+   }
+  },
+  {
+   "id": "d3c-027",
+   "domain": 3,
+   "topic": "Cutting cross-AZ consumer traffic in a Multi-AZ Kafka cluster",
+   "question": "An Amazon MSK Provisioned cluster has brokers in three Availability Zones and a replication factor of 3. Forty consumers run on Amazon ECS in the same three zones and read every message many times. A cost review shows large charges for data transfer between Availability Zones, mostly from consumer reads.\n\nThe cluster must stay available if one Availability Zone fails. The team wants to cut the charges with the fewest changes.\n\nWhat should the team do?",
+   "options": {
+    "A": "Move all the consumers and all the partition leaders to one Availability Zone, and leave the follower replicas in the other two zones.",
+    "B": "Set replica.selector.class on the brokers to the rack-aware selector, and set client.rack on each consumer to the ID of its Availability Zone.",
+    "C": "Lower the replication factor of every topic to 1, so that brokers no longer copy data to other Availability Zones.",
+    "D": "Create an interface VPC endpoint for Amazon MSK in each Availability Zone, and send the consumers' traffic through these endpoints."
+   },
+   "correct": [
+    "B"
+   ],
+   "choose": 1,
+   "explanation": "By default, consumers read from the partition leader, which is often in another zone. With the rack-aware selector and client.rack, a consumer can fetch from a replica in its own zone. The replicas stay spread over three zones, so availability doesn't change.",
+   "whyWrong": {
+    "A": "The reads would be local, but the loss of that zone would stop every consumer at the same time.",
+    "C": "A replication factor of 1 makes partitions unavailable when a broker or zone fails. The charges come mostly from reads.",
+    "D": "Consumers would still read from partition leaders in other zones, so the traffic would still cross zones."
+   }
+  },
+  {
+   "id": "d3c-028",
+   "domain": 3,
+   "topic": "ActiveMQ client reconnection during broker failover",
+   "question": "A warehouse system uses a single-instance Amazon MQ for ActiveMQ broker. Its Java clients connect with this URL:\n\nssl://b-1234abcd-1.mq.us-east-1.amazonaws.com:61617\n\nEach maintenance window stops the system until the broker is back. The company wants messaging to continue in another Availability Zone and the clients to reconnect without a restart.\n\nWhich TWO actions meet these requirements? (Choose TWO.)",
+   "options": {
+    "A": "Increase the instance size of the single-instance broker, so that it restarts faster after maintenance.",
+    "B": "Move to an active/standby broker deployment across two Availability Zones.",
+    "C": "Put a Network Load Balancer in front of the broker, and let its health check restart the broker when it fails.",
+    "D": "Create a CNAME record for the broker endpoint, and have a Lambda function change it during each maintenance window.",
+    "E": "Change the client URL to use the failover transport with the endpoints of both broker instances."
+   },
+   "correct": [
+    "B",
+    "E"
+   ],
+   "choose": 2,
+   "explanation": "An active/standby deployment has two broker instances in different Availability Zones with shared storage. Only one endpoint of the pair is active at a time. The ActiveMQ failover transport, for example failover:(ssl://...-1...:61617,ssl://...-2...:61617), makes the client try the other endpoint automatically.",
+   "whyWrong": {
+    "A": "A larger instance still runs in one Availability Zone, and messaging still stops during maintenance.",
+    "C": "Load balancer health checks don't restart brokers, and there's no second broker to send the traffic to.",
+    "D": "This is custom work that depends on DNS caching. With only one broker, there's nothing to point the record at."
+   }
+  },
+  {
+   "id": "d3c-029",
+   "domain": 3,
+   "topic": "Cross-Region data replication for ActiveMQ brokers",
+   "question": "An insurance company uses an active/standby Amazon MQ for ActiveMQ broker in eu-west-1. Its applications use JMS and can't be rewritten. A new policy requires that messages waiting in the broker are also available in eu-central-1 if eu-west-1 is lost. A small loss of the most recent messages is acceptable. The team wants a managed solution that also lets it practice changing Regions.\n\nWhich solution meets these requirements?",
+   "options": {
+    "A": "Set up Amazon MQ cross-Region data replication with a replica broker in eu-central-1, and use switchover for practice and failover for a disaster.",
+    "B": "Create a second active/standby broker in eu-central-1, and add its endpoints to the clients' failover transport URL next to the endpoints in eu-west-1.",
+    "C": "Use AWS Backup to copy the broker's storage to eu-central-1 every hour, and restore it to a new broker when eu-west-1 is lost.",
+    "D": "Replace the broker with Amazon SQS queues in both Regions, and use an AWS Lambda function to copy each message from one Region to the other."
+   },
+   "correct": [
+    "A"
+   ],
+   "choose": 1,
+   "explanation": "Cross-Region data replication copies messages asynchronously from the primary active/standby broker to a replica broker in another Region. The replica is promoted through the Amazon MQ API. Because the copy is asynchronous, the newest messages can be lost in an unplanned failover, which the policy accepts.",
+   "whyWrong": {
+    "B": "The clients could connect to the second broker, but the messages waiting in the first broker wouldn't be there.",
+    "C": "AWS Backup doesn't support Amazon MQ brokers. Hourly copies would also lose many recent messages.",
+    "D": "The applications rely on their broker connections and can't be rewritten. The copy function would also be custom code to run."
+   }
+  },
+  {
+   "id": "d3c-030",
+   "domain": 3,
+   "topic": "OpenSearch Multi-AZ with Standby requirements",
+   "question": "A travel company runs a production search domain on Amazon OpenSearch Service. The domain has two Availability Zones, 4 data nodes, no dedicated master nodes and one replica per index. When one zone failed, the domain lost its cluster manager and search was down for 25 minutes.\n\nThe company wants to use the Multi-AZ with Standby deployment option, so that search continues with stable performance when a zone fails.\n\nWhich TWO changes does the domain need for this option? (Choose TWO.)",
+   "options": {
+    "A": "Use three Availability Zones with three dedicated master nodes and a number of data nodes that is a multiple of three.",
+    "B": "Use two dedicated master nodes, one in each of the two current Availability Zones, and keep 4 data nodes.",
+    "C": "Create a second domain in another Region, and connect it with cross-cluster replication for all indexes.",
+    "D": "Configure at least two replicas for each index, so that every zone holds a full copy of the data.",
+    "E": "Add UltraWarm nodes to the domain, and move the older indexes to them so that the data nodes hold less data."
+   },
+   "correct": [
+    "A",
+    "D"
+   ],
+   "choose": 2,
+   "explanation": "Multi-AZ with Standby uses three zones, with the nodes in one zone kept as standby. It needs three dedicated master nodes, data nodes in multiples of three, and three copies of the data (one primary and two replicas). If a zone fails, the standby nodes take over in less than a minute.",
+   "whyWrong": {
+    "B": "Two master nodes can't keep a majority when one is lost. The option also needs three Availability Zones.",
+    "C": "This protects against the loss of a Region. It isn't part of the Multi-AZ with Standby option.",
+    "E": "UltraWarm lowers the cost of older, read-only data. It doesn't give the domain resilience against the loss of a zone."
+   }
+  },
+  {
+   "id": "d3c-031",
+   "domain": 3,
+   "topic": "Making a follower OpenSearch index writable",
+   "question": "A company uses cross-cluster replication to copy an OpenSearch index named orders from a domain in us-east-1 to a follower domain in us-west-2. During a DR test, the team moved the application to us-west-2. Searches worked, but every request that indexes a document was rejected because the index is read-only.\n\nWhat should the team add to the failover runbook so that the application can write in us-west-2?",
+   "options": {
+    "A": "Pause replication for the orders index on the follower domain, and resume it from the same point once the test is over.",
+    "B": "Delete the orders index on the leader domain in us-east-1, so that the follower domain promotes its own copy automatically.",
+    "C": "Stop replication for the orders index on the follower domain before the application starts to write.",
+    "D": "Give the application's IAM role the es:ESHttpPut and es:ESHttpPost permissions in the access policy of the follower domain."
+   },
+   "correct": [
+    "C"
+   ],
+   "choose": 1,
+   "explanation": "Cross-cluster replication is active-passive, and a follower index takes changes only from its leader. Stopping replication ends the follower role, and the index becomes a standard index that accepts writes. Replication can't be restarted afterward, so failback needs a new replication setup.",
+   "whyWrong": {
+    "A": "A paused index is still a follower of the index in us-east-1. Pausing is for short interruptions and doesn't turn it into a normal index.",
+    "B": "Deleting the leader index doesn't promote the follower. In a real disaster, the domain in us-east-1 might not be reachable at all.",
+    "D": "The index is read-only because it's a follower. Permissions don't change that, and the searches already show that the access works."
+   }
+  },
+  {
+   "id": "d3c-032",
+   "domain": 3,
+   "topic": "Low-cost AZ recovery for a Redshift warehouse",
+   "question": "A company runs a Single-AZ Amazon Redshift RA3 cluster for internal reports. After an Availability Zone problem, the team spent a day restoring a snapshot to a new cluster and changing the connection settings of 70 reporting tools.\n\nThe company wants to recover in another Availability Zone without data loss and without changing the tools. An outage of up to an hour is acceptable. The compute cost must not increase.\n\nWhich solution meets these requirements?",
+   "options": {
+    "A": "Convert the cluster to a Multi-AZ deployment, so that compute in a second Availability Zone takes over through the same endpoint.",
+    "B": "Copy automated snapshots to a second Region, and restore the latest one to a new cluster when an Availability Zone fails.",
+    "C": "Create a second RA3 cluster in another Availability Zone, and use data sharing to give it access to the tables of the first cluster.",
+    "D": "Turn on cluster relocation, and make sure that the cluster's subnet group includes subnets in several Availability Zones."
+   },
+   "correct": [
+    "D"
+   ],
+   "choose": 1,
+   "explanation": "RA3 clusters keep their data in Redshift Managed Storage, which is available across Availability Zones. Relocation moves the cluster to another zone with no data loss and the same endpoint, at no extra charge. It depends on capacity in the other zone, which is acceptable for this workload.",
+   "whyWrong": {
+    "A": "This would recover faster, but compute runs in two zones, so the compute cost goes up.",
+    "B": "Data written after the last snapshot would be lost, and the new cluster would have a new endpoint for the 70 tools.",
+    "C": "A second cluster adds compute cost and has its own endpoint, so the tools would have to be changed."
+   }
+  },
+  {
+   "id": "d3c-033",
+   "domain": 3,
+   "topic": "Cross-Region snapshot copy for an encrypted Redshift cluster",
+   "question": "A Redshift cluster in us-east-1 is encrypted with a customer managed AWS KMS key. The DR policy requires that its automated snapshots are copied to us-west-2 and are encrypted there with a customer managed key.\n\nWhen an engineer turns on cross-Region snapshot copy, Amazon Redshift asks for a snapshot copy grant, and the engineer can't continue.\n\nWhat must the engineer do first?",
+   "options": {
+    "A": "Create a snapshot copy grant in us-west-2 for a customer managed key in us-west-2, and select it when turning on the copy in us-east-1.",
+    "B": "Create a snapshot copy grant in us-east-1 for the key that encrypts the cluster, and share that grant with us-west-2 through AWS RAM.",
+    "C": "Add a statement to the key policy in us-east-1 that lets the us-west-2 endpoint of Amazon Redshift use the key to decrypt.",
+    "D": "Remove encryption from the cluster, turn on the snapshot copy, and turn on default encryption for the snapshots in us-west-2."
+   },
+   "correct": [
+    "A"
+   ],
+   "choose": 1,
+   "explanation": "KMS keys are Regional. To encrypt snapshots in us-west-2, Redshift needs permission to use a key there. A snapshot copy grant, created in the destination Region, gives that permission. It's then selected in the source Region when snapshot copy is turned on.",
+   "whyWrong": {
+    "B": "The grant must be for a key in the destination Region, and it's created there. Grants of this type aren't shared through AWS RAM.",
+    "C": "The copied snapshots are encrypted with a key in us-west-2. A policy change in us-east-1 doesn't let Redshift use that key.",
+    "D": "This would leave the production data unencrypted, and it isn't needed for the snapshot copy."
+   }
+  },
+  {
+   "id": "d3c-034",
+   "domain": 3,
+   "topic": "Recovering Volume Gateway data on Amazon EC2",
+   "question": "A manufacturer has one data center. A file server there uses iSCSI volumes from an AWS Storage Gateway Volume Gateway with cached volumes. The largest volume is 6 TiB, and each volume has a snapshot schedule of every 4 hours.\n\nThe company wants to be able to run the file server in AWS if the data center is lost. An RPO of 4 hours and an RTO of half a day are acceptable. Standing cost must be very low.\n\nWhich recovery plan meets these requirements?",
+   "options": {
+    "A": "Open the S3 bucket that holds the cached volume data, and copy the files from it to the EBS volumes of a new EC2 instance.",
+    "B": "Create Amazon EBS volumes from the latest volume snapshots, and attach them to an EC2 instance that is launched from a prepared AMI.",
+    "C": "Run a second file server on EC2 all day, and keep it current with an AWS DataSync task that copies the files from the data center every hour.",
+    "D": "Order an AWS Snowball Edge device after the disaster, load the data from the gateway's local cache, and import it into Amazon EBS."
+   },
+   "correct": [
+    "B"
+   ],
+   "choose": 1,
+   "explanation": "Volume Gateway snapshots are stored as Amazon EBS snapshots. A snapshot of up to 16 TiB can be used to create an EBS volume, which can be attached to an EC2 instance. The company pays only for the snapshots until it needs the server, and the 4-hour schedule meets the RPO.",
+   "whyWrong": {
+    "A": "Volume data is kept in storage that the service manages. It can't be read as objects through the Amazon S3 API.",
+    "C": "This would work, but a server and storage that run all the time don't fit the very low standing cost.",
+    "D": "The local cache holds only recently used data and is lost with the data center. Shipping a device also takes days."
+   }
+  },
+  {
+   "id": "d3c-035",
+   "domain": 3,
+   "topic": "High availability for an on-premises S3 File Gateway",
+   "question": "A hospital stores medical images in Amazon S3 through one S3 File Gateway. The gateway is a virtual machine on a VMware host with local disks. When the host failed, the file shares were unavailable for 5 hours, and some files that hadn't been uploaded yet were lost.\n\nThe hospital already has a VMware vSphere cluster with shared storage. It needs the shares to recover automatically from a host failure, with the same configuration.\n\nWhich solution meets these requirements with the LEAST effort?",
+   "options": {
+    "A": "Deploy a second S3 File Gateway on another host with a share for the same bucket, and have both gateways write to the same objects at all times.",
+    "B": "Take a VMware snapshot of the gateway virtual machine every night, and restore it to another host when the current host fails.",
+    "C": "Replace the gateway with an AWS DataSync agent that copies the images to the S3 bucket every hour from a local file server.",
+    "D": "Deploy the gateway in the vSphere HA cluster on a data store that all hosts can access, and turn on the integration with VMware HA."
+   },
+   "correct": [
+    "D"
+   ],
+   "choose": 1,
+   "explanation": "Storage Gateway works with VMware HA through application-level health checks. If the host, the hypervisor or the gateway software fails, the virtual machine restarts on a healthy host. Because the disks are on shared storage, the cache with files waiting for upload is still there.",
+   "whyWrong": {
+    "A": "Several gateways that write to the same objects can overwrite each other's changes. Clients would also have to switch shares by hand.",
+    "B": "Restoring is a manual step, and an old copy of the cache can miss files that weren't uploaded yet.",
+    "C": "DataSync copies files on a schedule. It doesn't provide file shares, and the local file server would be a new single point of failure."
+   }
+  },
+  {
+   "id": "d3c-036",
+   "domain": 3,
+   "topic": "Closing gaps found in a DR game day",
+   "question": "A company has a warm standby in a second Region. A game day showed two problems:\n\n1. The standby ran an application version that was six releases old, because the release pipeline deploys only to the primary Region.\n2. The standby couldn't log in to its database. The password had been wrong for two months, and nobody knew.\n\nThe company wants to stop both kinds of problem from being found only during a game day.\n\nWhich TWO actions should the company take? (Choose TWO.)",
+   "options": {
+    "A": "Write a more detailed failover runbook that tells the engineer to deploy the newest version and check the password.",
+    "B": "Create a Route 53 health check for the primary endpoint with a shorter interval, so that a failover starts earlier.",
+    "C": "Add a deployment stage for the standby Region to the pipeline, so that each release goes to both Regions.",
+    "D": "Increase the number of instances in the standby Region to the same number as in the primary Region.",
+    "E": "Run an Amazon CloudWatch Synthetics canary against the standby endpoint all the time, with a test that reads from the database, and alarm on failures."
+   },
+   "correct": [
+    "C",
+    "E"
+   ],
+   "choose": 2,
+   "explanation": "A standby drifts when it isn't part of normal work. If every release goes to both Regions, the versions stay the same. A canary uses the standby like a real user and tests the path to the database, so a broken credential raises an alarm within minutes.",
+   "whyWrong": {
+    "A": "Both problems would still be found during the failover, when they cost recovery time.",
+    "B": "This detects problems in the primary Region sooner. It says nothing about the state of the standby.",
+    "D": "More capacity doesn't fix an old version or a wrong password."
+   }
+  },
+  {
+   "id": "d3c-037",
+   "domain": 3,
+   "topic": "FIS experiment for loss of cross-Region connectivity",
+   "question": "A company runs an application in two Regions with DynamoDB global tables, S3 Cross-Region Replication and a transit gateway peering connection. The design document says that each Region can work alone when it can't reach the other one.\n\nThe team must prove this in a controlled test that stops the network traffic from one Region to the other and also pauses the data replication. The test must end by itself and put everything back. The team wants to write as little code as possible.\n\nWhich solution meets these requirements?",
+   "options": {
+    "A": "Write a script that deletes the transit gateway peering attachment, the replication rules and the table replicas, and create them again after the test.",
+    "B": "Run the \"AZ Availability: Power Interruption\" scenario from the AWS Fault Injection Service scenario library in each Availability Zone, one after another.",
+    "C": "Run the \"Cross-Region: Connectivity\" scenario from the AWS Fault Injection Service scenario library, and tag the resources that it should target.",
+    "D": "Fail over to the second Region with Amazon Route 53, and check that the CloudWatch metrics of the application stay normal for an hour."
+   },
+   "correct": [
+    "C"
+   ],
+   "choose": 1,
+   "explanation": "The Cross-Region: Connectivity scenario blocks traffic from the experiment Region to the other Region at route tables and transit gateways. It also pauses replication for S3 and DynamoDB global tables. AWS FIS ends the actions when their duration is over, and replication resumes.",
+   "whyWrong": {
+    "A": "This is destructive custom work. Deleting a table replica removes its data, and a failed script could leave the environment broken.",
+    "B": "That scenario simulates the loss of one Availability Zone. It doesn't cut the connection between Regions or pause the replication.",
+    "D": "This moves user traffic only. The Regions could still reach each other, so hidden cross-Region calls wouldn't be found."
+   }
+  },
+  {
+   "id": "d3c-038",
+   "domain": 3,
+   "topic": "Choosing a clean recovery point after ransomware",
+   "question": "A company protects 40 on-premises servers with AWS Elastic Disaster Recovery. Replication is continuous and healthy. On Tuesday at 09:00, staff found that ransomware had been encrypting files on 12 servers since Monday at 22:00. Point-in-time snapshots are kept for 14 days.\n\nThe company must recover the 12 servers in AWS with data from before the attack. It must check the recovered servers before users connect to them.\n\nWhat should the company do?",
+   "options": {
+    "A": "Launch drill instances from a point-in-time snapshot taken before Monday 22:00, check them in an isolated subnet, and then start the recovery from the same point in time.",
+    "B": "Start the recovery with the most recent data option, because continuous replication gives the lowest RPO, and then remove the ransomware from the instances.",
+    "C": "Disconnect the 12 servers from the service, install the replication agent on them again, and launch the recovery after the new initial sync is complete.",
+    "D": "Launch drill instances from the most recent data, and use AWS Backup to restore Monday's files from the replication staging area onto them."
+   },
+   "correct": [
+    "A"
+   ],
+   "choose": 1,
+   "explanation": "Continuous replication also copies damage, so the newest recovery point is the wrong one here. Elastic Disaster Recovery keeps earlier point-in-time snapshots and lets you choose one at launch. A drill in an isolated subnet proves that the chosen point is clean before users are moved.",
+   "whyWrong": {
+    "B": "Replication copied the encrypted files too, so the latest state holds the damaged data.",
+    "C": "The new sync would copy the current, encrypted disks. Disconnecting the servers also puts the older recovery points at risk.",
+    "D": "The staging area isn't an AWS Backup vault, so files can't be restored from it in that way."
+   }
+  },
+  {
+   "id": "d3c-039",
+   "domain": 3,
+   "topic": "ALB anomaly mitigation for a partly failing target",
+   "question": "A checkout API runs on 24 EC2 instances behind an Application Load Balancer. The target group uses round robin routing without sticky sessions. Sometimes one instance has a damaged local cache and returns HTTP 500 for about 30% of its requests. Its /health check still passes, so it keeps receiving a full share of the traffic.\n\nThe team wants the load balancer to send less traffic to such a target automatically and to return to normal when the target recovers. The application can't be changed this quarter.\n\nWhich solution meets these requirements?",
+   "options": {
+    "A": "Change the target group to the least outstanding requests routing algorithm, and lower the deregistration delay.",
+    "B": "Change the target group to the weighted random routing algorithm, and turn on anomaly mitigation.",
+    "C": "Set the unhealthy threshold of the health check to the lowest value, and shorten the health check interval.",
+    "D": "Turn on slow start for the target group, so that a damaged instance receives its share of the requests gradually."
+   },
+   "correct": [
+    "B"
+   ],
+   "choose": 1,
+   "explanation": "Automatic Target Weights compares the HTTP 5xx responses and connection errors of the targets in a group, separately from health checks. With weighted random routing, anomaly mitigation moves traffic away from a target that behaves differently from the others, and gives it more traffic again as it recovers.",
+   "whyWrong": {
+    "A": "An instance that fails quickly has few open requests, so this algorithm could send it even more traffic.",
+    "C": "The /health check passes on the damaged instance, so checking it more often doesn't find the problem.",
+    "D": "Slow start is for targets that have just been registered. It doesn't react to errors from a running target."
+   }
+  },
+  {
+   "id": "d3c-040",
+   "domain": 3,
+   "topic": "Event-driven pod scaling on queue depth",
+   "question": "A document service runs on Amazon EKS. Worker pods read jobs from an Amazon SQS queue and wait most of the time for an external OCR service, so their CPU use is about 5%. A Horizontal Pod Autoscaler based on CPU never adds pods, and the backlog grows to several hours during the day.\n\nAt night there are no jobs, and the team wants no worker pods to run then. Karpenter already manages the nodes.\n\nWhich solution meets these requirements with the LEAST custom code?",
+   "options": {
+    "A": "Keep the Horizontal Pod Autoscaler, and lower its CPU target to 4%, so that the workers' normal CPU use is enough to add pods.",
+    "B": "Configure Karpenter to add nodes when the ApproximateNumberOfMessagesVisible metric of the queue rises above a threshold.",
+    "C": "Install the Vertical Pod Autoscaler for the worker deployment, so that the pods get more CPU when the backlog grows.",
+    "D": "Install KEDA, and create a ScaledObject with an SQS trigger that has a target queue length per pod and a minimum of 0 replicas."
+   },
+   "correct": [
+    "D"
+   ],
+   "choose": 1,
+   "explanation": "The amount of waiting work is the right signal for workers that spend their time waiting. KEDA reads the queue length, sets the pod count from it, and can scale a deployment to zero when the queue is empty. Karpenter then adds or removes nodes to fit the pods.",
+   "whyWrong": {
+    "A": "CPU doesn't follow the amount of waiting work, so the pod count would be arbitrary. Scaling on CPU also needs at least one running pod.",
+    "B": "Karpenter adds nodes for pods that can't be scheduled. It doesn't read queue metrics, and new nodes don't create more worker pods.",
+    "C": "The pods wait for an external service. More CPU for each pod doesn't let them process more jobs."
+   }
+  }
+ ]
+}

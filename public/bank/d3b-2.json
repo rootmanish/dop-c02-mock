@@ -1,0 +1,565 @@
+{
+  "title": "Domain 3 drill B2 – 25 questions",
+  "questions": [
+    {
+      "id": "d3b-026",
+      "domain": 3,
+      "topic": "Direct Connect maximum resiliency model",
+      "question": "A bank connects its two data centers to AWS over a single AWS Direct Connect connection. A regulator now classes the link as critical. The new design must keep working after the failure of a single Direct Connect device, a fiber cut or the loss of a whole Direct Connect location. After the loss of a location, there must still be redundancy against a device failure.\n\nWhich design meets these requirements?",
+      "options": {
+        "A": "Order one connection in each of two Direct Connect locations, and use BGP to fail over.",
+        "B": "Order four connections on separate devices in the Direct Connect location that is closest to both of the data centers.",
+        "C": "Order connections on two separate devices in each of two Direct Connect locations, four connections in total.",
+        "D": "Order four connections as one link aggregation group in the same Direct Connect location."
+      },
+      "correct": [
+        "C"
+      ],
+      "choose": 1,
+      "explanation": "The maximum resiliency model uses separate connections that end on separate devices in more than one location. If a whole location is lost, two connections on two devices remain in the other one. The Direct Connect Resiliency Toolkit can order this layout.",
+      "whyWrong": {
+        "A": "This is the high resiliency model. After a location is lost, a single connection is left with no redundancy.",
+        "B": "This covers device failures, but the loss of that one location takes down every connection.",
+        "D": "The connections in a link aggregation group end on the same AWS device. A device failure or a location failure breaks them all."
+      }
+    },
+    {
+      "id": "d3b-027",
+      "domain": 3,
+      "topic": "Site-to-Site VPN as a Direct Connect backup",
+      "question": "A company connects its data center to a VPC with one AWS Direct Connect private virtual interface on a virtual private gateway. A second Direct Connect connection is too expensive. The company accepts lower bandwidth during an outage. Traffic must use Direct Connect whenever it is available and move to the backup path automatically in both directions.\n\nWhich combination of steps meets these requirements? (Choose TWO.)",
+      "options": {
+        "A": "Create an AWS Site-to-Site VPN connection with BGP to the same virtual private gateway, and keep both of its tunnels up.",
+        "B": "Create an AWS Site-to-Site VPN connection to the same virtual private gateway, and keep the tunnels down until an alarm reports an outage.",
+        "C": "Advertise more specific on-premises prefixes over the VPN than over Direct Connect, so that the backup routes are always in the route table.",
+        "D": "Advertise the same on-premises prefixes over both paths, and make the on-premises router prefer the Direct Connect path.",
+        "E": "Create a second private virtual interface on the existing Direct Connect connection, and set up BGP on it with a longer AS path."
+      },
+      "correct": [
+        "A",
+        "D"
+      ],
+      "choose": 2,
+      "explanation": "When a virtual private gateway learns the same prefix from both, it prefers the BGP route from Direct Connect over the VPN routes. If Direct Connect fails, its routes are withdrawn and the VPN routes take over. The on-premises router needs a matching preference, or return traffic could take the VPN path.",
+      "whyWrong": {
+        "B": "Someone or something would have to bring up the tunnels during the outage, so failover isn't automatic.",
+        "C": "The longest prefix match wins. AWS would send traffic over the VPN even when Direct Connect is healthy.",
+        "E": "Both virtual interfaces use the same physical connection, so an outage takes down both."
+      }
+    },
+    {
+      "id": "d3b-028",
+      "domain": 3,
+      "topic": "BFD for fast Direct Connect failover",
+      "question": "A company has two AWS Direct Connect connections in different locations, with BGP on both. In a test, the provider's network between the customer router and AWS failed, but the router's own port stayed up. Traffic was lost for about 90 seconds before it moved to the second connection. The application can tolerate only a few seconds of loss.\n\nWhich change meets the requirement?",
+      "options": {
+        "A": "Put both of the connections into one link aggregation group, so that LACP detects the failed link.",
+        "B": "Configure Bidirectional Forwarding Detection (BFD) on the customer routers for the virtual interfaces.",
+        "C": "Create a CloudWatch alarm on ConnectionState that starts a Lambda function to delete the failed virtual interface.",
+        "D": "Advertise more specific prefixes on the second connection, so that its routes are already in use when the first one fails."
+      },
+      "correct": [
+        "B"
+      ],
+      "choose": 1,
+      "explanation": "Without BFD, a silent failure is noticed only when the BGP hold timer ends, which is 90 seconds by default. BFD sends frequent small packets and finds the failure in about a second. AWS already has BFD enabled on Direct Connect virtual interfaces, but it only works once it is set up on the customer router.",
+      "whyWrong": {
+        "A": "A link aggregation group needs connections that end on the same AWS device. These are in different locations.",
+        "C": "The alarm needs time to change state, and the physical connection might still be reported as up. It is slow, custom failover.",
+        "D": "This moves traffic to the second connection all the time. A failure there would still take about 90 seconds to detect."
+      }
+    },
+    {
+      "id": "d3b-029",
+      "domain": 3,
+      "topic": "Transit gateway attachments in every workload zone",
+      "question": "A VPC has private subnets in us-east-1a, us-east-1b and us-east-1c. It is connected to a transit gateway that leads to the company's on-premises network. The team recently added the subnets in us-east-1c, and their route table has the same route to the transit gateway as the others. Instances in us-east-1c can't reach the on-premises network, while instances in the other two zones can. Security groups and network ACLs are identical.\n\nWhat should the team do?",
+      "options": {
+        "A": "Create a second transit gateway in us-east-1c, and peer it with the first one.",
+        "B": "Turn on appliance mode for the VPC's existing transit gateway attachment.",
+        "C": "Add a static route for the us-east-1c subnet's CIDR to the transit gateway route table.",
+        "D": "Add a subnet in us-east-1c to the VPC's transit gateway attachment."
+      },
+      "correct": [
+        "D"
+      ],
+      "choose": 1,
+      "explanation": "Resources can reach a transit gateway only if the attachment has a subnet in their own Availability Zone. A route in the subnet's route table isn't enough. One small dedicated subnet, such as a /28, in every zone that has workloads is the recommended design. It also avoids depending on another zone.",
+      "whyWrong": {
+        "A": "A transit gateway is a Regional resource. It is reached in a zone through the VPC attachment, not by adding another gateway.",
+        "B": "Appliance mode keeps both directions of a flow in one zone for stateful appliances. It doesn't add access from a new zone.",
+        "C": "The VPC's CIDR is already routed to the attachment. The traffic from us-east-1c can't enter the transit gateway at all."
+      }
+    },
+    {
+      "id": "d3b-030",
+      "domain": 3,
+      "topic": "Appliance mode for a central inspection VPC",
+      "question": "A company sends traffic between its VPCs through a transit gateway to an inspection VPC. Stateful firewall instances run there in two Availability Zones. Connections between workloads in the same zone work. Connections between a client in one zone and a server in the other zone often hang. The firewall logs show one firewall seeing only the requests and the other seeing only the replies.\n\nWhich change fixes the problem and keeps both firewalls in use?",
+      "options": {
+        "A": "Turn on appliance mode for the workload VPCs' attachments only.",
+        "B": "Remove one Availability Zone from the inspection VPC's attachment.",
+        "C": "Turn on appliance mode for the inspection VPC's transit gateway attachment.",
+        "D": "Turn on equal-cost multipath routing for the transit gateway, and add a static route for each zone."
+      },
+      "correct": [
+        "C"
+      ],
+      "choose": 1,
+      "explanation": "By default, a transit gateway tries to keep traffic in the zone it came from. Requests and replies between two zones then reach different firewalls. With appliance mode on the inspection VPC's attachment, the transit gateway picks one zone for a flow and uses it in both directions for the life of the flow.",
+      "whyWrong": {
+        "A": "The setting has to be on the attachment of the VPC where the stateful appliances run.",
+        "B": "This makes the paths symmetric, but only one firewall is used. Losing its zone would stop all traffic.",
+        "D": "Multipath spreads traffic over several equal paths, such as VPN tunnels. It doesn't keep both directions of a flow together."
+      }
+    },
+    {
+      "id": "d3b-031",
+      "domain": 3,
+      "topic": "Proving Direct Connect failover on a schedule",
+      "question": "A company has redundant AWS Direct Connect connections with a virtual interface on each. An auditor wants evidence every quarter that traffic really moves to the second path when the first one fails. The network team doesn't want to ask the provider to unplug cables. The test must end by itself if the engineer loses access, and a record must be available afterwards.\n\nWhich solution meets these requirements with the LEAST effort?",
+      "options": {
+        "A": "Run a virtual interface failover test from the Direct Connect Resiliency Toolkit, with a set maximum duration.",
+        "B": "Delete the primary virtual interface, and recreate it from an AWS CloudFormation template afterwards.",
+        "C": "Run Reachability Analyzer from an instance to the on-premises network, and keep the reported path as evidence for the auditor.",
+        "D": "Use an AWS FIS experiment that denies traffic with network ACLs in the VPC subnets, and stop it with a CloudWatch alarm."
+      },
+      "correct": [
+        "A"
+      ],
+      "choose": 1,
+      "explanation": "The failover test places the BGP session of the chosen virtual interface in the down state for a set time and then brings it back. Traffic should move to the other interface in the meantime. AWS keeps a test history for 365 days, and CloudTrail records the test, which gives the auditor evidence.",
+      "whyWrong": {
+        "B": "If the engineer loses access, nothing restores the interface. Recreating it is also riskier and slower than a paused BGP session.",
+        "C": "This checks the AWS configuration. It doesn't take a path down or show that traffic really fails over.",
+        "D": "This blocks the workload's subnets whatever path is used. It doesn't fail one Direct Connect path."
+      }
+    },
+    {
+      "id": "d3b-032",
+      "domain": 3,
+      "topic": "Transit gateway peering routes between Regions",
+      "question": "A company runs its primary environment in us-east-1 and its DR environment in us-west-2. Each Region has one VPC attached to its own transit gateway, and the CIDR blocks don't overlap. The database servers must replicate to the DR Region over private AWS networking. An engineer created a peering attachment between the two transit gateways and accepted it. The servers still can't connect to each other. The security groups and network ACLs already allow the other Region's CIDR block, and no route has been changed yet.\n\nWhich combination of steps makes the replication traffic work in both directions? (Choose TWO.)",
+      "options": {
+        "A": "Turn on route propagation from the peering attachment in both transit gateway route tables, so that each side learns the other's CIDR blocks.",
+        "B": "In the VPC subnet route tables of both Regions, add a route for the other Region's CIDR block that points to the peering attachment.",
+        "C": "In each transit gateway route table, add a static route for the other Region's CIDR block that points to the peering attachment.",
+        "D": "Replace the CIDR rules in the security groups with rules that refer to the security group IDs of the servers in the other Region.",
+        "E": "In the VPC subnet route tables of both Regions, add a route for the other Region's CIDR block that points to the local transit gateway."
+      },
+      "correct": [
+        "C",
+        "E"
+      ],
+      "choose": 2,
+      "explanation": "Traffic needs two routing decisions on each side. The subnet's route table must send it to the local transit gateway, and that gateway's route table must send it to the peering attachment. Peering supports only static routes, so they have to be added in both Regions for the replies to return. The traffic stays encrypted on the AWS global network.",
+      "whyWrong": {
+        "A": "Transit gateway peering attachments support static routes only. Nothing is propagated over the peering.",
+        "B": "A VPC route table can point to a transit gateway but not to one of its peering attachments. The transit gateway makes that choice.",
+        "D": "The CIDR rules already allow the traffic. The missing part is routing, and security groups in another Region can't be referenced this way."
+      }
+    },
+    {
+      "id": "d3b-033",
+      "domain": 3,
+      "topic": "Reserved capacity for a DR failover",
+      "question": "A trading company keeps a pilot light environment in eu-central-1. During a failover, it must be able to launch 80 instances of one specific type within minutes, even if many other customers are failing over to the same Region. The company needs this guarantee only for the four months of its peak season. It already has a Compute Savings Plan that isn't fully used.\n\nWhich solution meets these requirements MOST cost-effectively?",
+      "options": {
+        "A": "Buy one-year zonal Reserved Instances for 80 instances, spread over the Availability Zones in eu-central-1 that the pilot light uses.",
+        "B": "Buy one-year regional Reserved Instances for 80 instances in eu-central-1, so that the capacity can be used in any Availability Zone.",
+        "C": "Increase the Compute Savings Plan commitment to cover 80 more instances, because it applies to usage in every AWS Region.",
+        "D": "Create On-Demand Capacity Reservations in the Availability Zones in eu-central-1 for the peak season, and cancel them afterwards."
+      },
+      "correct": [
+        "D"
+      ],
+      "choose": 1,
+      "explanation": "On-Demand Capacity Reservations hold capacity in a chosen Availability Zone. Reservations for immediate use have no fixed term and can be cancelled at any time. They are billed at the On-Demand rate whether they are used or not, but Savings Plans discounts apply to them. That uses up the spare commitment.",
+      "whyWrong": {
+        "A": "Zonal Reserved Instances do reserve capacity, but they need a term of at least one year. The guarantee is needed for four months.",
+        "B": "Regional Reserved Instances give a discount only. They don't reserve capacity.",
+        "C": "A Savings Plan lowers the price of usage. It doesn't guarantee that instances can be launched."
+      }
+    },
+    {
+      "id": "d3b-034",
+      "domain": 3,
+      "topic": "Resilience Hub assessment as a pipeline check",
+      "question": "A company sets an RTO of 1 hour and an RPO of 15 minutes for its business applications, for the loss of an Availability Zone and of a Region. Applications are deployed with AWS CloudFormation through AWS CodePipeline. Last quarter, a template change removed the cross-Region backups of a database, and nobody noticed until an audit. The company wants the pipeline to stop when a change means that an application is no longer estimated to meet its targets.\n\nWhich solution meets these requirements with the LEAST custom logic?",
+      "options": {
+        "A": "Define the targets in an AWS Resilience Hub resiliency policy, run an assessment from the pipeline, and fail the stage if the policy is breached.",
+        "B": "Write AWS CloudFormation Guard rules that require Multi-AZ and backup settings on each resource type, and run them in a build stage.",
+        "C": "Turn on AWS Trusted Advisor fault tolerance checks, and use an EventBridge rule to stop the pipeline when any check turns red.",
+        "D": "Run an AWS Backup Audit Manager report after each deployment, and fail the stage if a resource isn't covered by a backup plan."
+      },
+      "correct": [
+        "A"
+      ],
+      "choose": 1,
+      "explanation": "Resilience Hub estimates the RTO and RPO of an application from its resources and compares them with a resiliency policy for each disruption type. The assessment can be started through the API, so a pipeline can run it after a new version is imported and check the compliance status before it goes on.",
+      "whyWrong": {
+        "B": "Guard checks single template settings. The team would have to write and maintain rules that turn RTO and RPO targets into settings.",
+        "C": "Trusted Advisor has general checks for an account. It doesn't estimate RTO and RPO for an application or know its targets.",
+        "D": "This looks at backup compliance only. It doesn't compare the whole application with RTO and RPO targets for zone and Region loss."
+      }
+    },
+    {
+      "id": "d3b-035",
+      "domain": 3,
+      "topic": "ElastiCache Serverless with pre-scaling for a launch",
+      "question": "A ticketing company runs a node-based Amazon ElastiCache for Valkey cluster. Traffic is very low on most days and rises sharply, to more than ten times the normal rate, in the first minute of a big sale. The start times are known a day ahead. Engineers add shards before each sale and remove them later, and twice they chose the wrong size. The company wants to stop managing nodes and still have the full throughput ready when a sale starts.\n\nWhich solution meets these requirements?",
+      "options": {
+        "A": "Move to ElastiCache Serverless, and raise the cache's maximum ECPUs per second more than an hour before each sale.",
+        "B": "Keep the node-based cluster, and use Application Auto Scaling with target tracking on CPU to add shards when a sale starts.",
+        "C": "Move to ElastiCache Serverless, and raise the cache's minimum ECPUs per second more than an hour before each sale.",
+        "D": "Keep the node-based cluster, and turn on data tiering so that it can hold more items during a sale without adding shards."
+      },
+      "correct": [
+        "C"
+      ],
+      "choose": 1,
+      "explanation": "ElastiCache Serverless needs no node planning and scales by itself, but scaling takes some time. A jump of ten times in one minute can be faster than that. Setting a higher minimum pre-scales the cache, and the new limit is available within an hour. The minimum can be lowered again after the sale to save cost.",
+      "whyWrong": {
+        "A": "The maximum is a limit for cost control. Raising it doesn't make any extra throughput ready in advance.",
+        "B": "Adding shards moves data and takes many minutes, so it would be too late. The company would also still manage nodes.",
+        "D": "Data tiering moves less-used items to SSD to add capacity for data. It doesn't add throughput for a sudden rush."
+      }
+    },
+    {
+      "id": "d3b-036",
+      "domain": 3,
+      "topic": "CloudFront Origin Shield for a just-in-time packager",
+      "question": "A streaming service delivers live events to viewers on five continents through Amazon CloudFront. The origin is a video packager on EC2 instances in eu-west-1 that builds each segment when it is requested. During big events, the packager receives many requests for the same new segment from different parts of the world and becomes overloaded. The edge cache settings are already correct.\n\nWhich change reduces the origin load the MOST with the LEAST effort?",
+      "options": {
+        "A": "Enable CloudFront Origin Shield for the origin, and choose the Region that is closest to the largest group of viewers.",
+        "B": "Enable CloudFront Origin Shield for the origin, and choose the Region with the lowest latency to the packager.",
+        "C": "Create a second distribution in front of the first one, and give the new distribution's caches a much longer TTL.",
+        "D": "Deploy the packager in five Regions, and use a Lambda@Edge function to send each request to the packager nearest to the viewer."
+      },
+      "correct": [
+        "B"
+      ],
+      "choose": 1,
+      "explanation": "Requests from different parts of the world go through different regional edge caches, and each one can ask the origin for the same object. Origin Shield adds one more shared caching layer in front of the origin. Simultaneous requests for the same object are combined, so as few as one reaches the packager.",
+      "whyWrong": {
+        "A": "Origin Shield should be close to the origin, not to the viewers. A distant Region makes every cache miss slower.",
+        "C": "Chaining distributions is complex. The longer TTL also doesn't help when a new live segment is requested everywhere at once.",
+        "D": "This spreads the load, but every packager still builds each segment. It is also far more to deploy and run."
+      }
+    },
+    {
+      "id": "d3b-037",
+      "domain": 3,
+      "topic": "Provisioned mode for SQS event source mappings",
+      "question": "A market data application sends price updates to an Amazon SQS standard queue that triggers an AWS Lambda function. At market open, the queue jumps from almost empty to a very high message rate within seconds. The function is fast and has enough concurrency in the account. Even so, messages wait for several minutes, because the number of concurrent invocations rises too slowly and then stops at about 1,250. Messages must be processed within a few seconds, and the company accepts a higher cost.\n\nWhich change meets these requirements?",
+      "options": {
+        "A": "Set the maximum concurrency of the event source mapping to 5,000, so that Lambda starts more pollers at market open.",
+        "B": "Configure provisioned concurrency for the function before market open, so that 5,000 environments are ready.",
+        "C": "Change the queue to an SQS FIFO queue with high throughput mode, and use one message group ID for all price updates.",
+        "D": "Turn on provisioned mode for the event source mapping, with enough minimum event pollers for the opening burst."
+      },
+      "correct": [
+        "D"
+      ],
+      "choose": 1,
+      "explanation": "In the default mode, an SQS event source mapping adds up to 300 concurrent invocations per minute and stops at 1,250. Provisioned mode keeps a chosen number of event pollers ready and scales faster and further. The minimum is sized for the burst. It can't be combined with the maximum concurrency setting.",
+      "whyWrong": {
+        "A": "Maximum concurrency is an upper limit with a highest value of 1,000. It doesn't make scaling faster.",
+        "B": "This avoids cold starts, but the event source mapping would still poll and scale up at the same slow pace.",
+        "C": "With one message group, messages are processed strictly in order. That gives far less concurrency than now."
+      }
+    },
+    {
+      "id": "d3b-038",
+      "domain": 3,
+      "topic": "SQS fair queues for multi-tenant workloads",
+      "question": "A document service puts conversion jobs from 600 tenants into one Amazon SQS standard queue. A fleet of consumers processes them, and order doesn't matter. When one tenant uploads 200,000 documents, jobs from all other tenants wait for hours behind that backlog. The company wants the other tenants' jobs to keep moving quickly. It doesn't want to change the consumers or manage more queues, and it doesn't want throughput limits.\n\nWhich solution meets these requirements?",
+      "options": {
+        "A": "Replace the queue with an SQS FIFO queue, and have the producers set MessageGroupId to the tenant ID.",
+        "B": "Have the producers set MessageGroupId to the tenant ID on messages sent to the existing standard queue.",
+        "C": "Create one standard queue for each tenant, and have the consumers poll all 600 queues in a round-robin loop.",
+        "D": "Have the producers set a tenant ID message attribute, and add a filter policy so that quiet tenants are read first."
+      },
+      "correct": [
+        "B"
+      ],
+      "choose": 1,
+      "explanation": "Standard queues support fair queues. When messages have a MessageGroupId, SQS detects a tenant with too many messages in flight and returns other tenants' messages first. The large tenant's jobs still run when there is spare capacity. The consumers don't change. On a standard queue, the group ID doesn't add ordering.",
+      "whyWrong": {
+        "A": "A FIFO queue would process each tenant's jobs strictly in order and has throughput limits. Order isn't needed here.",
+        "C": "This isolates tenants, but it needs new consumer logic and 600 queues to manage.",
+        "D": "SQS doesn't filter or prioritize messages by attribute when they are received."
+      }
+    },
+    {
+      "id": "d3b-039",
+      "domain": 3,
+      "topic": "Isolated shared storage for Fargate tasks with EFS",
+      "question": "Two applications run as Amazon ECS services on AWS Fargate across three Availability Zones. Both must keep files when tasks are replaced, and tasks of the same application must share their files. The company wants to use one Amazon EFS file system for both. Neither application may read the other's files, even if its container is compromised and runs as root.\n\nWhich combination of steps meets these requirements? (Choose TWO.)",
+      "options": {
+        "A": "Set a different rootDirectory for each application in the task definitions, and mount the file system directly without access points.",
+        "B": "Create an EFS access point for each application with its own POSIX user and root directory, and use it in that application's task definition.",
+        "C": "Let each task execution role mount the file system through its own access point, because Fargate mounts the volume before the task starts.",
+        "D": "Turn on IAM authorization and transit encryption for the volumes, and let each task role mount the file system only through its own access point.",
+        "E": "Give each application its own mount targets in every Availability Zone, and restrict them with security groups per application."
+      },
+      "correct": [
+        "B",
+        "D"
+      ],
+      "choose": 2,
+      "explanation": "An access point enforces a POSIX identity and a root directory for all requests made through it, whatever user the container runs as. IAM authorization then ties each task role to its own access point. ECS needs transit encryption to be on for both access points and IAM authorization.",
+      "whyWrong": {
+        "A": "A root directory in a task definition isn't an access control. Another task with file system access could mount any other path.",
+        "C": "The IAM authorization option uses the task role. The execution role is for work such as pulling images and sending logs.",
+        "E": "A file system can have only one mount target in each Availability Zone, so mount targets can't be split by application."
+      }
+    },
+    {
+      "id": "d3b-040",
+      "domain": 3,
+      "topic": "ReadWriteMany volumes for EKS pods across zones",
+      "question": "A content application on Amazon EKS runs six pods spread over three Availability Zones. All pods must read and write the same upload directory. Today the deployment uses a gp3 volume through the Amazon EBS CSI driver with the ReadWriteOnce access mode. Pods on other nodes stay in the ContainerCreating state with attach errors. The application needs normal POSIX file access and can't be changed. The nodes run on EC2.\n\nWhich solution meets these requirements?",
+      "options": {
+        "A": "Change the persistent volume claim to the ReadWriteMany access mode, and keep the gp3 StorageClass of the EBS CSI driver.",
+        "B": "Use an io2 volume with Multi-Attach through the EBS CSI driver, and format it with ext4 so that all of the nodes can mount it.",
+        "C": "Use the Amazon EFS CSI driver with a StorageClass, and request a persistent volume with the ReadWriteMany access mode.",
+        "D": "Convert the Deployment to a StatefulSet with a volume claim template, so that each pod gets its own gp3 volume in its zone."
+      },
+      "correct": [
+        "C"
+      ],
+      "choose": 1,
+      "explanation": "EBS volumes belong to one Availability Zone and usually attach to one node. Amazon EFS is a Regional file system that many nodes in different zones can mount at once, with POSIX access. The EFS CSI driver offers it to pods as a ReadWriteMany volume. On EC2 nodes, it can create volumes dynamically with access points.",
+      "whyWrong": {
+        "A": "A gp3 volume attaches to a single instance. Asking for ReadWriteMany doesn't change that.",
+        "B": "Multi-Attach works only within one Availability Zone. A normal file system such as ext4 is also not safe with several writers.",
+        "D": "Each pod would have a separate volume, so uploads to one pod would not be visible to the others."
+      }
+    },
+    {
+      "id": "d3b-041",
+      "domain": 3,
+      "topic": "EFS throughput mode for spiky workloads",
+      "question": "A build system stores 80 GB of shared files on an Amazon EFS file system in Bursting throughput mode. It is idle for most of the day. A few times a day, at times nobody can predict, hundreds of build jobs read and write heavily for several minutes. CloudWatch shows that BurstCreditBalance falls to zero during these peaks, and then the builds slow down a lot. Average throughput is about 2% of the peak.\n\nWhich change fixes the problem MOST cost-effectively?",
+      "options": {
+        "A": "Change the file system's throughput mode to Elastic.",
+        "B": "Change to Provisioned throughput at the peak rate.",
+        "C": "Store large dummy files on the file system to earn more burst credits.",
+        "D": "Move the files to a new file system in Max I/O performance mode."
+      },
+      "correct": [
+        "A"
+      ],
+      "choose": 1,
+      "explanation": "Elastic throughput scales with the workload automatically, and you pay for the data that is read and written. AWS recommends it for spiky or unpredictable workloads, and when average use is 5% of the peak or less. Provisioned throughput suits steady workloads with higher average use.",
+      "whyWrong": {
+        "B": "This would work, but the company would pay for the peak rate all day while using about 2% of it on average.",
+        "C": "Throughput does grow with storage in Bursting mode, but this means paying for a lot of useless data. It could still run out.",
+        "D": "Max I/O raises the limit for parallel operations but adds latency. It doesn't add burst credits."
+      }
+    },
+    {
+      "id": "d3b-042",
+      "domain": 3,
+      "topic": "Multi-AZ networking for VPC-attached Lambda functions",
+      "question": "An AWS Lambda function handles orders and connects to an Amazon RDS Multi-AZ DB instance. The function is attached to one private subnet in us-east-1a. The database's security group allows inbound traffic only from that subnet's CIDR block. During an event in us-east-1a, the database failed over correctly to us-east-1b, but the function could not run until the zone recovered. The company wants the function to keep working when any single zone is lost.\n\nWhich combination of steps meets these requirements? (Choose TWO.)",
+      "options": {
+        "A": "Attach the function to private subnets in at least two Availability Zones, with enough free IP addresses in each.",
+        "B": "Attach the function to one larger private subnet, and set provisioned concurrency so that environments exist in all Availability Zones.",
+        "C": "Change the database's security group to allow inbound traffic from the function's security group instead of from the subnet's CIDR block.",
+        "D": "Attach the function to public subnets in two Availability Zones, so that it can reach the standby through the internet gateway.",
+        "E": "Add a second function in us-east-1b with the same code, and have the first function invoke it when the database connection fails."
+      },
+      "correct": [
+        "A",
+        "C"
+      ],
+      "choose": 2,
+      "explanation": "A VPC-attached function uses network interfaces in the subnets you choose. With subnets in several zones, Lambda can run the function in a healthy zone. New subnets have different addresses, so a rule based on the old CIDR block would block them. A rule that refers to the function's security group works for every subnet.",
+      "whyWrong": {
+        "B": "A subnet is in one Availability Zone. With a single subnet, the function's network path still depends on that zone.",
+        "D": "Functions in public subnets don't get public IP addresses. The database is also reached privately, not over the internet.",
+        "E": "The first function can't run when its zone is down, so it can't invoke anything. This also doubles the deployment work."
+      }
+    },
+    {
+      "id": "d3b-043",
+      "domain": 3,
+      "topic": "Orchestrating a Region change with ARC Region switch",
+      "question": "A company has 12 applications that run active/passive in two Regions. A failover involves scaling Auto Scaling groups and ECS services in the standby Region, failing over Aurora global databases and moving DNS traffic, in a set order and across several accounts. Today this is a 60-page runbook with scripts that run from the primary Region. In the last exercise, some scripts could not run because that Region was the one being failed. A manager must approve the database step.\n\nWhich solution meets these requirements with the LEAST operational overhead?",
+      "options": {
+        "A": "Move the runbook to AWS Systems Manager Automation in the primary Region, with an approval step and an execution role in each account.",
+        "B": "Create ARC zonal shifts for the load balancers of all 12 applications, and have the manager start them during an outage.",
+        "C": "Build AWS Step Functions state machines in both Regions with callback tasks for approval, and keep the two copies in sync.",
+        "D": "Create Region switch plans in Amazon Application Recovery Controller, with a manual approval step and a parent plan for the 12 applications."
+      },
+      "correct": [
+        "D"
+      ],
+      "choose": 1,
+      "explanation": "Region switch is a managed service for this task. A plan runs execution blocks in order or in parallel, with ready-made blocks for Auto Scaling, ECS, Aurora global databases, Route 53 health checks and manual approval. It works across accounts, and a parent plan can include the plans of all the applications. It has a data plane in each Region, so a plan can be run without the failing Region.",
+      "whyWrong": {
+        "A": "This automates the steps, but it still runs from the Region that is failing. The company would also maintain all the documents.",
+        "B": "A zonal shift moves traffic away from one Availability Zone within a Region. It can't fail over databases or change Regions.",
+        "C": "This can work, but the company has to build, test and synchronize 12 custom workflows itself."
+      }
+    },
+    {
+      "id": "d3b-044",
+      "domain": 3,
+      "topic": "Simulating a full Availability Zone power loss",
+      "question": "An application runs on EC2 instances in an Auto Scaling group across three Availability Zones, with an Amazon Aurora cluster and an ElastiCache replication group. The team has tested stopping single instances. Management wants proof that the whole application keeps working when one zone loses power, including when no new instances can be launched in that zone. The test must stop if the customer error rate gets too high.\n\nWhich solution meets these requirements with the LEAST effort?",
+      "options": {
+        "A": "Use the AZ Availability: Power Interruption scenario in AWS FIS with its built-in stop conditions, and target all resources in the account by default.",
+        "B": "Write a script that terminates all instances in one zone and fails over the database, and cancel it by hand if customers report errors.",
+        "C": "Use the AZ Availability: Power Interruption scenario in AWS FIS, tag the target resources, and add the error-rate alarm as a stop condition.",
+        "D": "Start a zonal shift in Amazon Application Recovery Controller for the load balancer, and watch the error rate for the rest of the day."
+      },
+      "correct": [
+        "C"
+      ],
+      "choose": 1,
+      "explanation": "The FIS scenario library has a ready-made experiment for the loss of a zone. It stops instances, blocks new launches in the zone, interrupts network traffic, fails over the database cluster and interrupts the cache nodes. The team tags its resources, sets the experiment role, and adds a CloudWatch alarm as a stop condition.",
+      "whyWrong": {
+        "A": "The scenario has no stop conditions of its own, so the team must add them. It also finds most of its targets through tags.",
+        "B": "The Auto Scaling group could launch new instances in the zone, unlike in a real power loss. Stopping by hand is also slow.",
+        "D": "A zonal shift only moves incoming traffic away. Instances, the database and the cache in the zone keep running normally."
+      }
+    },
+    {
+      "id": "d3b-045",
+      "domain": 3,
+      "topic": "Write forwarding in an Aurora global database",
+      "question": "A company has an Aurora PostgreSQL global database with its primary cluster in us-east-1 and a secondary cluster in ap-southeast-2. An application in Sydney does thousands of reads per second and only a few profile updates per minute. After an update, the same user session must see its own change. The developers don't want to manage a second connection to us-east-1 or change how the application sends its writes. Slower writes are acceptable.\n\nWhich solution meets these requirements?",
+      "options": {
+        "A": "Turn on write forwarding for the secondary cluster, and use the EVENTUAL consistency mode in the application.",
+        "B": "Turn on write forwarding for the secondary cluster, and use the SESSION consistency mode in the application.",
+        "C": "Connect the application to the global writer endpoint for all queries, so that reads and writes use the same cluster.",
+        "D": "Promote the secondary cluster, and synchronize the two with logical replication."
+      },
+      "correct": [
+        "B"
+      ],
+      "choose": 1,
+      "explanation": "With write forwarding, the application connects only to the secondary cluster. Aurora sends the writes to the primary cluster, and the changes come back through normal replication. In SESSION mode, reads wait until the session's own forwarded writes are visible locally. Other reads stay local and fast.",
+      "whyWrong": {
+        "A": "With eventual consistency, a session might not see its own update until replication has caught up.",
+        "C": "Every read would then travel from Sydney to us-east-1, which adds a lot of latency to thousands of reads per second.",
+        "D": "Promoting it breaks up the global database and creates two independent writers. The company would have to handle conflicts."
+      }
+    },
+    {
+      "id": "d3b-046",
+      "domain": 3,
+      "topic": "Zero-RPO DynamoDB global tables with strong consistency",
+      "question": "A financial company stores account limits in a DynamoDB table in us-east-1. It wants an active-active setup. After a Region is lost, no acknowledged write may be missing. A strongly consistent read in any Region must return the latest value, wherever it was written. The application uses only single-item reads and conditional writes, and it can accept higher write latency.\n\nWhich solution meets these requirements?",
+      "options": {
+        "A": "Create a global table with multi-Region strong consistency, using replicas in two Regions and a witness in a third Region.",
+        "B": "Create a global table with multi-Region eventual consistency in three Regions, and use strongly consistent reads in every Region.",
+        "C": "Create a global table with multi-Region strong consistency, using replicas in only the two Regions where the application runs.",
+        "D": "Create a table in each Region, and have the application write to both tables in one TransactWriteItems call before it answers the client."
+      },
+      "correct": [
+        "A"
+      ],
+      "choose": 1,
+      "explanation": "With multi-Region strong consistency, a write is copied to at least one other Region before it is acknowledged. That gives an RPO of zero, and strongly consistent reads return the latest value in any replica Region. Three Regions are required, but one of them can be a witness, which stores replicated write data and can't be read by applications.",
+      "whyWrong": {
+        "B": "In this mode, replication is asynchronous. A strongly consistent read shows the latest value only for its own Region, and recent writes can be lost.",
+        "C": "This mode needs exactly three Regions: three replicas, or two replicas and a witness.",
+        "D": "A DynamoDB transaction works within a single Region. It can't include a table in another Region."
+      }
+    },
+    {
+      "id": "d3b-047",
+      "domain": 3,
+      "topic": "ALB target group thresholds for DNS failover",
+      "question": "An Application Load Balancer sends traffic to 90 targets spread evenly over three Availability Zones. Cross-zone load balancing is turned off for the target group. A faulty dependency in one zone recently made 27 of its 30 targets unhealthy. The load balancer kept sending a third of all traffic to that zone, and the three remaining targets were overloaded. The other two zones have enough spare capacity for all traffic.\n\nWhich change makes the load balancer move traffic out of a zone in this situation automatically?",
+      "options": {
+        "A": "Set the target group's minimum healthy target percentage for routing failover to 50%, and leave DNS failover at its default.",
+        "B": "Lower the health check interval and the unhealthy threshold count.",
+        "C": "Set the target group's minimum healthy target percentage for DNS failover to 50%.",
+        "D": "Change the target group's algorithm to least outstanding requests."
+      },
+      "correct": [
+        "C"
+      ],
+      "choose": 1,
+      "explanation": "By default, one healthy target is enough to keep a zone in DNS. With a higher DNS failover threshold, the load balancer's addresses in that zone are marked unhealthy in DNS when too few targets are healthy. Clients then resolve only the healthy zones. With cross-zone load balancing off, the threshold is checked for each zone separately.",
+      "whyWrong": {
+        "A": "With routing failover, the zone's node sends traffic to all of its targets, including the unhealthy ones. Traffic stays in the zone.",
+        "B": "The targets were already marked as unhealthy. By default, a zone counts as healthy while it has at least one healthy target.",
+        "D": "The algorithm only chooses between healthy targets in the same zone. It can't move requests to other zones."
+      }
+    },
+    {
+      "id": "d3b-048",
+      "domain": 3,
+      "topic": "Serving stale content while the origin is down",
+      "question": "A news site uses Amazon CloudFront in front of a content system on EC2. Pages are sent with Cache-Control: max-age=60, because editors want changes to appear within a minute. When the content system fails, visitors start to see errors about a minute later. The company wants visitors to see the last good copy of cached pages for up to 24 hours during an outage. Changes must still appear within a minute in normal operation.\n\nWhich change meets these requirements with the LEAST effort?",
+      "options": {
+        "A": "Raise max-age to 86400 seconds, and have the content system create an invalidation after each change.",
+        "B": "Add stale-while-revalidate=86400 to the Cache-Control header, and leave the cache policy unchanged.",
+        "C": "Configure custom error responses for 5xx errors that return a static page from Amazon S3, with an error caching TTL of 24 hours.",
+        "D": "Add stale-if-error=86400 to the Cache-Control header, and make sure that the cache policy's maximum TTL is at least 24 hours."
+      },
+      "correct": [
+        "D"
+      ],
+      "choose": 1,
+      "explanation": "With stale-if-error, CloudFront goes on serving the expired copy when the origin is unreachable or returns an error, for the time given. In normal operation, max-age still applies, so changes appear within a minute. CloudFront stops at the maximum TTL if it is shorter, so that value has to allow 24 hours.",
+      "whyWrong": {
+        "A": "Changes would then depend on new invalidation code, and a missed invalidation would show old content for a day.",
+        "B": "This serves old copies while CloudFront fetches a new one, also in normal operation. Visitors could see content that is much older than a minute.",
+        "C": "Visitors would see one generic page instead of the last good copy. The long error TTL would also keep errors after the origin recovers."
+      }
+    },
+    {
+      "id": "d3b-049",
+      "domain": 3,
+      "topic": "EventBridge global endpoints for Regional failover",
+      "question": "Producers in several applications publish custom events to an Amazon EventBridge event bus in us-east-1. The same bus name, rules and idempotent consumers have been deployed in us-west-2. If event ingestion in us-east-1 fails, new events must go to us-west-2 within minutes without a new deployment of the producers. When us-east-1 recovers, ingestion must return there automatically.\n\nWhich solution meets these requirements with the LEAST custom code?",
+      "options": {
+        "A": "Create an EventBridge global endpoint with a Route 53 health check and event replication, and have producers send events to the endpoint.",
+        "B": "Create an EventBridge global endpoint with a Route 53 health check, turn off event replication to save cost, and send events to the endpoint.",
+        "C": "Add a rule in us-east-1 that forwards all events to the bus in us-west-2, and have producers go on sending events to us-east-1.",
+        "D": "Create an event archive in us-east-1, and have an operator replay it to the bus in us-west-2 whenever ingestion fails."
+      },
+      "correct": [
+        "A"
+      ],
+      "choose": 1,
+      "explanation": "A global endpoint sends events to the bus in the primary Region and moves to the secondary Region when its Route 53 health check becomes unhealthy. The producers need one change, to use the endpoint ID in PutEvents. Event replication is required for automatic recovery to the primary Region. It delivers events in both Regions, so consumers must be idempotent.",
+      "whyWrong": {
+        "B": "Failover works, but without event replication the health check must be reset by hand before events return to the primary Region.",
+        "C": "The rule needs us-east-1 to accept the events first. If ingestion there fails, nothing is forwarded.",
+        "D": "An archive only holds events that were accepted in us-east-1, and a replay goes to the bus it came from. This isn't automatic."
+      }
+    },
+    {
+      "id": "d3b-050",
+      "domain": 3,
+      "topic": "ECR images missing in a disaster recovery Region",
+      "question": "A company builds container images into Amazon ECR in us-west-2. Its registry has a replication rule from us-west-2 to us-east-1. To support a new DR Region, an engineer added a rule in the us-east-1 registry settings that replicates to eu-west-1. The company then found that no images pushed to us-west-2 arrive in eu-west-1. Images that are months old and still in use must also be available there.\n\nWhich combination of steps fixes this with the LEAST operational overhead? (Choose TWO.)",
+      "options": {
+        "A": "Add a registry permissions policy in us-east-1 that allows it to pass replicated images on to the registry in eu-west-1.",
+        "B": "Add eu-west-1 as a second destination in the replication configuration of the us-west-2 registry.",
+        "C": "Add a pull through cache rule in eu-west-1 for the us-west-2 registry, so that each image is stored at its first pull.",
+        "D": "Wait for ECR to copy the older images, because a new destination also applies to images that are already in the registry.",
+        "E": "Run an ECR replication backfill in us-west-2 for the eu-west-1 destination after its replication configuration has been updated."
+      },
+      "correct": [
+        "B",
+        "E"
+      ],
+      "choose": 2,
+      "explanation": "ECR doesn't chain replication: an image that arrived in us-east-1 through replication isn't replicated again. The source registry in us-west-2 has to list both destinations. New pushes then reach both Regions. Older images aren't included automatically, but a replication backfill copies the existing images that match the current rules to a chosen destination.",
+      "whyWrong": {
+        "A": "Replication happens only once for each push. No policy makes an already replicated image replicate again.",
+        "C": "Images would be missing until their first pull, and that pull needs us-west-2 to be available. This isn't suitable for DR.",
+        "D": "By default, replication covers only images that are pushed after the configuration is in place."
+      }
+    }
+  ]
+}

@@ -1,0 +1,567 @@
+{
+  "title": "Domain 5 drill B1 – 25 questions",
+  "questions": [
+    {
+      "id": "d5b-001",
+      "domain": 5,
+      "topic": "DynamoDB GSI write back-pressure",
+      "question": "An order service writes to an Amazon DynamoDB table in provisioned mode. The table has 4,000 WCUs and consumes about 1,500. Last week the team added a global secondary index (GSI) with 200 WCUs so that a new dashboard could query orders by status. Since then, PutItem calls on the table fail during busy periods with a ProvisionedThroughputExceededException. The table's ConsumedWriteCapacityUnits metric has not changed. The exception's throttling reason is IndexWriteProvisionedThroughputExceeded.\n\nWhat should a DevOps engineer do to stop the failures?",
+      "options": {
+        "A": "Raise the base table to 8,000 WCUs and turn on auto scaling for it, leaving the index as it is.",
+        "B": "Change the dashboard to use eventually consistent queries against the index, so that its reads use half the capacity and leave more for the writes.",
+        "C": "Raise the write capacity of the GSI to match the write rate of the table, and turn on auto scaling for the index.",
+        "D": "Put an Amazon DynamoDB Accelerator (DAX) cluster in front of the table for the order service's writes."
+      },
+      "correct": [
+        "C"
+      ],
+      "choose": 1,
+      "explanation": "Every write to the table that touches indexed attributes must also be written to the GSI. When a GSI runs out of write capacity, DynamoDB throttles the writes on the base table, even if the table itself has spare capacity. The throttling reason names the index, so the index needs more write capacity, ideally with auto scaling.",
+      "whyWrong": {
+        "A": "The table already has plenty of spare capacity. GSI capacity is set separately in provisioned mode.",
+        "B": "GSI queries are always eventually consistent, and read capacity is separate from write capacity.",
+        "D": "DAX is a write-through cache. Every write still reaches the table and its indexes."
+      }
+    },
+    {
+      "id": "d5b-002",
+      "domain": 5,
+      "topic": "DynamoDB on-demand maximum throughput throttling",
+      "question": "A FinOps team changed several Amazon DynamoDB tables to reduce the risk of surprise bills. The next day, a checkout service began to receive ThrottlingException errors on writes to an on-demand table. Traffic was at a normal level of about 6,000 write request units per second, well below the account's table quota. Keys are evenly distributed. The exception includes the throttling reason TableWriteMaxOnDemandThroughputExceeded.\n\nWhich action fixes the cause of the throttling?",
+      "options": {
+        "A": "Raise or remove the maximum write throughput that is configured on the table, and leave the table in on-demand mode.",
+        "B": "Request an increase of the table-level write throughput quota for the account in the Service Quotas console, then retry the failed writes.",
+        "C": "Add a random suffix to the partition key so that writes spread across more partitions, and update the readers to query all of the suffixes.",
+        "D": "Switch the table to provisioned capacity mode with auto scaling and a target utilization of 70 percent, so that capacity follows the traffic."
+      },
+      "correct": [
+        "A"
+      ],
+      "choose": 1,
+      "explanation": "An on-demand table can have an optional maximum read or write throughput, which is used to limit cost. Requests above it are throttled. The reason TableWriteMaxOnDemandThroughputExceeded points straight at that setting, so it must be raised or removed.",
+      "whyWrong": {
+        "B": "Hitting an account quota gives a different throttling reason, and traffic is well below the quota.",
+        "C": "A hot partition would be reported with a KeyRangeThroughputExceeded reason. The keys are already evenly spread.",
+        "D": "This is a bigger change that brings its own scaling lag. The table is throttling only because of a limit that somebody set."
+      }
+    },
+    {
+      "id": "d5b-003",
+      "domain": 5,
+      "topic": "DynamoDB pre-warming before a launch",
+      "question": "A ticketing company uses an Amazon DynamoDB on-demand table. Normal peak traffic is 3,000 writes per second. When sales open for a popular concert, traffic jumps to about 90,000 writes per second within one minute. At the last sale, many writes were throttled for the first few minutes and then recovered, although keys were well distributed. The account's table-level write quota was already raised to 120,000. The next sale is in five days.\n\nWhich solution prevents the throttling with the LEAST operational effort?",
+      "options": {
+        "A": "Turn on DynamoDB auto scaling for the table with a target utilization of 50 percent, and set the maximum write capacity to 120,000 units.",
+        "B": "Run a script from several EC2 instances an hour before the sale. The script writes 90,000 dummy items per second and then deletes all of them.",
+        "C": "Place an Amazon SQS queue between the web tier and the table, and have a Lambda function with reserved concurrency write the items to DynamoDB.",
+        "D": "Before the sale, increase the table's warm throughput for writes to a value that covers the expected peak, and check that the change has finished before sales open."
+      },
+      "correct": [
+        "D"
+      ],
+      "choose": 1,
+      "explanation": "An on-demand table can serve at once only what it has been warmed up for, and it grows as traffic grows. Setting a higher warm throughput value prepares the table in advance for a known peak. There is a one-time charge for the increase, and no application change is needed.",
+      "whyWrong": {
+        "A": "Auto scaling applies to provisioned mode, and it reacts over minutes. The spike is over a one-minute window.",
+        "B": "Synthetic traffic would throttle too while it ramps up, costs money for every write and delete, and needs tooling to maintain.",
+        "C": "This could smooth writes, but it means redesigning a purchase flow that now gets an immediate answer. It is far more work than one setting."
+      }
+    },
+    {
+      "id": "d5b-004",
+      "domain": 5,
+      "topic": "API Gateway method missing from the deployed stage",
+      "question": "A developer added a GET /invoices/{id} resource and method to an existing Amazon API Gateway REST API in the console. The Test feature in the console returns the correct result from the Lambda function. When clients call the production stage's URL with that path, they get HTTP 403 with the message Missing Authentication Token. The method's authorization type is NONE and no API key is required. The other methods in the same stage work, and the developer made no other changes.\n\nWhat should the DevOps engineer do to fix the error?",
+      "options": {
+        "A": "Change the method's authorization type to AWS_IAM, and have clients sign each request with Signature Version 4 so that a token is present.",
+        "B": "Create a new deployment of the REST API to the production stage, and then call the same URL again.",
+        "C": "Allow apigateway.amazonaws.com to invoke the Lambda function for the new method's ARN.",
+        "D": "Turn on CORS for the new resource, and return the Access-Control-Allow-Origin header from the Lambda function for the domains of the clients."
+      },
+      "correct": [
+        "B"
+      ],
+      "choose": 1,
+      "explanation": "Changes to a REST API don't reach clients until the API is deployed to a stage. The Test feature runs against the current, undeployed configuration, so it works. For a path or method that doesn't exist in the stage, API Gateway returns 403 Missing Authentication Token, although no token is involved.",
+      "whyWrong": {
+        "A": "The method needs no authorization. The message is misleading, and signing wouldn't add the missing method to the stage.",
+        "C": "A missing invoke permission gives a server error from the integration, not this message. The console test also shows that the call works.",
+        "D": "CORS problems appear as errors in a browser. They don't make API Gateway return this message."
+      }
+    },
+    {
+      "id": "d5b-005",
+      "domain": 5,
+      "topic": "Recovering an RDS instance in storage-full state",
+      "question": "A production Amazon RDS for MySQL DB instance has the status storage-full, and the application can't write. The instance has 500 GiB of gp3 storage. Storage autoscaling is off. The data is needed, and the team has found that the growth came from a steady rise in business volume. The engineer must bring the database back quickly and reduce the chance that this happens again.\n\nWhich TWO actions should the engineer take? (Choose TWO.)",
+      "options": {
+        "A": "Modify the DB instance to increase the allocated storage, and apply the change immediately.",
+        "B": "Reboot the DB instance with failover so that the standby, which has its own storage volume, takes over the workload with free space.",
+        "C": "Change the DB instance class to a larger memory-optimized class so that more of the working set is served from the buffer pool.",
+        "D": "Turn on storage autoscaling with a maximum storage threshold well above the new allocated size.",
+        "E": "Create a read replica and move reporting queries to it, so that the primary instance no longer has to hold the reporting tables."
+      },
+      "correct": [
+        "A",
+        "D"
+      ],
+      "choose": 2,
+      "explanation": "A storage-full instance recovers when you modify it to add storage. For steady growth, storage autoscaling then adds space when free storage runs low, up to the maximum threshold you set. The threshold must be well above the current size or autoscaling has no room to act.",
+      "whyWrong": {
+        "B": "The standby is a synchronous copy with the same allocated size and the same data, so it is just as full.",
+        "C": "The instance class sets CPU and memory. It doesn't add storage.",
+        "E": "A read replica copies all the data. It doesn't remove anything from the primary."
+      }
+    },
+    {
+      "id": "d5b-006",
+      "domain": 5,
+      "topic": "Inactive PostgreSQL replication slot filling storage",
+      "question": "FreeStorageSpace on an Amazon RDS for PostgreSQL DB instance falls by 40 GiB a day, but the size of the tables is stable. A DevOps engineer sees that TransactionLogsDiskUsage and OldestReplicationSlotLag have been climbing for a week. A week ago, the team shut down a change data capture tool that used logical replication. The tool won't be used again.\n\nWhat should the engineer do to fix the root cause?",
+      "options": {
+        "A": "Turn on RDS storage autoscaling and set the maximum storage threshold to twice the current allocated storage of the DB instance.",
+        "B": "Find the inactive logical replication slot in the pg_replication_slots view, and drop it with pg_drop_replication_slot so that PostgreSQL can remove the old write-ahead logs.",
+        "C": "Reduce the automated backup retention period to one day so that RDS keeps fewer transaction logs on the instance's volume.",
+        "D": "Run VACUUM FULL on the largest tables during a maintenance window to return the space used by dead rows to the operating system."
+      },
+      "correct": [
+        "B"
+      ],
+      "choose": 1,
+      "explanation": "A replication slot makes PostgreSQL keep all write-ahead logs that its consumer hasn't read. The consumer is gone, so the logs pile up. Dropping the unused slot lets PostgreSQL remove the old logs, and the space is released.",
+      "whyWrong": {
+        "A": "This buys time but logs would keep growing, and allocated storage can't be shrunk afterwards.",
+        "C": "RDS uploads logs for point-in-time recovery to Amazon S3. Retention there doesn't affect logs held by a slot.",
+        "D": "The tables aren't growing. The space is used by write-ahead logs, which VACUUM doesn't remove."
+      }
+    },
+    {
+      "id": "d5b-007",
+      "domain": 5,
+      "topic": "Beanstalk enhanced health showing No Data",
+      "question": "A security team replaced the instance profile of an AWS Elastic Beanstalk web environment with a custom role that has only the permissions that the application code uses. The application still serves requests correctly, and the load balancer's target group shows all targets as healthy. However, the instances in the enhanced health view now show No Data. The environment's service role was not changed.\n\nWhich change restores enhanced health reporting while keeping the custom role?",
+      "options": {
+        "A": "Attach the AWSElasticBeanstalkEnhancedHealth managed policy to the environment's service role, and then rebuild the environment so that the role is reloaded.",
+        "B": "Allow the cloudwatch:PutMetricData action in the custom role, because the enhanced health view is drawn from custom CloudWatch metrics that the instances publish.",
+        "C": "Open an inbound rule in the instances' security group so that the Elastic Beanstalk service can poll the health agent on every instance over HTTPS.",
+        "D": "Allow the elasticbeanstalk:PutInstanceStatistics action in the custom instance profile role, so that the health agent on each instance can report to Elastic Beanstalk again."
+      },
+      "correct": [
+        "D"
+      ],
+      "choose": 1,
+      "explanation": "The health agent on each instance sends its data to Elastic Beanstalk by using the instance profile. That needs elasticbeanstalk:PutInstanceStatistics, which is included in managed policies such as AWSElasticBeanstalkWebTier. The new role removed it.",
+      "whyWrong": {
+        "A": "The service role is unchanged. It lets the service look at resources, but the agent on the instance uses the instance profile.",
+        "B": "The agent reports to Elastic Beanstalk itself. Publishing CloudWatch metrics is an optional extra.",
+        "C": "The agent sends data out to the service. Nothing polls it from outside, and the network wasn't changed."
+      }
+    },
+    {
+      "id": "d5b-008",
+      "domain": 5,
+      "topic": "Ignoring expected 4xx errors in Beanstalk health",
+      "question": "A public API runs on AWS Elastic Beanstalk with enhanced health reporting. Mobile clients often request items that were deleted, so the application returns many HTTP 404 responses by design. The environment regularly turns to Warning or Degraded, and rolling deployments are sometimes marked as failed for this reason. The on-call team still wants real problems, such as 5xx errors and high latency, to affect the environment health.\n\nWhich solution meets these requirements with the LEAST effort?",
+      "options": {
+        "A": "Switch the environment to basic health reporting, and create CloudWatch alarms for 5xx errors and latency on the load balancer to replace what is lost.",
+        "B": "Change the application so that it returns HTTP 200 with an error field in the JSON body for deleted items, and release new versions of the mobile clients.",
+        "C": "Add a ConfigDocument with an enhanced health rule that disables the ApplicationRequests4xx check, and leave the other enhanced health checks as they are.",
+        "D": "Set the deployment policy option IgnoreHealthCheck to true so that the environment no longer responds to the results of any health check."
+      },
+      "correct": [
+        "C"
+      ],
+      "choose": 1,
+      "explanation": "Enhanced health lets you turn off the rule that counts application 4xx responses. You set it in the ConfigDocument option of the aws:elasticbeanstalk:healthreporting:system namespace. All other checks, including 5xx and latency, continue to work.",
+      "whyWrong": {
+        "A": "Basic health loses the detailed checks, and the 5xx and latency signals would no longer affect environment health.",
+        "B": "This breaks the meaning of the API and needs changes to the server and every client.",
+        "D": "This affects how deployments treat health. It would hide real failures, and the environment would still show Warning."
+      }
+    },
+    {
+      "id": "d5b-009",
+      "domain": 5,
+      "topic": "CloudFront 502 from an origin certificate mismatch",
+      "question": "A team put Amazon CloudFront in front of an internet-facing Application Load Balancer (ALB). The origin domain is the ALB's own DNS name, and the origin protocol policy is HTTPS only. The ALB listener has a valid ACM certificate for app.example.com. The distribution forwards no viewer headers to the origin. All requests through CloudFront return HTTP 502, but https://app.example.com worked when it pointed directly to the ALB.\n\nWhich change fixes the errors and keeps traffic to the origin encrypted?",
+      "options": {
+        "A": "Attach an origin request policy that forwards the viewer's Host header, so that the host name in requests to the origin matches the certificate on the ALB listener.",
+        "B": "Request an ACM certificate in us-east-1 for app.example.com, and attach it to the CloudFront distribution as the custom SSL certificate.",
+        "C": "Request an ACM certificate for the ALB's own DNS name, and add it to the ALB listener as an additional certificate next to the present one.",
+        "D": "Increase the origin response timeout and the number of connection attempts, so that the ALB has more time to complete the TLS handshake."
+      },
+      "correct": [
+        "A"
+      ],
+      "choose": 1,
+      "explanation": "With HTTPS to the origin, the certificate must match either the origin domain name or the Host header that CloudFront sends. The certificate covers app.example.com, but CloudFront connects to and asks for the ALB's DNS name. Forwarding the viewer's Host header makes the name match.",
+      "whyWrong": {
+        "B": "That certificate is for connections between viewers and CloudFront. The failure is between CloudFront and the ALB.",
+        "C": "You can't validate ownership of an amazonaws.com name, so ACM can't issue this certificate.",
+        "D": "The handshake is failing because of a name mismatch. A slow origin would give a 504 error."
+      }
+    },
+    {
+      "id": "d5b-010",
+      "domain": 5,
+      "topic": "CloudFront 403 for missing S3 objects",
+      "question": "A single-page application is hosted in a private Amazon S3 bucket behind Amazon CloudFront. The distribution uses origin access control (OAC), and the bucket policy allows the distribution to perform s3:GetObject. The home page and its assets load. When users refresh the browser on a client-side route such as /orders/123, they get HTTP 403 AccessDenied. No object with that key exists in the bucket.\n\nWhich statement explains the error, and which fix makes the routes work?",
+      "options": {
+        "A": "S3 returns 403 for a missing key because the distribution lacks s3:ListBucket. Configure a custom error response that maps 403 to /index.html with status code 200.",
+        "B": "OAC doesn't sign requests for paths without a file extension. Replace OAC with an origin access identity, and update the bucket policy to allow the new identity to read all objects.",
+        "C": "The default root object applies only to the first request in a session. Set it for each client-side route by adding one cache behavior per route.",
+        "D": "The bucket policy doesn't cover nested prefixes. Add the /orders/* prefix to the policy, and invalidate the distribution to remove cached denials."
+      },
+      "correct": [
+        "A"
+      ],
+      "choose": 1,
+      "explanation": "S3 returns 404 for a missing key only if the caller has s3:ListBucket. Otherwise it returns 403, so that it doesn't reveal which keys exist. A custom error response that returns /index.html with status 200 lets the application's own router handle the path.",
+      "whyWrong": {
+        "B": "OAC signs all requests as configured, and an origin access identity is the legacy option. The object would still be missing.",
+        "C": "The default root object applies only to the root URL, and it is a setting of the distribution, not of a cache behavior.",
+        "D": "Assets load with the existing policy. Allowing a prefix doesn't create an object that isn't there."
+      }
+    },
+    {
+      "id": "d5b-011",
+      "domain": 5,
+      "topic": "CloudFront 504 after tightening the origin security group",
+      "question": "An Application Load Balancer (ALB) is the custom origin of an Amazon CloudFront distribution. To stop users from bypassing CloudFront, an engineer replaced the 0.0.0.0/0 inbound rule in the ALB's security group with a list of CloudFront IP ranges copied from an old wiki page. Some users now get HTTP 504 errors from CloudFront, and the errors depend on the user's location. ALB access logs show no entries for the failed requests.\n\nWhich fix has the LEAST ongoing maintenance?",
+      "options": {
+        "A": "Subscribe a Lambda function to the AWS IP address change SNS topic, and have it rewrite the security group rules when CloudFront ranges change.",
+        "B": "Restore the 0.0.0.0/0 rule, and attach an AWS WAF web ACL with an IP set of the wiki page's CloudFront ranges.",
+        "C": "Increase the CloudFront origin connection timeout and attempts, and turn on Origin Shield.",
+        "D": "Replace the CIDR rules with an inbound rule that references the AWS managed prefix list for CloudFront origin-facing servers."
+      },
+      "correct": [
+        "D"
+      ],
+      "choose": 1,
+      "explanation": "CloudFront returns 504 when a security group blocks it from the origin. The copied list is out of date, so only some origin-facing servers can connect. AWS keeps the CloudFront managed prefix list up to date, so one rule that references it stays correct.",
+      "whyWrong": {
+        "A": "This can work, but you would own and maintain code that the managed prefix list makes unnecessary.",
+        "B": "The IP set would be just as out of date, and somebody would still have to maintain it.",
+        "C": "The packets are dropped by the security group. Waiting or retrying for longer won't help."
+      }
+    },
+    {
+      "id": "d5b-012",
+      "domain": 5,
+      "topic": "Route 53 alias failover ignoring a failed ALB",
+      "question": "A company has Route 53 failover alias records for www.example.com. The primary record points to an Application Load Balancer (ALB) in us-east-1. The secondary record points to a static site in Amazon S3. During an outage, every target behind the primary ALB was unhealthy for 30 minutes, but Route 53 kept returning the primary ALB. The primary record has Evaluate Target Health set to No and has no health check attached.\n\nWhich TWO changes would each, on its own, let Route 53 detect such an outage and fail over? (Choose TWO.)",
+      "options": {
+        "A": "Lower the TTL of the primary alias record to 10 seconds so that resolvers ask Route 53 again sooner during an outage.",
+        "B": "Set Evaluate Target Health to Yes on the primary alias record.",
+        "C": "Set Evaluate Target Health to Yes on the secondary alias record so that Route 53 knows the static site is ready to take traffic.",
+        "D": "Turn on cross-zone load balancing for the primary ALB's target groups so that requests reach targets in the healthy zones.",
+        "E": "Create a Route 53 health check that requests an application URL through the ALB, and associate it with the primary record."
+      },
+      "correct": [
+        "B",
+        "E"
+      ],
+      "choose": 2,
+      "explanation": "Route 53 fails over only if it has a health signal for the primary record. For an alias to an ALB, one option is Evaluate Target Health, which uses the health of the ALB's target groups. The other is to attach a health check that tests the application's endpoint.",
+      "whyWrong": {
+        "A": "You can't set a TTL on an alias record to an ALB. A shorter TTL also gives Route 53 no health signal.",
+        "C": "Route 53 considers the secondary only after it decides that the primary is unhealthy, which it can't do here.",
+        "D": "Every target was unhealthy, and this setting sends no signal to Route 53."
+      }
+    },
+    {
+      "id": "d5b-013",
+      "domain": 5,
+      "topic": "Route 53 health checkers blocked by a security group",
+      "question": "A company uses Route 53 failover routing between two Regions. The primary endpoint is an EC2 instance with an Elastic IP address. After a security review, the engineer limited the instance's security group to the CIDR ranges of the company's partners. Partners can use the application, but minutes later Route 53 marked the primary as unhealthy and sent all traffic to the secondary Region.\n\nWhich solution returns traffic to the primary while keeping access as restricted as possible?",
+      "options": {
+        "A": "Invert the health check status in the Route 53 console, so that a failed connection from the checkers counts as healthy.",
+        "B": "Add an inbound rule for the health check port that references the AWS managed prefix list for Route 53 health checks.",
+        "C": "Add an inbound rule that allows 0.0.0.0/0 on the health check port, and rely on the application's login page to keep other users out.",
+        "D": "Add an inbound rule that references the security group of the Route 53 Resolver endpoints in the VPC, because they originate the health checks."
+      },
+      "correct": [
+        "B"
+      ],
+      "choose": 1,
+      "explanation": "Route 53 health checkers connect from public AWS IP addresses. The new rules block them, so the health check fails although partners can connect. AWS provides a managed prefix list for the health checkers that you can reference in the security group.",
+      "whyWrong": {
+        "A": "The check would then report healthy while the server is unreachable, and unhealthy if it became reachable. Failover would be useless.",
+        "C": "This works for the checkers but opens the application to the internet, which the review was meant to stop.",
+        "D": "Resolver endpoints handle DNS queries for the VPC. Health checks come from separate public addresses."
+      }
+    },
+    {
+      "id": "d5b-014",
+      "domain": 5,
+      "topic": "JVM DNS caching after a database failover",
+      "question": "A Java application on Amazon EC2 connects to an Amazon RDS Multi-AZ DB instance through its endpoint name. In a failover test, RDS completed the failover in about 80 seconds. A test script on the same EC2 instance reconnected right away. The Java application, however, kept trying the old IP address until it was restarted an hour later. The connection pool does discard broken connections and opens new ones.\n\nWhat should the DevOps engineer change?",
+      "options": {
+        "A": "Lower the TTL of the RDS endpoint's DNS record to 5 seconds by editing the record in the Amazon Route 53 console for the account.",
+        "B": "Configure the application with the private IP address of the standby as a second host, and have the pool switch to it after three failed attempts.",
+        "C": "Set the JVM security property networkaddress.cache.ttl to a low value, such as 30 seconds or less, so that new connections look up the endpoint's current address.",
+        "D": "Increase the connection pool's maximum size and its connection timeout, so that more attempts are made while the failover is in progress."
+      },
+      "correct": [
+        "C"
+      ],
+      "choose": 1,
+      "explanation": "During failover, RDS changes the DNS record of the endpoint to point to the new primary. Some JVM configurations cache name lookups for a long time or until the JVM restarts. Setting a short networkaddress.cache.ttl makes the application look the name up again.",
+      "whyWrong": {
+        "A": "AWS manages that record and its TTL is already short. The script on the same host shows that DNS had updated.",
+        "B": "The standby's IP address isn't exposed and can change. RDS is meant to be used through its endpoint name.",
+        "D": "More attempts to a cached old address will still fail."
+      }
+    },
+    {
+      "id": "d5b-015",
+      "domain": 5,
+      "topic": "NAT gateway port allocation errors",
+      "question": "Hundreds of containers in private subnets call one third-party API over HTTPS at a single public IP address. Traffic leaves through one public NAT gateway in the Availability Zone. During peaks some calls fail to connect. The CloudWatch metric ErrorPortAllocation for the NAT gateway is above zero, while its bandwidth is far below the limit. The vendor can add new source IP addresses to its allow list.\n\nWhich TWO actions reduce the port allocation errors? (Choose TWO.)",
+      "options": {
+        "A": "Replace the NAT gateway's Elastic IP address with one from a customer-owned address pool, which has a larger range of source ports.",
+        "B": "Add a VPC gateway endpoint for the third-party API, and route the API's address through the endpoint instead of the NAT gateway.",
+        "C": "Associate secondary Elastic IP addresses with the NAT gateway, and give the new addresses to the vendor.",
+        "D": "Raise the TCP idle timeout of the NAT gateway to 60 minutes, so that existing connections are kept open for the next call.",
+        "E": "Change the clients to use HTTP keep-alive and connection pooling, so that they reuse connections to the API."
+      },
+      "correct": [
+        "C",
+        "E"
+      ],
+      "choose": 2,
+      "explanation": "A NAT gateway supports up to 55,000 simultaneous connections for each of its IP addresses to one unique destination (IP, port and protocol). You can raise the limit by adding secondary IP addresses. You can lower the demand by reusing connections instead of opening a new one for each call.",
+      "whyWrong": {
+        "A": "Any IPv4 address has the same number of ports. Where the address comes from makes no difference.",
+        "B": "Gateway endpoints support only Amazon S3 and DynamoDB, not third-party APIs.",
+        "D": "A NAT gateway's idle timeout is fixed at 350 seconds, and holding idle connections for longer would use up more ports."
+      }
+    },
+    {
+      "id": "d5b-016",
+      "domain": 5,
+      "topic": "NAT gateway idle timeout dropping connections",
+      "question": "An application in a private subnet opens a long-lived TCP connection through a NAT gateway to a partner's message broker on the internet. Messages arrive in bursts, with silent gaps of 10 to 20 minutes. After a silent gap, the next send from the application fails with a connection reset. The partner sees no fault on its side. The NAT gateway's IdleTimeoutCount metric rises each time.\n\nWhich solution fixes the problem with the LEAST change?",
+      "options": {
+        "A": "Replace the NAT gateway with a pair of self-managed NAT instances, and set their connection tracking timeout to one hour.",
+        "B": "Add a network ACL rule that allows inbound traffic on ephemeral ports 1024-65535 from the partner's IP address to the private subnet.",
+        "C": "Associate secondary IP addresses with the NAT gateway, so that it has enough ports to keep the partner's connection reserved during the gaps.",
+        "D": "Turn on TCP keepalive on the client side with an interval shorter than 350 seconds, so that the connection never looks idle to the NAT gateway."
+      },
+      "correct": [
+        "D"
+      ],
+      "choose": 1,
+      "explanation": "A NAT gateway drops connections that are idle for 350 seconds or more. It answers later packets with a reset. TCP keepalive probes sent more often than that count as traffic, so the connection stays open.",
+      "whyWrong": {
+        "A": "This can hold idle connections, but it replaces a managed service with servers that the team must patch and make highly available.",
+        "B": "Missing ephemeral port rules would block all replies. Here the connection works until it has been idle.",
+        "C": "Port exhaustion shows up as ErrorPortAllocation. It has nothing to do with the idle timeout."
+      }
+    },
+    {
+      "id": "d5b-017",
+      "domain": 5,
+      "topic": "EKS pod IP exhaustion with custom networking",
+      "question": "An Amazon EKS cluster runs in a VPC with the CIDR 10.20.0.0/22, which is routed to on premises. New pods stay in ContainerCreating with failed to assign an IP address errors, and the node subnets have almost no free addresses. The network team can't provide more routable 10.x ranges. Pods don't need to be reached directly from on premises. The cluster and the VPC must be kept.\n\nWhich TWO actions together give the pods enough addresses? (Choose TWO.)",
+      "options": {
+        "A": "Turn on prefix delegation in the VPC CNI plugin on the existing subnets, so that every node gets /28 blocks and the subnets can support many more pods in total.",
+        "B": "Associate a secondary CIDR such as 100.64.0.0/16 with the VPC, and create a subnet from it in each Availability Zone that the nodes use.",
+        "C": "Expand the VPC's primary CIDR from /22 to /16 and resize the node subnets in place, then restart the aws-node DaemonSet so that it finds the new address space.",
+        "D": "Turn on custom networking in the VPC CNI plugin, create ENIConfig resources for the new subnets, and replace the nodes.",
+        "E": "Move the pods to larger instance types that support more network interfaces, so that each node can hold more secondary IP addresses for its pods."
+      },
+      "correct": [
+        "B",
+        "D"
+      ],
+      "choose": 2,
+      "explanation": "You can add a non-routable secondary CIDR, such as one from 100.64.0.0/10, to the VPC. With VPC CNI custom networking, ENIConfig resources tell the CNI to give pods addresses from the new subnets, while nodes stay in the original subnets. New nodes are needed for the setting to take effect.",
+      "whyWrong": {
+        "A": "Prefixes come from the same full subnets. This raises pods per node, and it can use up addresses even faster.",
+        "C": "You can't resize an existing VPC CIDR block or an existing subnet.",
+        "E": "Bigger nodes have more slots for addresses, but the subnets have no free addresses to put in them."
+      }
+    },
+    {
+      "id": "d5b-018",
+      "domain": 5,
+      "topic": "EKS node pod density limit and prefix delegation",
+      "question": "An Amazon EKS managed node group uses m5.large instances with an EKS optimized Amazon Linux AMI and no custom launch template. Many small pods are Pending with the event Too many pods, while node CPU and memory are below 30 percent. The subnets are new /19 ranges and are almost empty. The company wants to run more pods on each node without changing the instance type.\n\nWhich TWO actions meet this requirement? (Choose TWO.)",
+      "options": {
+        "A": "Set ENABLE_PREFIX_DELEGATION to true in the Amazon VPC CNI plugin configuration.",
+        "B": "Configure the Cluster Autoscaler with a lower scale-down threshold, so that it adds nodes sooner and keeps them for longer when pods are waiting.",
+        "C": "Create a new managed node group after the CNI change, and move the pods to it.",
+        "D": "Lower the CPU and memory requests of the small pods, so that the Kubernetes scheduler can fit more of them on every m5.large node.",
+        "E": "Associate a secondary CIDR with the VPC, and turn on custom networking so that pods get addresses from the new range instead of the node subnets."
+      },
+      "correct": [
+        "A",
+        "C"
+      ],
+      "choose": 2,
+      "explanation": "Without prefixes, the number of pods on a node is limited by its network interfaces and the secondary addresses on each one. Prefix delegation assigns /28 prefixes instead of single addresses, so a Nitro-based node can support many more pods. New nodes pick up a higher max pods value.",
+      "whyWrong": {
+        "B": "This adds more nodes that are mostly empty. The pod limit on each node stays the same.",
+        "D": "CPU and memory aren't the limit. The scheduler is refusing because of the max pods value.",
+        "E": "The subnets have free addresses. Custom networking also stops pods from using the primary interface, which lowers density."
+      }
+    },
+    {
+      "id": "d5b-019",
+      "domain": 5,
+      "topic": "Prefix delegation failing in a fragmented subnet",
+      "question": "A platform team turned on prefix delegation in the Amazon VPC CNI plugin for an existing Amazon EKS cluster. Some new nodes can't get addresses for pods, and the CNI logs show InsufficientCidrBlocks errors. The subnet still shows 900 available IP addresses out of 4,091. It has been used for years by many instances, load balancers and Lambda functions.\n\nWhat is the cause, and what should the team do?",
+      "options": {
+        "A": "The free addresses are fragmented, so no contiguous /28 blocks are left. Use a new subnet, or reserve space for prefixes with a subnet CIDR reservation.",
+        "B": "The node role is missing the permission to assign prefixes. Attach the AmazonEKS_CNI_Policy managed policy to the role, and restart the aws-node DaemonSet on all nodes.",
+        "C": "The VPC has reached its quota for IPv4 CIDR blocks. Request a quota increase in Service Quotas, and then associate another CIDR block so that prefixes can be created.",
+        "D": "The WARM_PREFIX_TARGET value is too low for the node size. Raise it to 10 so that each node asks for more prefixes at launch and always has some in reserve."
+      },
+      "correct": [
+        "A"
+      ],
+      "choose": 1,
+      "explanation": "Each prefix needs a contiguous block of 16 free addresses (/28). In an old subnet, the free addresses are scattered, so there may be no free block. A new subnet, or a subnet CIDR reservation of the prefix type, keeps contiguous space for prefixes.",
+      "whyWrong": {
+        "B": "A missing permission would give an UnauthorizedOperation error, and it would affect every node.",
+        "C": "Prefixes are taken from existing subnets. They don't count as CIDR blocks of the VPC.",
+        "D": "Asking for more prefixes makes the shortage of free blocks worse."
+      }
+    },
+    {
+      "id": "d5b-020",
+      "domain": 5,
+      "topic": "S3 events missing for multipart uploads",
+      "question": "An Amazon S3 bucket sends event notifications to an Amazon SQS queue for the event type s3:ObjectCreated:Put. A processing service reads the queue. Small files uploaded with the AWS CLI are processed, but video files of several gigabytes are never picked up. The large files are in the bucket and are complete. No messages for them appear in the queue or in its dead-letter queue.\n\nWhich change fixes the problem?",
+      "options": {
+        "A": "Raise the maximum message size of the SQS queue, because the notifications for large objects are over the limit and are being rejected.",
+        "B": "Change the event type in the notification configuration to s3:ObjectCreated:*, so that completed multipart uploads also send messages to the queue.",
+        "C": "Turn on S3 Transfer Acceleration for the bucket, so that the large uploads finish before the notification delivery window ends.",
+        "D": "Increase the queue's visibility timeout to several hours, so that messages for large files aren't hidden from the service while it is still processing."
+      },
+      "correct": [
+        "B"
+      ],
+      "choose": 1,
+      "explanation": "The AWS CLI uses multipart upload for large files. Completing such an upload creates the event s3:ObjectCreated:CompleteMultipartUpload, not s3:ObjectCreated:Put. Subscribing to s3:ObjectCreated:* covers every way to create an object.",
+      "whyWrong": {
+        "A": "A notification contains only metadata, such as the bucket, key and size. It is small for any object.",
+        "C": "There is no such delivery window. Transfer Acceleration affects upload speed only.",
+        "D": "The messages never reach the queue, so the visibility timeout doesn't matter."
+      }
+    },
+    {
+      "id": "d5b-021",
+      "domain": 5,
+      "topic": "S3 notification configuration overwritten by a script",
+      "question": "Two teams share an Amazon S3 bucket. Team A's Lambda function is triggered by objects under images/. This week, Team B ran a script that calls the PutBucketNotificationConfiguration API to send events for the logs/ prefix to an SQS queue. Team B's queue works. Since then, Team A's function hasn't been invoked. The function's resource policy and code haven't changed.\n\nWhat happened, and what should the engineer do?",
+      "options": {
+        "A": "A bucket supports one destination type at a time. Move both teams to one SNS topic with two subscriptions.",
+        "B": "The two prefix filters overlap, so S3 uses only the newest rule. Change Team B's filter to a suffix such as .log.",
+        "C": "The API call replaced the whole configuration. Put back both entries in a single configuration, and manage it in one shared template.",
+        "D": "The script removed S3's permission to invoke the function. Run lambda add-permission again with the bucket's ARN as the source, and wait for it to propagate."
+      },
+      "correct": [
+        "C"
+      ],
+      "choose": 1,
+      "explanation": "PutBucketNotificationConfiguration replaces the whole notification configuration of the bucket. Team B's request held only its own queue, so Team A's entry was removed. Each writer must send the full configuration, which is why it should be managed in one place.",
+      "whyWrong": {
+        "A": "A bucket can notify several destination types at once, as long as the filters don't overlap for the same event.",
+        "B": "The prefixes images/ and logs/ don't overlap. S3 also rejects overlapping filters instead of picking one.",
+        "D": "The scenario says that the function's resource policy is unchanged. The notification entry itself is missing."
+      }
+    },
+    {
+      "id": "d5b-022",
+      "domain": 5,
+      "topic": "Service events missing on a custom event bus",
+      "question": "A team wants to be told when Amazon EC2 instances stop. An engineer created a custom EventBridge event bus named ops-bus and added a rule with the pattern {\"source\": [\"aws.ec2\"], \"detail-type\": [\"EC2 Instance State-change Notification\"], \"detail\": {\"state\": [\"stopped\"]}}. The target is an SNS topic whose policy allows EventBridge to publish. Instances have stopped several times, but the rule's MatchedEvents metric has no data. Test events that the team sends to ops-bus with PutEvents do match a second rule.\n\nWhich change makes the rule work with the LEAST effort?",
+      "options": {
+        "A": "Change the resource policy of ops-bus to allow the ec2.amazonaws.com service principal to call events:PutEvents on the bus.",
+        "B": "Turn on a CloudTrail trail for management events, because EC2 state changes reach EventBridge only through CloudTrail.",
+        "C": "Create the rule with the same pattern and target on the default event bus of the account and Region, instead of on ops-bus.",
+        "D": "Remove the detail filter from the pattern, because the state value is nested and can be matched only with an input transformer on the target."
+      },
+      "correct": [
+        "C"
+      ],
+      "choose": 1,
+      "explanation": "AWS services send their events to the default event bus of the account and Region. A rule sees only the events on its own bus, so a rule on ops-bus never sees the EC2 events. The pattern is right, but it belongs on the default bus.",
+      "whyWrong": {
+        "A": "EC2 doesn't choose a bus based on a policy. Its events always go to the default bus.",
+        "B": "EC2 sends state-change events directly to EventBridge. They don't need a trail.",
+        "D": "EventBridge patterns can match nested fields. An input transformer changes the output, not the matching."
+      }
+    },
+    {
+      "id": "d5b-023",
+      "domain": 5,
+      "topic": "EventBridge rule for read-only API calls",
+      "question": "A security team wants an alert each time anyone calls the secretsmanager:GetSecretValue API for one sensitive secret. A CloudTrail trail logs all read and write management events, and the call appears in the CloudTrail logs. An EventBridge rule on the default bus matches the detail-type AWS API Call via CloudTrail with the right eventSource, eventName and secret ID. The rule never triggers. A similar rule for PutSecretValue works.\n\nWhich change makes the rule trigger?",
+      "options": {
+        "A": "Update the state of the present rule from ENABLED to ENABLED_WITH_ALL_CLOUDTRAIL_MANAGEMENT_EVENTS.",
+        "B": "Add a CloudTrail data event selector for Secrets Manager to the trail, because reads of a secret's value are recorded as data events.",
+        "C": "Turn on CloudTrail Insights for the trail, and change the rule's detail-type to match the Insight events for the GetSecretValue API.",
+        "D": "Move the rule to a custom event bus, and give CloudTrail permission to send its read-only events to that bus through a resource policy."
+      },
+      "correct": [
+        "A"
+      ],
+      "choose": 1,
+      "explanation": "A rule in the normal ENABLED state doesn't match read-only management events from CloudTrail. GetSecretValue is a read-only call. Setting the rule's state to ENABLED_WITH_ALL_CLOUDTRAIL_MANAGEMENT_EVENTS makes EventBridge match those events too.",
+      "whyWrong": {
+        "B": "The call is already logged as a management event, as the CloudTrail logs show.",
+        "C": "Insights reports unusual call rates. It doesn't send an event for each call.",
+        "D": "CloudTrail events arrive on the default bus. A resource policy doesn't redirect them."
+      }
+    },
+    {
+      "id": "d5b-024",
+      "domain": 5,
+      "topic": "EventBridge remediation rule causing an infinite loop",
+      "question": "An EventBridge rule matches the CloudTrail event PutBucketPolicy for any Amazon S3 bucket and invokes a Lambda function. The function writes a corrected bucket policy with the PutBucketPolicy API. After release, the function's invocations climbed into the thousands within minutes, although nobody was changing bucket policies. The team must keep the automatic correction for changes made by people and pipelines.\n\nWhich TWO changes would each stop the loop and keep the correction? (Choose TWO.)",
+      "options": {
+        "A": "Add an anything-but condition to the event pattern that excludes events made by the function's execution role.",
+        "B": "Set the function's reserved concurrency to 1, so that only one correction can run at a time and the invocations can't pile up.",
+        "C": "Set the rule target's maximum retry attempts to 0 and add a dead-letter queue, so that EventBridge delivers each event only once.",
+        "D": "Change the function to compare the current policy with the desired policy, and to call the API only if they differ.",
+        "E": "Replace the rule with an EventBridge schedule that disables and enables the rule every few minutes, so that the loop is regularly interrupted."
+      },
+      "correct": [
+        "A",
+        "D"
+      ],
+      "choose": 2,
+      "explanation": "The function's own PutBucketPolicy call creates a new event that matches the rule, so it triggers itself. You can break the loop in the event pattern by leaving out calls made by the function's role. You can also break it in the function by writing only when the policy isn't already correct.",
+      "whyWrong": {
+        "B": "The loop would still run without end, only more slowly, and real corrections would wait behind it.",
+        "C": "These aren't retries. Each invocation succeeds and creates a brand new event.",
+        "E": "The loop would come back each time the rule is on, and changes made while it is off would be missed."
+      }
+    },
+    {
+      "id": "d5b-025",
+      "domain": 5,
+      "topic": "Lambda import error from a CPU architecture mismatch",
+      "question": "To cut cost, a team changed a Python 3.12 AWS Lambda function from x86_64 to arm64. The .zip package is built with pip install on an x86 build server. Each invocation now fails during initialization with Runtime.ImportModuleError, and the log mentions that a shared object file from the cryptography package can't be opened. Functions with only pure Python dependencies were moved without problems.\n\nWhich change fixes the error and keeps the cost saving?",
+      "options": {
+        "A": "Increase the function's memory and timeout settings, so that the larger arm64 libraries have enough time to load in the Init phase.",
+        "B": "Move the packages from the .zip file to a Lambda layer that is marked as compatible with both architectures, and attach the layer to the function.",
+        "C": "Set the PYTHONPATH environment variable to the folder in the package that holds the shared object files, so that the runtime can find them.",
+        "D": "Install the dependencies as arm64 (aarch64) Linux wheels, for example with the pip --platform and --only-binary options, and then redeploy the package."
+      },
+      "correct": [
+        "D"
+      ],
+      "choose": 1,
+      "explanation": "The cryptography package contains compiled binaries. The x86 build server downloaded x86 wheels, which can't load on arm64. The dependencies must be installed for the function's architecture, either with pip's --platform option for aarch64 or by building on arm64.",
+      "whyWrong": {
+        "A": "The library is in the wrong format for the processor. More memory or time won't make it load.",
+        "B": "The compatible architectures setting on a layer is only a label. The x86 binaries inside would still fail.",
+        "C": "The module is found. It can't be loaded, because it was compiled for a different processor."
+      }
+    }
+  ]
+}

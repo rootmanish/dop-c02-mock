@@ -1,0 +1,567 @@
+{
+  "title": "Domain 4 drill B1 – 25 questions",
+  "questions": [
+    {
+      "id": "d4b-001",
+      "domain": 4,
+      "topic": "CloudTrail network activity events for VPC endpoints",
+      "question": "A company has interface and gateway VPC endpoints with endpoint policies that allow only principals from its own organization. The security team wants a record of each Amazon S3 call through the endpoints that the endpoint policy denied, including attempts with credentials from an outside account. The team already logs S3 data events for its own buckets, but calls to buckets in other accounts are not there. The company wants to pay only for the denied calls.\n\nWhich solution meets these requirements?",
+      "options": {
+        "A": "Create an IAM Access Analyzer external access analyzer for the organization, and send its findings for the endpoints to EventBridge.",
+        "B": "Configure network activity events for Amazon S3 on the trail, with an advanced event selector where errorCode equals VpceAccessDenied.",
+        "C": "Extend the S3 data event selector on the trail to all current and future buckets, and filter the log files in Athena for AccessDenied errors.",
+        "D": "Enable VPC Flow Logs for the endpoint subnets with the pkt-dst-aws-service field, and search for REJECT records to Amazon S3."
+      },
+      "correct": [
+        "B"
+      ],
+      "choose": 1,
+      "explanation": "CloudTrail network activity events record AWS API calls that pass through a VPC endpoint and are delivered to the owner of the endpoint. They are off by default and are set for each event source. Filtering on the error code VpceAccessDenied logs only the calls that the endpoint policy denied.",
+      "whyWrong": {
+        "A": "Access Analyzer studies resource policies for possible outside access. It does not log API calls that were denied.",
+        "C": "Data events cover the company's own buckets. They don't show an outside identity's calls to an outside bucket, and all calls would be charged.",
+        "D": "An endpoint policy denies the API request, not the network connection. Flow logs show accepted traffic and no identity."
+      }
+    },
+    {
+      "id": "d4b-002",
+      "domain": 4,
+      "topic": "Metric filter for console sign-in without MFA",
+      "question": "A company sends its CloudTrail events to CloudWatch Logs. An engineer created a metric filter for console sign-ins without MFA with this pattern:\n\n{ ($.eventName = \"ConsoleLogin\") && ($.additionalEventData.MFAUsed != \"Yes\") }\n\nThe alarm fires many times a day. Most alerts come from employees who sign in through a SAML identity provider that enforces MFA itself. Others come from failed sign-in attempts. The security team wants alerts only for IAM users who really signed in without MFA.\n\nWhich change meets this requirement?",
+      "options": {
+        "A": "Add a condition that $.sourceIPAddress is not in the company's office range, so that sign-ins from the corporate network are ignored.",
+        "B": "Raise the alarm threshold to the usual daily number of federated sign-ins, and use a period of 24 hours so that only days with extra sign-ins cause an alert.",
+        "C": "Keep both conditions, and add two more: $.userIdentity.type must be \"IAMUser\" and $.responseElements.ConsoleLogin must be \"Success\".",
+        "D": "Change the second condition to $.additionalEventData.MFAUsed = \"No\", and add a condition that $.errorMessage does not exist in the event."
+      },
+      "correct": [
+        "C"
+      ],
+      "choose": 1,
+      "explanation": "For federated users, MFA happens at the identity provider, so CloudTrail does not show MFAUsed as Yes. Limiting the filter to the IAMUser identity type removes these events. Checking for a Success result removes the failed attempts.",
+      "whyWrong": {
+        "A": "This hides IAM users who sign in from the office without MFA and still alerts on federated users who work elsewhere.",
+        "B": "A single risky sign-in would be hidden in the normal daily number, and alerts would arrive late.",
+        "D": "Federated sign-ins are also recorded with MFAUsed set to No, because AWS does not see the identity provider's MFA. The false alerts continue."
+      }
+    },
+    {
+      "id": "d4b-003",
+      "domain": 4,
+      "topic": "SPICE datasets for Athena-backed dashboards",
+      "question": "A company built an Amazon Quick Sight (formerly QuickSight) dashboard on an Athena table with application access logs. The dataset uses direct query. About 400 managers open the dashboard each morning, and each visit runs several Athena queries that scan the same data. Athena costs are high and visuals load slowly. The managers need data only up to the end of the previous day. The aggregated dataset is about 6 GB.\n\nWhich change lowers the cost and makes the dashboard faster with the LEAST effort?",
+      "options": {
+        "A": "Change the dataset from direct query to SPICE, and schedule one refresh each night after the previous day's data is complete.",
+        "B": "Buy Athena provisioned capacity for the morning hours, and assign the dashboard's workgroup to it so that queries do not wait.",
+        "C": "Keep direct query and convert the log table to Parquet with a daily AWS Glue job, so that each visual scans fewer bytes, and add partitions by day to the new table.",
+        "D": "Load the logs into an Amazon Redshift cluster each night, and change the dataset to a direct query on a materialized view."
+      },
+      "correct": [
+        "A"
+      ],
+      "choose": 1,
+      "explanation": "SPICE is the in-memory store of Quick Sight. After an import, dashboards read from SPICE, so Athena is charged only for the refresh query and not for each visit. A daily refresh matches the need for data up to the previous day.",
+      "whyWrong": {
+        "B": "Reserved capacity adds a fixed cost and still runs the same queries for each visitor.",
+        "C": "This helps, but it needs a new job, and every visit still runs Athena queries on the same data.",
+        "D": "This would be fast, but it adds a data warehouse and a load process for a small dataset."
+      }
+    },
+    {
+      "id": "d4b-004",
+      "domain": 4,
+      "topic": "ALB connection logs for failed TLS handshakes",
+      "question": "A company enabled mutual TLS in verify mode on an Application Load Balancer. Some partner systems now can't connect, and they report only that the connection was closed. The operations team searched the load balancer's access logs in Amazon S3 but found no entries for these partners. The team needs the client IP address, the certificate subject and the reason for each failed handshake.\n\nWhich solution meets these requirements with the LEAST effort?",
+      "options": {
+        "A": "Enable VPC Flow Logs on the load balancer's network interfaces, and look for REJECT records from the partners' IP addresses.",
+        "B": "Enable connection logs on the load balancer with an S3 bucket as destination, and check the tls_verify_status field of the partners' entries.",
+        "C": "Change mutual TLS to passthrough mode, and write code in the targets that checks the certificate and logs the reason for a failure.",
+        "D": "Attach an AWS WAF web ACL to the load balancer with full logging, and search the logs for requests that were blocked."
+      },
+      "correct": [
+        "B"
+      ],
+      "choose": 1,
+      "explanation": "Access logs record HTTP requests, so a connection that fails during the handshake doesn't appear there. Connection logs record each connection attempt with the client IP address, TLS details and client certificate fields. For a failure, tls_verify_status contains an error code. The logs go to an S3 bucket.",
+      "whyWrong": {
+        "A": "The TCP connection is accepted, so flow logs show ACCEPT. They contain no TLS or certificate details.",
+        "C": "This changes the security design and moves the work to the application. The load balancer can already log the reason.",
+        "D": "AWS WAF sees HTTP requests after the TLS handshake. When the handshake fails, there is no request to log."
+      }
+    },
+    {
+      "id": "d4b-005",
+      "domain": 4,
+      "topic": "Trusted Advisor check results in EventBridge",
+      "question": "A company has AWS Enterprise Support and runs all workloads in eu-central-1. It wants a message in an Amazon SNS topic when a Trusted Advisor service limit check changes to WARN or ERROR. An engineer created an EventBridge rule in eu-central-1 for the source aws.trustedadvisor, with an SNS topic as target. Trusted Advisor has reported warnings, but the rule has never matched. The event pattern and the topic policy are correct.\n\nWhat should the engineer do?",
+      "options": {
+        "A": "Create the rule on the default event bus in us-east-1 with an SNS topic there as target, because Trusted Advisor sends its events only to EventBridge in that Region.",
+        "B": "Add a partner event source for Trusted Advisor in eu-central-1, and associate it with a custom event bus that has the same rule.",
+        "C": "Set the rule state to ENABLED_WITH_ALL_CLOUDTRAIL_MANAGEMENT_EVENTS, because check refreshes are recorded by CloudTrail as read-only management events in each Region.",
+        "D": "Create a CloudTrail trail that logs management events in eu-central-1, because Trusted Advisor events reach EventBridge only through CloudTrail."
+      },
+      "correct": [
+        "A"
+      ],
+      "choose": 1,
+      "explanation": "Trusted Advisor is a global service. All of its EventBridge events are sent in US East (N. Virginia). The rule must be created there. Its target can be a topic in us-east-1, or an event bus in another Region. Delivery is best effort.",
+      "whyWrong": {
+        "B": "Partner event sources are for SaaS partners. Trusted Advisor is an AWS service and uses the default event bus.",
+        "C": "This state affects only events that come through CloudTrail. Check refresh notifications are native service events.",
+        "D": "Trusted Advisor sends check results to EventBridge directly. A trail isn't needed."
+      }
+    },
+    {
+      "id": "d4b-006",
+      "domain": 4,
+      "topic": "Batching PutMetricData with value arrays",
+      "question": "A gaming service on Amazon EC2 records about 400 latency samples per second for the same metric and dimensions on each server. Its code calls PutMetricData once for each sample. The API request charge is now the largest part of the CloudWatch bill, and some calls are throttled. The team needs p99 latency at 1-minute resolution and wants to keep using PutMetricData.\n\nWhich change lowers the cost the MOST and still gives a correct p99?",
+      "options": {
+        "A": "Collect samples in memory for each minute, and send one StatisticValues set with the minimum, maximum, sum and sample count, so that each server makes only one API request per minute.",
+        "B": "Collect samples in memory for each minute, and send the different values and how often each occurred with the Values and Counts arrays in a few requests.",
+        "C": "Keep one call for each sample but compress the payload with gzip, and add exponential backoff for calls that are throttled.",
+        "D": "Calculate the average of the samples for each second, and send 60 values per minute as a high-resolution metric with a storage resolution of 1."
+      },
+      "correct": [
+        "B"
+      ],
+      "choose": 1,
+      "explanation": "One PutMetricData request can hold up to 1,000 metrics, and each metric can hold up to 150 different values with their counts. This cuts the number of requests sharply. Unlike a statistic set, the Values and Counts arrays keep the distribution, so percentiles still work.",
+      "whyWrong": {
+        "A": "This uses the fewest requests, but a statistic set does not contain the distribution. CloudWatch can't calculate a useful p99 from it.",
+        "C": "Compression makes a request smaller, but charges depend on the number of requests, which stays the same.",
+        "D": "A p99 of averages is not the p99 of requests. Slow requests are hidden in the averages."
+      }
+    },
+    {
+      "id": "d4b-007",
+      "domain": 4,
+      "topic": "Percentile alarms with low sample counts",
+      "question": "An internal API has an alarm on the p99 of TargetResponseTime with a 5-minute period. During office hours the API gets thousands of requests per period, and the alarm works well. At night there are only 10 to 30 requests per period, and one slow request puts the alarm into ALARM and wakes the on-call engineer. The team wants to keep the p99 alarm for busy hours and stop these false alerts, with the LEAST operational overhead.\n\nWhich solution meets these requirements?",
+      "options": {
+        "A": "Create two EventBridge Scheduler schedules that call DisableAlarmActions each evening and EnableAlarmActions each morning.",
+        "B": "Change the statistic of the alarm from p99 to Average, so that one slow request has less effect on the result at night, and lower the threshold to match the usual average response time.",
+        "C": "Set the alarm to treat missing data as not breaching, so that periods with only a few requests do not count.",
+        "D": "Set EvaluateLowSampleCountPercentile to ignore on the alarm, so that it keeps its current state when there are too few samples for p99."
+      },
+      "correct": [
+        "D"
+      ],
+      "choose": 1,
+      "explanation": "Percentile alarms have a setting for low sample counts. With the value ignore, the alarm keeps its state until there is enough data. For p99, this means fewer than 1,000 samples in the evaluation period. During busy hours the alarm works as before.",
+      "whyWrong": {
+        "A": "This adds resources to manage and also hides real problems at night when there is enough traffic.",
+        "B": "The average hides slow requests during busy hours, which is what the p99 alarm should find.",
+        "C": "Data is not missing at night. Each period has a few samples, so this setting has no effect."
+      }
+    },
+    {
+      "id": "d4b-008",
+      "domain": 4,
+      "topic": "Built-in log router for EKS pods on Fargate",
+      "question": "A company runs all pods of an Amazon EKS cluster on AWS Fargate. On its other clusters, a Fluent Bit DaemonSet sends container logs to CloudWatch Logs. The DaemonSet pods can't run on Fargate. The team wants to send the stdout and stderr logs of all Fargate pods to CloudWatch Logs without adding a sidecar container to each pod.\n\nWhich TWO actions should the team take? (Choose TWO.)",
+      "options": {
+        "A": "Create the aws-observability namespace with its required label, and add a ConfigMap named aws-logging with a CloudWatch output.",
+        "B": "Create an IAM role with CloudWatch Logs permissions and associate it with the service account of every application pod by using EKS Pod Identity.",
+        "C": "Enable the api and scheduler control plane log types on the cluster, so that EKS also sends the output of the pods to CloudWatch Logs.",
+        "D": "Set the Fluent Bit DaemonSet to privileged mode and add a toleration for the Fargate taint, so that one pod is scheduled for each Fargate node.",
+        "E": "Attach an IAM policy that allows writing to CloudWatch Logs to the Fargate pod execution role."
+      },
+      "correct": [
+        "A",
+        "E"
+      ],
+      "choose": 2,
+      "explanation": "EKS on Fargate includes a log router based on Fluent Bit. You configure it with a ConfigMap named aws-logging in the aws-observability namespace, which needs the label aws-observability: enabled. The router uses the Fargate pod execution role, so that role needs permission to write to the destination.",
+      "whyWrong": {
+        "B": "The built-in log router uses the pod execution role, not the application's service account role.",
+        "C": "Control plane logging covers components such as the API server. It never includes the output of application pods.",
+        "D": "Fargate supports neither DaemonSets nor privileged containers."
+      }
+    },
+    {
+      "id": "d4b-009",
+      "domain": 4,
+      "topic": "Basic monitoring limits on short alarm periods",
+      "question": "An Auto Scaling group uses a step scaling policy with a CloudWatch alarm on the CPUUtilization metric of the group. The alarm has a 1-minute period and needs 2 of 2 datapoints. During load spikes, scaling starts late, and between spikes the alarm often shows INSUFFICIENT_DATA. The launch template was written in CloudFormation and has no Monitoring setting. The team wants the alarm to react within a few minutes, with the fewest changes.\n\nWhich solution meets these requirements?",
+      "options": {
+        "A": "Set detailed monitoring to enabled in the launch template, and start an instance refresh so that all instances of the group send metrics every minute.",
+        "B": "Enable group metrics collection on the Auto Scaling group, so that CPUUtilization for the group is published at 1-minute granularity.",
+        "C": "Raise the alarm period to 5 minutes and keep 2 of 2 datapoints, so that each period contains one datapoint from every instance.",
+        "D": "Set the alarm to treat missing data as breaching, so that it goes into ALARM during the minutes that have no datapoint, and add a cooldown to the scaling policy so that the group does not grow too fast."
+      },
+      "correct": [
+        "A"
+      ],
+      "choose": 1,
+      "explanation": "With basic monitoring, EC2 sends CPUUtilization every 5 minutes. An alarm with a 1-minute period then has no data in most periods. Detailed monitoring sends the metric every minute. It is set in the launch template, and only instances launched with the new version use it.",
+      "whyWrong": {
+        "B": "Group metrics cover counts such as desired and in-service instances. They do not change how often EC2 sends CPU data.",
+        "C": "This removes INSUFFICIENT_DATA, but the alarm needs about 10 minutes to react, which is too slow.",
+        "D": "Minutes without data are normal with basic monitoring. The group would scale out all the time, even without load."
+      }
+    },
+    {
+      "id": "d4b-010",
+      "domain": 4,
+      "topic": "Keeping one-minute metrics beyond CloudWatch retention",
+      "question": "An online retailer wants to compare the 1-minute latency and request metrics of this year's sale day with next year's. This year, the team tried to open the 1-minute data of the previous sale and found only one data point per hour. The company wants the full 1-minute detail for selected namespaces for at least 13 months, available for SQL queries, with little operational work.\n\nWhich solution meets these requirements?",
+      "options": {
+        "A": "Create a CloudWatch dashboard with a 1-minute period and a fixed time range for the sale day, and share it so that its data points are saved.",
+        "B": "Set the retention period of the selected metric namespaces to 13 months in the CloudWatch settings, and use Metrics Insights for the SQL queries.",
+        "C": "Create a CloudWatch metric stream for the selected namespaces that delivers through Amazon Data Firehose to Amazon S3, and query the data with Athena.",
+        "D": "Publish the metrics again as high-resolution custom metrics with a storage resolution of 1 second, so that CloudWatch keeps the detail for longer."
+      },
+      "correct": [
+        "C"
+      ],
+      "choose": 1,
+      "explanation": "CloudWatch keeps 1-minute data points for 15 days, 5-minute data points for 63 days and 1-hour data points for 455 days. To keep the full detail, the data must be copied elsewhere while it is still available. A metric stream does this continuously without custom code.",
+      "whyWrong": {
+        "A": "A dashboard doesn't store data points. It reads whatever resolution CloudWatch still has.",
+        "B": "CloudWatch has no setting for metric retention. Older data is always kept only at a lower resolution.",
+        "D": "High-resolution data points are kept for only 3 hours, and then they are rolled up in the same way as other metrics."
+      }
+    },
+    {
+      "id": "d4b-011",
+      "domain": 4,
+      "topic": "Traffic Mirroring to an inspection fleet",
+      "question": "A security team must inspect the full content of packets that enter 30 EC2 application instances on TCP port 8080. Copies of the packets must go to a fleet of intrusion detection appliances in the same VPC. The appliances can read VXLAN traffic and must scale without a change to the application instances. The original traffic must not be delayed or pass through the appliances.\n\nWhich TWO actions should the team take? (Choose TWO.)",
+      "options": {
+        "A": "Put the appliances behind a Network Load Balancer with a UDP listener on port 4789, and create a traffic mirror target for the load balancer.",
+        "B": "Put the appliances behind an Application Load Balancer with an HTTP listener on port 8080, and use it as the target of the mirror session.",
+        "C": "Create a mirror filter for inbound TCP port 8080, and a mirror session for the network interface of each application instance.",
+        "D": "Create Gateway Load Balancer endpoints in the application subnets, and change the route tables so that inbound traffic goes to the appliances first.",
+        "E": "Create a flow log for each application network interface with a custom format that includes the packet payload, and deliver it to the appliances."
+      },
+      "correct": [
+        "A",
+        "C"
+      ],
+      "choose": 2,
+      "explanation": "Traffic Mirroring copies packets from a source network interface and sends them in VXLAN format, on UDP port 4789, to a target. The target can be a load balancer in front of a fleet, so appliances can scale. The filter chooses the traffic, and the session links the source, the filter and the target.",
+      "whyWrong": {
+        "B": "An Application Load Balancer can't be a mirror target. Mirrored packets arrive in VXLAN over UDP.",
+        "D": "This places the appliances in the path of the original traffic, which the requirement rules out.",
+        "E": "Flow logs contain metadata such as addresses, ports and byte counts. No format field includes the payload."
+      }
+    },
+    {
+      "id": "d4b-012",
+      "domain": 4,
+      "topic": "Finding log groups that never expire",
+      "question": "A company wants every CloudWatch Logs log group in an account to have a retention of at most 90 days to control storage cost. An engineer enabled the AWS Config managed rule cw-loggroup-retention-period-check with MinRetentionTime set to 90. Hundreds of log groups with the setting Never expire are shown as compliant. The company wants AWS Config to flag these log groups and correct them automatically.\n\nWhich TWO actions meet these requirements? (Choose TWO.)",
+      "options": {
+        "A": "Attach a service control policy that denies logs:CreateLogGroup unless a retention of 90 days is part of the request.",
+        "B": "Add an automatic remediation action to the rule that uses a Systems Manager Automation runbook to call PutRetentionPolicy with 90 days.",
+        "C": "Change the managed rule from a periodic trigger to a configuration change trigger, so that it evaluates the real retention value of each log group.",
+        "D": "Set the MinRetentionTime parameter of the managed rule to 1, so that log groups with no expiry are treated as longer than allowed.",
+        "E": "Create a custom AWS Config rule with a Lambda function that marks log groups as noncompliant if they never expire or keep data for more than 90 days."
+      },
+      "correct": [
+        "B",
+        "E"
+      ],
+      "choose": 2,
+      "explanation": "The managed rule makes sure that logs are kept long enough. It reports a log group as noncompliant only if the retention is too short, and Never expire counts as compliant. A maximum retention needs a custom rule. A remediation action with an Automation runbook then sets the right value.",
+      "whyWrong": {
+        "A": "CreateLogGroup has no retention parameter, because retention is set in a separate call. Existing log groups would also stay as they are.",
+        "C": "The trigger type isn't the problem. The logic of the rule accepts log groups that never expire.",
+        "D": "The rule checks a minimum retention. It always treats Never expire as compliant, whatever the parameter value is."
+      }
+    },
+    {
+      "id": "d4b-013",
+      "domain": 4,
+      "topic": "S3 server access logs versus data events",
+      "question": "A company has an S3 bucket that gets 6 billion requests a month. The storage team wants to know which prefixes are read and when lifecycle rules expire objects. It also wants to see requests that failed because of invalid credentials. The team analyzes the data once a week with Athena. A delay of several hours is fine, and a small number of missing records is acceptable.\n\nWhich logging option is the MOST cost-effective?",
+      "options": {
+        "A": "Enable S3 Event Notifications for all object events to an Amazon SQS queue, and write the messages to a separate bucket with Lambda.",
+        "B": "Enable S3 server access logging with a separate bucket in the same Region as the destination, and expire old log files there with a lifecycle rule.",
+        "C": "Enable CloudTrail data events for read and write calls on the bucket, and deliver them to a separate bucket for Athena.",
+        "D": "Enable S3 request metrics with a filter for each prefix, and export the metrics from CloudWatch to a separate bucket each week."
+      },
+      "correct": [
+        "B"
+      ],
+      "choose": 1,
+      "explanation": "S3 charges nothing to deliver server access logs to a bucket, so the team pays only for storage. The logs include lifecycle expirations and authentication failures, which CloudTrail does not provide. Delivery is best effort and can take a few hours, which is acceptable here.",
+      "whyWrong": {
+        "A": "Event notifications do not include GET requests, and processing the messages with custom code adds cost and work.",
+        "C": "Data events are charged for each event, which is expensive at this volume. They also do not include lifecycle expirations or failed authentication.",
+        "D": "Request metrics give totals. They have no records for single objects, lifecycle expirations or the reason of a failed request."
+      }
+    },
+    {
+      "id": "d4b-014",
+      "domain": 4,
+      "topic": "Aggregating agent metrics by Auto Scaling group",
+      "question": "An Auto Scaling group replaces its Amazon EC2 instances several times a day. The CloudWatch agent on each instance publishes mem_used_percent with the InstanceId dimension. The operations team wants one standard CloudWatch metric alarm on the average memory usage of the whole group. The alarm must keep working as instances come and go, without anyone editing it. The team doesn't want to run extra code.\n\nWhich solution meets these requirements?",
+      "options": {
+        "A": "Create the alarm on mem_used_percent in the CWAgent namespace and leave out the InstanceId dimension, so that CloudWatch averages all of the instances that report the metric.",
+        "B": "Enable group metrics collection on the Auto Scaling group with 1-minute granularity, and create the alarm on the memory metric in the AWS/AutoScaling namespace.",
+        "C": "Create a metric math alarm that uses a SEARCH expression to find mem_used_percent for every instance in the group, and apply the AVG function to the array that it returns.",
+        "D": "In the agent's metrics section, append the AutoScalingGroupName dimension and set aggregation_dimensions to roll metrics up on AutoScalingGroupName. Alarm on the aggregated metric."
+      },
+      "correct": [
+        "D"
+      ],
+      "choose": 1,
+      "explanation": "append_dimensions adds AutoScalingGroupName to the metrics the agent collects. aggregation_dimensions then publishes a rolled-up metric for each Auto Scaling group. The alarm watches that single metric, so instance replacement does not affect it.",
+      "whyWrong": {
+        "A": "CloudWatch does not aggregate custom metrics across dimensions by itself. A metric without InstanceId does not exist unless it is published.",
+        "B": "Group metrics report instance counts, such as GroupInServiceInstances. They do not include memory usage.",
+        "C": "SEARCH works in graphs and dashboards, but alarms can't be based on a SEARCH expression."
+      }
+    },
+    {
+      "id": "d4b-015",
+      "domain": 4,
+      "topic": "Regional scope of cross-account observability links",
+      "question": "A company set up CloudWatch cross-account observability for 25 source accounts. The monitoring account has a sink in us-east-1, and a StackSet created the links in us-east-1 in all source accounts. The company now starts workloads in eu-west-1 in the same accounts. Engineers in the monitoring account can see metrics, logs and traces from us-east-1, but nothing from eu-west-1.\n\nWhat should a DevOps engineer do to give the monitoring account the same view of eu-west-1?",
+      "options": {
+        "A": "Create a second sink in eu-west-1 in the monitoring account, and extend the StackSet to eu-west-1 so that each source account gets a link to the new sink in that Region.",
+        "B": "Enable the cross-account cross-Region CloudWatch console in all accounts, because it adds logs, metrics and traces from other Regions to the existing sink.",
+        "C": "Edit the existing links so that they share all resource types, because the current links share only data that comes from us-east-1 services.",
+        "D": "Update the policy of the sink in us-east-1 so that it accepts links from eu-west-1, and deploy links in eu-west-1 that use the ARN of the existing sink."
+      },
+      "correct": [
+        "A"
+      ],
+      "choose": 1,
+      "explanation": "Cross-account observability is a Regional feature. The monitoring account can have one sink in each Region, and source accounts create a link to the sink in that same Region. To cover eu-west-1, both the sink and the links must be created there.",
+      "whyWrong": {
+        "B": "This feature helps to view metrics and dashboards across Regions. It does not show logs, and it adds nothing to a sink.",
+        "C": "The resource types decide what is shared, such as metrics or logs. They do not extend a link to another Region.",
+        "D": "Links and sinks work within one Region. A sink policy can't make a sink accept links from another Region."
+      }
+    },
+    {
+      "id": "d4b-016",
+      "domain": 4,
+      "topic": "Verifying network paths with Reachability Analyzer",
+      "question": "A network team manages route tables, security groups, network ACLs and a transit gateway with CloudFormation. Several changes have broken the path from an application instance to a database in another VPC on TCP port 5432. The team wants an automatic check after each change that shows whether the path is open and names the component that blocks it. The check must not send traffic to the database or install software on instances.\n\nWhich solution meets these requirements?",
+      "options": {
+        "A": "Turn on VPC Flow Logs for all subnets, and run a CloudWatch Logs Insights query for REJECT records on port 5432 after each stack update.",
+        "B": "Create a CloudWatch Synthetics canary in the application's VPC that opens a TCP connection to the database on port 5432 after each stack update.",
+        "C": "Create a VPC Reachability Analyzer path from the instance to the database's network interface on TCP 5432, and run an analysis after each stack update.",
+        "D": "Turn on Traffic Mirroring for the instance's network interface, and inspect the TCP handshakes on port 5432 after each stack update."
+      },
+      "correct": [
+        "C"
+      ],
+      "choose": 1,
+      "explanation": "Reachability Analyzer studies the network configuration and sends no packets. If the destination is reachable, it lists each hop. If not, it names the blocking component, such as a security group, a network ACL or a route table. An analysis can be started through the API after each deployment.",
+      "whyWrong": {
+        "A": "Flow logs show only traffic that was really sent. They do not name the rule or route that blocks a path, and missing routes may leave no REJECT record.",
+        "B": "A canary sends real traffic to the database, and a failed connection does not show which component is the cause.",
+        "D": "Mirroring copies real packets to an appliance. It needs live traffic and does not explain which configuration blocks the path."
+      }
+    },
+    {
+      "id": "d4b-017",
+      "domain": 4,
+      "topic": "High-cardinality dimensions in embedded metric format",
+      "question": "A SaaS team publishes metrics from Lambda functions in CloudWatch embedded metric format. After a release, the CloudWatch bill rose from USD 300 to USD 21,000 in a month. The team finds that the release added requestId and customerId to the Dimensions array of the metric definition for ProcessingTime. There are 60,000 customers. Alarms use only the Service dimension, but support engineers sometimes need the values for one request or customer.\n\nWhich change fixes the cost and still meets the needs of support?",
+      "options": {
+        "A": "Move requestId and customerId to a second dimension set in the same metric definition, so that they are not combined with the Service dimension.",
+        "B": "Remove requestId and customerId from the Dimensions array, keep them as plain fields in the log event, and search them with Logs Insights.",
+        "C": "Keep the dimensions, and set the storage resolution of ProcessingTime to 60 seconds so that CloudWatch stores fewer data points for each metric.",
+        "D": "Replace the embedded metric format with PutMetricData calls that use the same dimensions, and send the metrics in batches of 1,000."
+      },
+      "correct": [
+        "B"
+      ],
+      "choose": 1,
+      "explanation": "CloudWatch treats each unique combination of dimension values as a separate custom metric. A request ID as a dimension creates a new metric for every request. In embedded metric format, extra fields can stay in the log event without being dimensions. They can then be searched with Logs Insights.",
+      "whyWrong": {
+        "A": "Each dimension set creates its own metrics. The new set would still create a metric for each request.",
+        "C": "The charge comes from the number of unique metrics. Each combination of dimension values is still a separate metric.",
+        "D": "Batching lowers API requests, but the same number of unique custom metrics is created and charged."
+      }
+    },
+    {
+      "id": "d4b-018",
+      "domain": 4,
+      "topic": "S3 request metrics filtered by prefix",
+      "question": "A mobile app uploads photos to the prefix uploads/ in an Amazon S3 bucket. The same bucket has other prefixes that are used by batch jobs, and these often cause harmless 4xx errors. The operations team wants an alarm within a few minutes when the rate of 4xx errors or the first byte latency for uploads/ is too high. The team already uses CloudWatch alarms and wants no custom code. At present, only the daily storage metrics are visible for the bucket.\n\nWhich solution meets these requirements?",
+      "options": {
+        "A": "Enable S3 Storage Lens advanced metrics with prefix aggregation and CloudWatch publishing, and create alarms on the error metrics for uploads/.",
+        "B": "Create alarms on the 4xxErrors and FirstByteLatency metrics that S3 publishes for each bucket by default, and use metric math to select the uploads/ prefix.",
+        "C": "Create a request metrics configuration on the bucket with a filter for the uploads/ prefix, and create alarms on the metrics for that filter.",
+        "D": "Enable S3 server access logging, and run a scheduled Athena query every few minutes that calculates the error rate and the latency for the prefix."
+      },
+      "correct": [
+        "C"
+      ],
+      "choose": 1,
+      "explanation": "S3 request metrics are sent to CloudWatch at 1-minute intervals after they are enabled with a metrics configuration. A filter can limit them to a prefix, an object tag or an access point. Standard CloudWatch alarms can then watch 4xxErrors and FirstByteLatency for uploads/ only.",
+      "whyWrong": {
+        "A": "Storage Lens metrics are published once a day, and prefix-level metrics are not sent to CloudWatch.",
+        "B": "S3 publishes only daily storage metrics by default. Request metrics must be enabled, and metric math can't split a metric by prefix.",
+        "D": "Server access logs can take a few hours to arrive, so the alarm would be far too late. Publishing the result would also need custom code."
+      }
+    },
+    {
+      "id": "d4b-019",
+      "domain": 4,
+      "topic": "Alarm on root user activity",
+      "question": "A company has one AWS account with workloads in eu-west-1 only. Its security standard requires an email within minutes of any use of the root user, including console sign-in. The account has a single-Region CloudTrail trail in eu-west-1 that delivers only to Amazon S3. A test sign-in as root created no entry in the trail's bucket.\n\nWhich TWO actions should a DevOps engineer take? (Choose TWO.)",
+      "options": {
+        "A": "Enable S3 event notifications on the trail's bucket so that Amazon SNS sends an email whenever a new log file from the root user arrives.",
+        "B": "Convert the trail to a multi-Region trail, and configure it to send events to a CloudWatch Logs log group.",
+        "C": "Create a metric filter on the CloudTrail event history for ConsoleLogin events, and connect it to a CloudWatch alarm with an email action.",
+        "D": "Create a metric filter on the log group for userIdentity.type Root that excludes AWS service events, and an alarm on the metric that notifies an Amazon SNS topic.",
+        "E": "Enable the AWS Config managed rule root-account-mfa-enabled, and send its compliance changes to an Amazon SNS topic."
+      },
+      "correct": [
+        "B",
+        "D"
+      ],
+      "choose": 2,
+      "explanation": "Root sign-in events are recorded in a US Region such as us-east-1, not in eu-west-1, so a multi-Region trail is needed. Sending the trail to CloudWatch Logs allows a metric filter on root activity. The alarm on that metric sends the email.",
+      "whyWrong": {
+        "A": "A notification is sent for every log file. S3 can't look inside the file to see whether it has root activity.",
+        "C": "Event history is a searchable 90-day view of events. Metric filters can be created only on CloudWatch Logs log groups.",
+        "E": "This rule checks whether the root user has MFA. It does not detect that the root user was used."
+      }
+    },
+    {
+      "id": "d4b-020",
+      "domain": 4,
+      "topic": "Compute Optimizer memory and look-back settings",
+      "question": "A company uses AWS Compute Optimizer to rightsize 400 Amazon EC2 Linux instances. Two problems were found. Some recommendations suggest instance types with too little memory, because memory usage isn't considered. Other recommendations are too small for batch servers that are busy only during the closing days of each quarter. The company wants better recommendations and does not use a third-party observability product.\n\nWhich TWO actions should a DevOps engineer take? (Choose TWO.)",
+      "options": {
+        "A": "Extend the retention of the CPUUtilization metric to 6 months in CloudWatch, so that Compute Optimizer reads the whole period.",
+        "B": "Export the recommendations to Amazon S3 each month, and use Athena to remove instance types with less memory than the current one.",
+        "C": "Enable detailed monitoring on all instances, so that Amazon EC2 sends memory usage to CloudWatch at 1-minute intervals.",
+        "D": "Activate the enhanced infrastructure metrics preference, so that up to 93 days of metrics are analyzed.",
+        "E": "Install the CloudWatch agent on the instances and publish mem_used_percent in the CWAgent namespace."
+      },
+      "correct": [
+        "D",
+        "E"
+      ],
+      "choose": 2,
+      "explanation": "Compute Optimizer uses memory data only if it is available, for example from the CloudWatch agent. By default it looks at the last 14 days. The paid enhanced infrastructure metrics preference extends this to up to 93 days, which includes a quarter end.",
+      "whyWrong": {
+        "A": "Metric retention in CloudWatch can't be configured. The look-back period is set in Compute Optimizer.",
+        "B": "Filtering the results by hand does not add memory usage or a longer history to the analysis.",
+        "C": "Detailed monitoring raises the frequency of the default EC2 metrics. Memory usage isn't one of them."
+      }
+    },
+    {
+      "id": "d4b-021",
+      "domain": 4,
+      "topic": "Preventing log recursion in account-level subscriptions",
+      "question": "A DevOps engineer creates an account-level subscription filter policy that sends all CloudWatch Logs log groups in an account to a Kinesis data stream. A consumer on Amazon ECS reads the stream and writes a line to its own log group, /ecs/log-forwarder, for each batch. Within an hour, log ingestion in the account grows to 50 times the normal rate, although application traffic hasn't changed. All other log groups must still be forwarded, including new ones.\n\nWhat should the engineer do?",
+      "options": {
+        "A": "Replace the account policy with a subscription filter on each application log group, and add a filter whenever a new log group is created.",
+        "B": "Add more shards to the Kinesis data stream and more ECS tasks, so that the consumer can process the extra log events without delay.",
+        "C": "Set the retention of /ecs/log-forwarder to 1 day, so that its events are deleted before the subscription filter sends them again.",
+        "D": "Update the account-level subscription filter policy with a selection criteria that excludes the /ecs/log-forwarder log group."
+      },
+      "correct": [
+        "D"
+      ],
+      "choose": 1,
+      "explanation": "The consumer's own logs are forwarded to the stream, which causes more logs and creates an endless loop. The account-level policy accepts a selection criteria that leaves out named log groups. Log groups that are part of the delivery path should be excluded.",
+      "whyWrong": {
+        "A": "This stops the loop, but every new log group needs extra work. The account policy already covers new log groups.",
+        "B": "More capacity lets the loop run faster. The consumer still creates new log events for every batch that it reads.",
+        "C": "Subscription filters forward events when they arrive. Retention removes them much later, so the loop continues."
+      }
+    },
+    {
+      "id": "d4b-022",
+      "domain": 4,
+      "topic": "Execution logging for Express Workflows",
+      "question": "A team deploys an AWS Step Functions Express Workflow with CloudFormation. It handles 3 million IoT events per hour. Some executions fail, but the engineers can't find an execution history, and calls to GetExecutionHistory return an error. They need to see each state's input and output for failed executions. Changing to a Standard Workflow would cost too much.\n\nWhich TWO actions should a DevOps engineer take in the template? (Choose TWO.)",
+      "options": {
+        "A": "Enable AWS X-Ray tracing on the state machine, and read the input and output of each state from the trace segments.",
+        "B": "Set the TracingConfiguration and a 90-day history retention on the state machine, so that Step Functions keeps the execution events.",
+        "C": "Add a logging configuration to the state machine with a CloudWatch Logs log group, level ALL and execution data included.",
+        "D": "Add a Catch block to every state that calls GetExecutionHistory and writes the result to a log group.",
+        "E": "Add the CloudWatch Logs log delivery permissions to the state machine's IAM role."
+      },
+      "correct": [
+        "C",
+        "E"
+      ],
+      "choose": 2,
+      "explanation": "Express Workflows do not keep execution history in Step Functions. The history is available only if logging to CloudWatch Logs is set up. With CloudFormation, logging is off by default, and the role needs log delivery permissions. The includeExecutionData option adds the input and output of the states.",
+      "whyWrong": {
+        "A": "X-Ray shows timing and errors for the steps. It does not record the full input and output of each state.",
+        "B": "Step Functions has no history retention setting for Express Workflows, because it doesn't store their history.",
+        "D": "GetExecutionHistory is not available for Express Workflows, so the call fails inside the Catch block too."
+      }
+    },
+    {
+      "id": "d4b-023",
+      "domain": 4,
+      "topic": "ECS log driver mode for audit logs",
+      "question": "A bank runs a service on Amazon ECS with an audit container and several web containers in each task. All containers use the awslogs log driver with no mode option. During a short CloudWatch Logs disruption, some audit lines were lost, although the tasks kept running. The bank requires that the audit container stops making progress rather than lose a line because the log buffer is full. The web containers must stay responsive even if logs can't be sent.\n\nWhich change meets these requirements?",
+      "options": {
+        "A": "Mark the audit container as essential and add a health check that calls the CloudWatch Logs endpoint, so that ECS replaces the task when logs can't be delivered.",
+        "B": "Set the defaultLogDriverMode account setting to blocking in the Region, and then force a new deployment of the service.",
+        "C": "Set the mode option to blocking in the logConfiguration options of the audit container only, and register a new task definition revision for the service.",
+        "D": "Set mode to non-blocking and max-buffer-size to a much larger value in the logConfiguration of the audit container, register a new task definition revision, and leave the web containers as they are."
+      },
+      "correct": [
+        "C"
+      ],
+      "choose": 1,
+      "explanation": "Since June 2025, Amazon ECS uses non-blocking mode when no mode is set. Logs wait in a memory buffer, and new lines are lost when it is full. Blocking mode makes the container wait instead. Setting it on one container protects the audit logs and keeps the web containers responsive.",
+      "whyWrong": {
+        "A": "Replacing the task loses the lines that are in the memory buffer, and it also stops the web containers.",
+        "B": "This changes the default for every container without a mode, so the web containers would also stop responding when logs can't be sent.",
+        "D": "A bigger buffer makes loss less likely, but logs are still dropped when it fills up."
+      }
+    },
+    {
+      "id": "d4b-024",
+      "domain": 4,
+      "topic": "Storage Lens alerts on incomplete multipart uploads",
+      "question": "A company has 900 Amazon S3 buckets in 45 accounts in AWS Organizations. An audit found 200 TB of incomplete multipart uploads in buckets with no lifecycle rule. The cloud team wants to see this waste for all accounts in one place and get an automatic notification when the total grows above a limit. The team does not want to write or run its own inventory process.\n\nWhich solution meets these requirements?",
+      "options": {
+        "A": "Create an organization-level S3 Storage Lens dashboard with free metrics only, and create alarms on the incomplete multipart upload bytes metric in CloudWatch.",
+        "B": "Create a CloudWatch alarm on the BucketSizeBytes metric of each bucket, and compare it with the total size of the objects that a list operation returns.",
+        "C": "Enable S3 Inventory on all 900 buckets with a daily report to a central bucket, and use Athena to total the size of incomplete multipart uploads.",
+        "D": "Create an organization-level S3 Storage Lens dashboard with the advanced tier and CloudWatch publishing, and create alarms on the incomplete multipart upload bytes metric."
+      },
+      "correct": [
+        "D"
+      ],
+      "choose": 1,
+      "explanation": "S3 Storage Lens can cover a whole organization and reports incomplete multipart upload bytes. With the advanced tier, the metrics can be published to CloudWatch once a day in the account that owns the dashboard. Standard alarms can then send the notification.",
+      "whyWrong": {
+        "A": "The metric is part of the free tier in the dashboard, but publishing Storage Lens metrics to CloudWatch requires the advanced tier.",
+        "B": "This needs an alarm and a listing for each of the 900 buckets, and BucketSizeBytes doesn't show the waste on its own.",
+        "C": "S3 Inventory lists objects, not the parts of incomplete uploads. The team would also have to run its own reporting process."
+      }
+    },
+    {
+      "id": "d4b-025",
+      "domain": 4,
+      "topic": "EKS audit logs for Kubernetes API changes",
+      "question": "A deployment named checkout was deleted from a production Amazon EKS cluster, and nobody knows who did it. Twenty engineers and two CI systems have kubectl access through IAM roles. AWS CloudTrail is enabled, but it shows no record of the deletion. Control plane logging has never been turned on. The company wants to be able to identify which user deleted or changed a Kubernetes object in future, and wants to pay only for the logs that it needs.\n\nWhat should a DevOps engineer do?",
+      "options": {
+        "A": "Enable the audit control plane log type on the cluster, and query the kube-apiserver-audit log streams with CloudWatch Logs Insights.",
+        "B": "Turn on AWS Config recording for the AWS::EKS::Cluster resource type, and use the configuration timeline to see who changed the deployment.",
+        "C": "Enable the controllerManager and scheduler control plane log types, and search the two log streams for the name of the deleted deployment.",
+        "D": "Add a CloudTrail data event selector for the EKS cluster, so that each kubectl request is recorded with the IAM role that made it."
+      },
+      "correct": [
+        "A"
+      ],
+      "choose": 1,
+      "explanation": "Kubernetes audit logs record the user, verb and object for requests to the cluster's API server. EKS sends no control plane logs by default, and each type is enabled separately. Enabling only the audit type meets the need at the lowest cost, but it does not recover past events.",
+      "whyWrong": {
+        "B": "AWS Config records the settings of the cluster itself. It doesn't track objects inside Kubernetes.",
+        "C": "These logs show what the control loops and the scheduler did. They do not record which user sent an API request.",
+        "D": "kubectl talks to the Kubernetes API server, not to the EKS service API. CloudTrail does not record deletions of Kubernetes objects."
+      }
+    }
+  ]
+}

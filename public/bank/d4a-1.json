@@ -29,9 +29,9 @@
       "topic": "CloudWatch Logs Infrequent Access log class",
       "question": "A company sends two kinds of logs to Amazon CloudWatch Logs:\n\n- Application logs. Metric filters on these logs drive CloudWatch alarms for error counts.\n- Compliance debug logs, about 4 TB each month. They are only queried a few times a year with CloudWatch Logs Insights during audits.\n\nBoth currently go to Standard log groups. The company wants to cut ingestion cost as much as possible without losing any current capability.\n\nWhich TWO actions should a DevOps engineer take? (Choose TWO.)",
       "options": {
-        "A": "Create a new log group with the Infrequent Access log class and send the compliance debug logs to it.",
-        "B": "Change the log class of the existing compliance log group from Standard to Infrequent Access with the PutLogGroupClass API.",
-        "C": "Move the application logs to an Infrequent Access log group as well and keep the existing metric filters attached.",
+        "A": "Create a new log group with the Essentials (formerly Infrequent Access) log class and send the compliance debug logs to it.",
+        "B": "Change the log class of the existing compliance log group from Standard to Essentials (formerly Infrequent Access) with the PutLogGroupClass API.",
+        "C": "Move the application logs to an Essentials (formerly Infrequent Access) log group as well and keep the existing metric filters attached.",
         "D": "Keep the application logs in a Standard log group so the metric filters and alarms continue to work.",
         "E": "Turn off ingestion for the compliance logs and instead write them to the instance store, then copy them to Amazon S3 Glacier Deep Archive once a year before the audit."
       },
@@ -40,10 +40,10 @@
         "D"
       ],
       "choose": 2,
-      "explanation": "The Infrequent Access log class has a lower ingestion price and still supports Logs Insights queries, which is all the compliance logs need. It does not support metric filters, so the application logs must stay in a Standard log group. The log class is set when a log group is created and can't be changed later.",
+      "explanation": "The Essentials log class (formerly called Infrequent Access) has a lower ingestion price and still supports Logs Insights queries, which is all the compliance logs need. It does not support metric filters, so the application logs must stay in a Standard log group. The log class is set when a log group is created and can't be changed later.",
       "whyWrong": {
         "B": "A log group's class can't be changed after creation. You must create a new log group and point the logs at it.",
-        "C": "Infrequent Access log groups don't support metric filters, so the error alarms would stop working.",
+        "C": "Essentials log groups don't support metric filters, so the error alarms would stop working.",
         "E": "Instance store is lost when an instance stops or fails, and the logs could not be queried with Logs Insights. This loses a capability the company needs."
       }
     },
@@ -122,7 +122,7 @@
         "A": "Set the retention policy of each log group to 90 days, after first exporting the existing older data to Amazon S3.",
         "B": "Schedule a daily CreateExportTask for every log group with Amazon EventBridge Scheduler and a Lambda function that loops through the groups and waits for each task to finish.",
         "C": "Add a subscription filter on each log group that sends events to an Amazon Data Firehose stream delivering to an S3 bucket with a lifecycle rule that moves objects to S3 Glacier Deep Archive.",
-        "D": "Change the log groups to the Infrequent Access log class so that storage is billed at the archive rate after 90 days.",
+        "D": "Change the log groups to the Essentials (formerly Infrequent Access) log class so that storage is billed at the archive rate after 90 days.",
         "E": "Keep the Never Expire retention and turn on CloudWatch Logs automatic tiering, which moves events older than 90 days to an archive tier."
       },
       "correct": [
@@ -133,7 +133,7 @@
       "explanation": "A subscription filter to Firehose continuously copies new events into S3, and an S3 lifecycle rule moves them to Glacier Deep Archive for cheap 7-year storage. A 90-day retention policy then keeps CloudWatch storage small while meeting the searchable window. Export the historical data once before shortening retention, so nothing is lost.",
       "whyWrong": {
         "B": "Export tasks run one at a time per account and can be slow. A custom daily scheduler is more work and less reliable than a streaming subscription.",
-        "D": "A log group's class can't be changed after creation, and Infrequent Access lowers ingestion price, not storage to archive rates.",
+        "D": "A log group's class can't be changed after creation, and Essentials (formerly Infrequent Access) lowers ingestion price, not storage to archive rates.",
         "E": "CloudWatch Logs has no automatic archive tier. Never Expire keeps storage cost growing."
       }
     },
@@ -495,7 +495,7 @@
       "id": "d4a-023",
       "domain": 4,
       "topic": "CloudTrail Lake organization event data store",
-      "question": "A security team must answer ad hoc questions such as 'which IAM principals in any account in our organization called kms:ScheduleKeyDeletion in the last 5 years?' Today they download CloudTrail logs from S3 and grep them, which takes days. They want to run SQL across all accounts and keep 7 years of events, with no servers, crawlers or table definitions to maintain.\n\nWhat should a DevOps engineer do?",
+      "question": "A security team must answer ad hoc questions such as 'which IAM principals in any account in our organization called kms:ScheduleKeyDeletion in the last 5 years?' Today they download CloudTrail logs from S3 and grep them, which takes days. The organization's accounts have had CloudTrail Lake, AWS Glue and Amazon Athena in use since 2024. They want to run SQL across all accounts and keep 7 years of events, with no servers, crawlers or table definitions to maintain.\n\nWhat should a DevOps engineer do?",
       "options": {
         "A": "Create a CloudTrail Lake organization event data store from the management account or a delegated administrator, set the retention to 7 years, and import the existing trail logs from S3.",
         "B": "Create an AWS Glue crawler on the organization trail's S3 bucket, run it daily, and query the table with Amazon Athena.",
@@ -506,10 +506,10 @@
         "A"
       ],
       "choose": 1,
-      "explanation": "CloudTrail Lake stores events in an immutable event data store that you query with SQL. An organization event data store collects events from all member accounts, retention can be set for many years, and existing trail logs can be imported. There's nothing to crawl or maintain.",
+      "explanation": "CloudTrail Lake stores events in an immutable event data store that you query with SQL. An organization event data store collects events from all member accounts, retention can be set for many years, and existing trail logs can be imported. There's nothing to crawl or maintain. CloudTrail Lake closed to new customers on 31 May 2026, but existing customers can keep using it.",
       "whyWrong": {
         "B": "This works but needs crawlers, table definitions and partition upkeep, which the team wants to avoid.",
-        "C": "Logs Insights is not SQL, and keeping 7 years of all events in CloudWatch Logs Standard storage is expensive.",
+        "C": "Logs Insights can run SQL, but streaming only covers new events, so the past 5 years would be missing. Keeping 7 years of all events in CloudWatch Logs is also expensive.",
         "D": "This adds a data warehouse and a nightly load job to build and run."
       }
     },

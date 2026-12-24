@@ -1,0 +1,567 @@
+{
+  "title": "Domain 1 drill C1 – 25 questions",
+  "questions": [
+    {
+      "id": "d1c-001",
+      "domain": 1,
+      "topic": "Several public registries behind one CodeArtifact repository",
+      "question": "A team's builds use npm packages and Python packages. All packages must come from AWS CodeArtifact, and the company wants each build to use one repository named team-repo for both formats. Public packages should be fetched from npmjs and PyPI on first use and kept for later builds.\n\nAn engineer added an external connection to npmjs directly to team-repo. The command to add a second external connection, to PyPI, fails. The company expects to add Maven Central later, and it wants to avoid scripts that copy packages.\n\nWhich TWO actions meet these requirements? (Choose TWO.)",
+      "options": {
+        "A": "Create one repository for each public source, such as npm-store and pypi-store, and give each one a single external connection.",
+        "B": "Request a quota increase for the number of external connections, and then add PyPI and Maven Central to team-repo.",
+        "C": "Create a separate CodeArtifact domain for each package format, and add the repositories of the other domains as upstreams of team-repo.",
+        "D": "Remove the external connection from team-repo, and add npm-store and pypi-store to it as upstream repositories.",
+        "E": "Run a scheduled job that downloads the Python packages from PyPI and publishes them to team-repo with twine."
+      },
+      "correct": [
+        "A",
+        "D"
+      ],
+      "choose": 2,
+      "explanation": "A repository can have only one external connection, but it can have several upstream repositories, and it can hold packages of different formats. With one store repository for each public source, builds use only team-repo and still reach all sources. Maven Central can be added later as another upstream.",
+      "whyWrong": {
+        "B": "A CodeArtifact repository can have only one external connection. The supported design is to use upstream repositories.",
+        "C": "Upstream repositories must be in the same domain. A repository can also hold several formats, so more domains aren't needed.",
+        "E": "This is a copy script, which the company wants to avoid. A package that is needed for the first time would also be missing until the job ran."
+      }
+    },
+    {
+      "id": "d1c-002",
+      "domain": 1,
+      "topic": "Image Builder test phase on a fresh instance",
+      "question": "An EC2 Image Builder pipeline builds an AMI for a web tier. A component installs the application and then checks in its validate phase that the web service answers on port 443. The check always passes. After a recent build, however, instances launched from the new AMI had no running web service, because the service was started by the component but was never enabled to start at boot.\n\nThe company wants the pipeline to catch this type of problem before the AMI is distributed.\n\nWhich change meets this requirement with the LEAST effort?",
+      "options": {
+        "A": "Add a reboot step to the user data of the launch template of the web tier's Auto Scaling group, and keep the port check in the validate phase.",
+        "B": "Move the port check to the test phase of a component in the recipe, so that it runs on a new instance that Image Builder launches from the created image.",
+        "C": "Repeat the port check at the end of the build phase, and again in the validate phase after a delay of five minutes, to give the service more time to fail.",
+        "D": "Send the pipeline's completion event to a Lambda function that launches an instance from the AMI, checks the port, and deregisters the AMI if the check fails."
+      },
+      "correct": [
+        "B"
+      ],
+      "choose": 1,
+      "explanation": "The build and validate phases run on the build instance before the image is created. The test phase runs in the test stage on a new instance launched from the image, so it shows what happens after a real boot. A failed test stops the pipeline before distribution.",
+      "whyWrong": {
+        "A": "This changes the production instances instead of the pipeline. A faulty AMI would still be distributed.",
+        "C": "Both phases run on the build instance, where the component has already started the service. The check would still pass.",
+        "D": "It rebuilds by hand what the test stage does already, and it runs only after the AMI has been distributed."
+      }
+    },
+    {
+      "id": "d1c-003",
+      "domain": 1,
+      "topic": "Package groups that limit where public packages enter",
+      "question": "A company has one AWS CodeArtifact domain with 45 repositories. A central team maintains the repository npm-store, which has an external connection to the public npm registry. Every public npm package must enter the domain through npm-store, where it is checked for license problems. Other repositories use npm-store as an upstream.\n\nRepository administrators in the teams have started to add their own external connections, and unchecked packages now enter through them. The rule must hold for all npm packages, including ones that nobody has used yet, and for repositories that are created later.\n\nWhich solution meets these requirements with the LEAST operational overhead?",
+      "options": {
+        "A": "Run an AWS Lambda function on a schedule that lists all repositories in the domain and removes every external connection that isn't on npm-store.",
+        "B": "Set the origin controls of each npm package in the 44 other repositories to block upstream sources, and repeat this for new packages.",
+        "C": "Create a second domain for the central team, move npm-store to it, and let the 45 repositories use it as an upstream across domains.",
+        "D": "Create a package group with the pattern /npm/* and set EXTERNAL_UPSTREAM to ALLOW_SPECIFIC_REPOSITORIES, with npm-store as the only allowed repository."
+      },
+      "correct": [
+        "D"
+      ],
+      "choose": 1,
+      "explanation": "Package group origin controls apply to all packages that match a pattern, across the whole domain. With ALLOW_SPECIFIC_REPOSITORIES, only the listed repository can ingest package versions from a public source, even if another repository has an external connection. Other repositories still get packages from npm-store as an internal upstream.",
+      "whyWrong": {
+        "A": "This needs custom code, and packages can enter through a new connection until the next run.",
+        "B": "It must be repeated for each package and repository. It would also stop the teams from getting packages from npm-store.",
+        "C": "Upstream repositories must be in the same domain. The move also wouldn't stop teams from adding external connections."
+      }
+    },
+    {
+      "id": "d1c-004",
+      "domain": 1,
+      "topic": "OIDC federation from a private GitLab instance",
+      "question": "A company runs GitLab self-managed in its data center. The instance can't be reached from the internet, and the security team won't change that. CI jobs use long-lived IAM access keys that the company wants to remove.\n\nAn engineer created an IAM OIDC identity provider for the GitLab URL and an IAM role. The jobs request an ID token and call AssumeRoleWithWebIdentity. The call fails with \"InvalidIdentityToken: Couldn't retrieve verification key from your identity provider\". The runners can reach AWS STS.\n\nWhich solution allows OIDC federation and keeps the GitLab instance private?",
+      "options": {
+        "A": "Host the OpenID configuration document and the public signing keys at a public HTTPS location with tightly restricted write access, and use that location as the issuer in GitLab and in the IAM provider.",
+        "B": "Create an interface VPC endpoint for AWS STS and route the runners' calls to it over AWS Direct Connect, so that STS can reach the GitLab instance through the private connection.",
+        "C": "Add the thumbprint of the GitLab server's TLS certificate and of the company's private CA to the IAM OIDC identity provider, so that STS can trust the tokens without fetching keys.",
+        "D": "Store the GitLab private signing key in AWS Secrets Manager and refer to the secret in the trust policy of the role, so that STS can verify the signature of each token locally."
+      },
+      "correct": [
+        "A"
+      ],
+      "choose": 1,
+      "explanation": "To validate a token, STS downloads the issuer's discovery document and public keys (JWKS) over the internet. Only this public information has to be reachable, not GitLab itself. GitLab documents this workaround. Write access to the location must be protected, because anyone who can replace the keys could create valid tokens.",
+      "whyWrong": {
+        "B": "An endpoint gives clients a private path to STS. It doesn't let STS call back into the company's network to fetch keys.",
+        "C": "A thumbprint helps to check the TLS certificate of the provider. STS must still download the signing keys from a public address.",
+        "D": "A trust policy can't refer to a secret for verification, and copying the private signing key would be a serious risk."
+      }
+    },
+    {
+      "id": "d1c-005",
+      "domain": 1,
+      "topic": "Package retention in a chain of upstream repositories",
+      "question": "A company uses three AWS CodeArtifact repositories in one domain. Developers and builds connect to app-repo. app-repo has shared-repo as its upstream, and shared-repo has npm-store as its upstream. npm-store has an external connection to the public npm registry.\n\nThe security team wrote a nightly job that lists the package versions in shared-repo to check the licenses of all public packages in use. The report is almost empty, although builds download hundreds of public packages every day through app-repo. More application repositories will be added downstream of shared-repo soon.\n\nWhat should the DevOps engineer do so that the job sees every public package version that is ingested?",
+      "options": {
+        "A": "Move the external connection from npm-store to app-repo and keep the job pointed at shared-repo, because a downstream repository copies its packages to all of its upstreams.",
+        "B": "Give the job's role codeartifact:ReadFromRepository on npm-store, because shared-repo hides versions that came from an upstream repository the caller can't read.",
+        "C": "Point the job at npm-store, because a public package version is always retained in the repository that has the external connection.",
+        "D": "Change the job to run every hour, because CodeArtifact keeps a package version in an intermediate repository for only a few hours after a client requests it."
+      },
+      "correct": [
+        "C"
+      ],
+      "choose": 1,
+      "explanation": "When a client requests a public package through a chain, CodeArtifact retains it in the repository with the external connection and in the repository the client connects to. Repositories in between don't retain it. npm-store therefore holds every ingested public version, whichever application repository asked for it.",
+      "whyWrong": {
+        "A": "Packages are never copied from a downstream repository to its upstreams, so shared-repo would still be empty.",
+        "B": "The listing isn't filtered by the caller's rights on the upstream. The versions simply aren't stored in shared-repo.",
+        "D": "Intermediate repositories don't keep the versions for a short time. They don't retain them at all."
+      }
+    },
+    {
+      "id": "d1c-006",
+      "domain": 1,
+      "topic": "Role chaining time limit in CI deployments",
+      "question": "A company deploys from GitHub Actions to 12 AWS accounts. Each workflow uses OIDC to assume a hub role in a tooling account, and then uses that session to assume a deploy role in the target account. The deploy roles have a maximum session duration of 4 hours.\n\nA new database deployment takes about 100 minutes. When the workflow requests a 2-hour session for the deploy role, the AssumeRole call fails. When it uses the default duration, the credentials expire in the middle of the deployment. The company doesn't want to use long-lived credentials.\n\nWhich solution fixes the problem?",
+      "options": {
+        "A": "Raise the maximum session duration of the hub role to 4 hours as well, so that it's at least as long as the session that is requested for the deploy role.",
+        "B": "Ask AWS Support to raise the AWS STS quota for role chaining in the tooling account, and request the 2-hour session for the deploy role again.",
+        "C": "Create an IAM user in the target account that is allowed to assume the deploy role, and store its access keys as an encrypted GitHub environment secret.",
+        "D": "Create an IAM OIDC identity provider for GitHub in the target account, and let the workflow assume the deploy role there directly with a 2-hour session."
+      },
+      "correct": [
+        "D"
+      ],
+      "choose": 1,
+      "explanation": "When one role session is used to assume another role, the new session can last at most one hour. AssumeRoleWithWebIdentity called with the GitHub token isn't role chaining, so the session can be as long as the role's maximum session duration allows.",
+      "whyWrong": {
+        "A": "The limit comes from chaining roles. It applies whatever the maximum session durations of the two roles are.",
+        "B": "The one-hour maximum for chained role sessions is fixed and can't be raised.",
+        "C": "This avoids chaining, but it brings in the long-lived credentials that the company doesn't want."
+      }
+    },
+    {
+      "id": "d1c-007",
+      "domain": 1,
+      "topic": "Promoting packages between CodeArtifact repositories",
+      "question": "A team publishes an internal Python library to an AWS CodeArtifact repository named lib-dev after every merge. About one build in ten becomes an official release after integration and security tests. Production services must be able to install only official releases, and the released files must be exactly the files that were tested.\n\nToday, engineers check out the release commit and run the build again to publish to a second repository named lib-release. Auditors object because the rebuilt files don't always have the same checksums.\n\nWhich change meets these requirements with the LEAST effort?",
+      "options": {
+        "A": "Add lib-dev as an upstream repository of lib-release, and tell production teams to pin only the version numbers that are listed on the release page of the internal wiki.",
+        "B": "After the tests pass, have the pipeline copy the tested version from lib-dev to lib-release with copy-package-versions, and point production services at lib-release only.",
+        "C": "Make the build reproducible by pinning all build tools and setting fixed timestamps, then keep running the build a second time at the release commit and publish to lib-release.",
+        "D": "Have the pipeline download the wheel file from lib-dev, attach it to a Git release in the source repository, and let production services install the library from the release URL."
+      },
+      "correct": [
+        "B"
+      ],
+      "choose": 1,
+      "explanation": "copy-package-versions copies existing assets between repositories in the same domain, so production gets the same files that were tested. Because lib-release has no link to lib-dev, only promoted versions can be installed from it.",
+      "whyWrong": {
+        "A": "With lib-dev as an upstream, every untested version is installable from lib-release. A wiki page isn't a control.",
+        "C": "It might produce the same checksums, but it takes much more effort than copying files that already exist, and it can still drift.",
+        "D": "Production would then install from outside CodeArtifact, which loses its access control and dependency resolution."
+      }
+    },
+    {
+      "id": "d1c-008",
+      "domain": 1,
+      "topic": "GitHub workflow permission to request an ID token",
+      "question": "A team moves a GitHub Actions workflow from stored AWS access keys to OIDC. The IAM OIDC identity provider and the role's trust policy were tested with another repository's workflow in the same GitHub organization, and the trust policy also covers the new repository.\n\nIn the new workflow, the aws-actions/configure-aws-credentials step fails with a message that it could not load credentials and that the job might be missing an ID token. AWS CloudTrail shows no AssumeRoleWithWebIdentity call from this workflow. The workflow has no permissions block.\n\nWhat should the engineer do?",
+      "options": {
+        "A": "Change the role's trust policy to accept the audience of the new repository, because each repository gets its own default audience value from GitHub.",
+        "B": "Add the repository's GITHUB_TOKEN to the inputs of the credentials step, and give this token read access to the organization's identity settings.",
+        "C": "Add a permissions block to the workflow or job with id-token: write, and with contents: read so that the checkout step can still read the code.",
+        "D": "Create a second IAM OIDC identity provider in the account with the new repository's URL as its issuer, and refer to it in the trust policy."
+      },
+      "correct": [
+        "C"
+      ],
+      "choose": 1,
+      "explanation": "A job can request an OIDC token only if it has the id-token: write permission, which isn't given by default. With no token, the action never calls STS, and so CloudTrail shows nothing. When a permissions block is set, permissions that aren't listed are removed, so contents: read must be listed for the checkout.",
+      "whyWrong": {
+        "A": "The AWS action uses sts.amazonaws.com as the audience. A trust policy problem would also show up as a failed STS call in CloudTrail.",
+        "B": "The GITHUB_TOKEN is used for the GitHub API. It isn't what AWS STS checks, and it can't replace an OIDC token.",
+        "D": "All repositories on github.com share one issuer, https://token.actions.githubusercontent.com, so one provider is enough."
+      }
+    },
+    {
+      "id": "d1c-009",
+      "domain": 1,
+      "topic": "Unlisting a faulty package version",
+      "question": "A platform team published version 4.2.0 of an internal npm package to AWS CodeArtifact. It has a performance bug, but isn't a security risk. About 25 services already have 4.2.0 in their package-lock.json files, and their builds, which run npm ci, must keep working until each team has time to move to 4.2.1.\n\nNo other service should start using 4.2.0. Many services declare the dependency with a range such as ^4.1.0.\n\nWhich action meets these requirements?",
+      "options": {
+        "A": "Set the status of version 4.2.0 to Unlisted with update-package-versions-status.",
+        "B": "Set the status of version 4.2.0 to Archived, and publish a release note that explains the bug to the teams that use it.",
+        "C": "Delete version 4.2.0 from the repository, and publish the code of version 4.1.9 again under the version number 4.2.0.",
+        "D": "Set the package's Publish origin control to Block, so that the affected version can't be resolved by package managers any more."
+      },
+      "correct": [
+        "A"
+      ],
+      "choose": 1,
+      "explanation": "An unlisted version isn't returned in version lists, so npm's range resolution doesn't pick it. Its assets can still be downloaded, so npm ci keeps working where a lock file already names it.",
+      "whyWrong": {
+        "B": "The assets of an archived version can't be downloaded, so the 25 services with 4.2.0 in their lock files would fail to build.",
+        "C": "The new files have different integrity hashes from those in the lock files, so npm ci fails. Reusing a version number also hides what is running.",
+        "D": "This stops new versions from being published, including fixes. It doesn't affect how existing versions are resolved."
+      }
+    },
+    {
+      "id": "d1c-010",
+      "domain": 1,
+      "topic": "Pipeline placement in a multi-account organization",
+      "question": "A company has 30 application teams. Each has a development, a staging and a production account in AWS Organizations. Today each team runs its release pipeline in its own development account, where all developers are administrators. The pipeline's role can deploy to production.\n\nAn audit found that any developer could change the pipeline or use its role to change production. Auditors also want one place to review release history for all teams.\n\nWhich TWO changes meet these requirements? (Choose TWO.)",
+      "options": {
+        "A": "Keep the pipelines in the development accounts, and add a manual approval action before the production stage of each one.",
+        "B": "Move the pipelines to a dedicated tooling account in which developers can view the pipelines but can't change pipelines or roles.",
+        "C": "Move each production stage to a separate pipeline in the production account, and give developers administrator access there to operate it.",
+        "D": "Create one deployment role in the management account with access to all member accounts, and let all pipelines share it.",
+        "E": "In each target account, create a deployment role with only the permissions that the application needs, and let only the pipeline's role in the tooling account assume it."
+      },
+      "correct": [
+        "B",
+        "E"
+      ],
+      "choose": 2,
+      "explanation": "A pipeline that can deploy to production must be protected like production. A dedicated tooling account separates it from developers and keeps the release history in one place. A narrow role in each target account, trusted only by the pipeline's role, limits what a pipeline can change.",
+      "whyWrong": {
+        "A": "A developer who is an administrator could remove the approval or use the pipeline's role directly.",
+        "C": "This gives developers broad access to production and spreads the release history over 30 accounts.",
+        "D": "One shared role with such wide access makes the damage from a mistake or a leak much larger. Workloads shouldn't use the management account."
+      }
+    },
+    {
+      "id": "d1c-011",
+      "domain": 1,
+      "topic": "Rebuilding consumers when a shared library is published",
+      "question": "A company publishes a shared logging library to AWS CodeArtifact. Eight services depend on it. When a new version is published, each service's pipeline in AWS CodePipeline should start automatically, update the dependency and run its tests. At present, the library team sends an email and the service teams often react weeks later.\n\nThe library may be published from several CI systems, so the solution must not depend on the publishing job. It should need as little custom code as possible.\n\nWhich solution meets these requirements?",
+      "options": {
+        "A": "Add a step to the end of every CI job that publishes the library, which assumes a role and calls StartPipelineExecution for each of the eight service pipelines.",
+        "B": "Turn on S3 Event Notifications on the bucket that CodeArtifact uses to store the package assets, and send them to a Lambda function that starts the pipelines.",
+        "C": "Add a scheduled trigger to each service pipeline that runs every night, installs the newest version of the library, and runs the tests even when nothing has changed.",
+        "D": "Create an Amazon EventBridge rule that matches the CodeArtifact Package Version State Change event for the library with the state Published, and set the eight pipelines as targets, using more than one rule if needed."
+      },
+      "correct": [
+        "D"
+      ],
+      "choose": 1,
+      "explanation": "CodeArtifact sends an event to EventBridge when a package version is created, modified or deleted. A rule can filter on the package name and state and start CodePipeline directly. The number of targets for each rule is limited, so eight pipelines may need more than one rule.",
+      "whyWrong": {
+        "A": "It depends on every publishing job having the step, which the company wants to avoid. A new CI system could easily miss it.",
+        "B": "CodeArtifact stores assets in buckets that AWS manages. Customers can't configure notifications on them.",
+        "C": "This runs pipelines when nothing has changed, and it can react up to a day late. It isn't triggered by the publish."
+      }
+    },
+    {
+      "id": "d1c-012",
+      "domain": 1,
+      "topic": "Self-service golden pipelines for many teams",
+      "question": "A platform team supports 80 development teams in one AWS account per business unit. Each team built its own pipeline, and many lack security scans, approvals or encrypted artifacts. The platform team wants teams to create a standard pipeline by themselves with only a few inputs, such as the repository name and the runtime.\n\nTeams must not need IAM permissions to create pipelines, roles or build projects. When the standard changes, the platform team must be able to release a new version and see which teams still use an old one.\n\nWhich solution meets these requirements with the LEAST operational overhead?",
+      "options": {
+        "A": "Publish the standard pipeline as a versioned AWS Service Catalog product with parameters and a launch role, and share the portfolio with the accounts of the business units.",
+        "B": "Store a sample CloudFormation template for the pipeline in a shared Git repository, with a guide that explains how each team can copy it, adapt it and deploy it.",
+        "C": "Let the teams open a ticket with the inputs, and have the platform team create and update the pipelines for them with a script that is run in each account.",
+        "D": "Write an AWS Config custom rule that finds pipelines without scans or approvals, and an SSM Automation runbook that adds the missing stages to each one after the team has created it in its own account."
+      },
+      "correct": [
+        "A"
+      ],
+      "choose": 1,
+      "explanation": "A Service Catalog product wraps the pipeline template with a few parameters. The launch role creates the resources, so the teams need no rights to create roles or pipelines. Products have versions, and the platform team can see which version each provisioned product uses.",
+      "whyWrong": {
+        "B": "Teams would need broad IAM permissions to deploy it, and copies drift. The platform team couldn't see who uses which version.",
+        "C": "This isn't self-service, and the platform team would become a bottleneck for 80 teams.",
+        "D": "Changing pipelines after they were created is complex and fragile. It also gives teams no standard way to create one."
+      }
+    },
+    {
+      "id": "d1c-013",
+      "domain": 1,
+      "topic": "S3 access for CodeArtifact downloads in a private VPC",
+      "question": "A company runs its CI agents on Amazon EC2 instances in private subnets with no internet access. An engineer created interface VPC endpoints for com.amazonaws.<region>.codeartifact.api and com.amazonaws.<region>.codeartifact.repositories, both with private DNS turned on and a security group that allows HTTPS from the agents.\n\nOn the agents, aws codeartifact login succeeds and npm can read package metadata. However, npm install hangs and then times out when it starts to download package tarballs.\n\nWhat should the engineer do to fix the problem with the LEAST cost?",
+      "options": {
+        "A": "Deploy a NAT gateway in a public subnet, add a default route from the agents' subnets, and limit outbound traffic with a security group rule for HTTPS.",
+        "B": "Create a third interface endpoint for com.amazonaws.<region>.sts, because the npm client must get a new authorization token for each package that it downloads.",
+        "C": "Create a gateway VPC endpoint for Amazon S3 and associate it with the route tables of the agents' subnets.",
+        "D": "Raise the fetch timeout and lower the number of sockets in the npm configuration, because interface endpoints limit the bandwidth for large package assets."
+      },
+      "correct": [
+        "C"
+      ],
+      "choose": 1,
+      "explanation": "CodeArtifact keeps package assets in Amazon S3. For npm, the client gets metadata through the CodeArtifact endpoints and then downloads the asset from S3. A private subnet therefore also needs a path to S3. An S3 gateway endpoint provides it with no hourly or data processing charge.",
+      "whyWrong": {
+        "A": "It would work, but it adds hourly and data charges and breaks the rule that the subnets have no internet access.",
+        "B": "The client reuses the CodeArtifact token that login already obtained. It doesn't call AWS STS for each package.",
+        "D": "The downloads don't time out because they are slow. There is no network path to Amazon S3."
+      }
+    },
+    {
+      "id": "d1c-014",
+      "domain": 1,
+      "topic": "Single owner for an ECS task definition",
+      "question": "A company deploys an Amazon ECS service with two pipelines. An infrastructure pipeline updates a CloudFormation stack that has the VPC, the cluster, the load balancer, the task definition and the ECS service. An application pipeline builds an image and uses the Amazon ECS deploy action, which registers a new task definition revision and updates the service.\n\nLast week an infrastructure change added an environment variable to the task definition. When the stack was updated, the service went back to an image that was three months old.\n\nWhich change prevents this problem in the future?",
+      "options": {
+        "A": "Run CloudFormation drift detection at the start of the infrastructure pipeline, and let the update go on only if the ECS service is reported as in sync with the template.",
+        "B": "Move the task definition and the ECS service to an application stack that only the application pipeline deploys, with the image URI as a parameter. Keep the shared resources in the infrastructure stack.",
+        "C": "Use the latest tag for the image in the template's task definition, so that each update of the infrastructure stack deploys the image that was pushed most recently.",
+        "D": "Add a stack policy to the infrastructure stack that denies updates to the ECS service, and let the infrastructure team lift it when the task definition has to change."
+      },
+      "correct": [
+        "B"
+      ],
+      "choose": 1,
+      "explanation": "The template still had the image from the stack's creation, because the application pipeline changed the service outside CloudFormation. A resource should have one owner. When the application pipeline deploys the task definition and service with the image as a parameter, the settings and the image always change together.",
+      "whyWrong": {
+        "A": "The service is out of sync after every application release, so the infrastructure pipeline would be blocked nearly all of the time.",
+        "C": "An infrastructure change could then deploy an image that hasn't been tested or approved, and it's hard to know what is running.",
+        "D": "The old image comes back as soon as the policy is lifted for a change. Two pipelines would still own the same resource."
+      }
+    },
+    {
+      "id": "d1c-015",
+      "domain": 1,
+      "topic": "Version conflicts when publishing from CI",
+      "question": "A CI job builds a Maven library and publishes it to AWS CodeArtifact. The version number is typed by hand in pom.xml. Two problems occur often:\n\n- two merges use the same version, and the second publish fails because an asset with different content already exists,\n- after a failure, engineers delete the existing version and publish again, so two services that use version 2.3.0 have different code.\n\nThe company wants each version number to always mean the same code, and it wants publishing to work without manual steps.\n\nWhich solution meets these requirements?",
+      "options": {
+        "A": "Have the CI job call delete-package-versions before each publish, so that the newest build always replaces the old assets and the publish step never fails.",
+        "B": "Publish each build to a repository of its own that is named after the commit, and let the services list all of these repositories in their settings.xml files.",
+        "C": "Have the CI job calculate a new, unique version for every build, for example from the last Git tag and the build number, and deny codeartifact:DeletePackageVersions to the engineers and the CI role.",
+        "D": "Add a retry with exponential backoff to the publish step, and serialize the CI jobs so that two builds of the library never run at the same time."
+      },
+      "correct": [
+        "C"
+      ],
+      "choose": 1,
+      "explanation": "CodeArtifact rejects an attempt to publish an existing asset with different content, which protects the meaning of a version. The right fix is to give each build its own version automatically. Denying the delete permission stops anyone from removing a version and publishing other code under the same number.",
+      "whyWrong": {
+        "A": "It automates the very problem the company has. The same version number would keep changing its content.",
+        "B": "The version number would still mean different code in different repositories, and the configuration would grow with every commit.",
+        "D": "The conflict isn't a timing problem. A second publish with the same version and different content is rejected whenever it runs."
+      }
+    },
+    {
+      "id": "d1c-016",
+      "domain": 1,
+      "topic": "Splitting foundation and application pipelines",
+      "question": "One pipeline deploys everything for an online shop from one CloudFormation template: VPC, Amazon RDS database, IAM roles, ECS services and AWS Lambda functions. The application code changes 15 times a day. The network and database change about once a month.\n\nEvery release takes 35 minutes. Last month, a developer's change to a Lambda function included an accidental edit that caused a database replacement, which was noticed only just in time. The pipeline's role has nearly full administrator rights.\n\nWhich solution improves release speed and reduces the risk the MOST?",
+      "options": {
+        "A": "Split the resources by how often they change into a foundation stack and an application stack. Give each its own pipeline, reviewers and deployment role, and give the application role no rights to change the network or database.",
+        "B": "Keep the template, and add a manual approval action in which a database administrator reviews the change set of every release before it is executed in production.",
+        "C": "Split the template into nested stacks under one root stack, and keep the present pipeline, so that CloudFormation updates only the nested stacks that have changed.",
+        "D": "Move the pipeline to a larger compute type, deploy the ECS services and the Lambda functions in parallel, and turn on termination protection for the stack."
+      },
+      "correct": [
+        "A"
+      ],
+      "choose": 1,
+      "explanation": "Resources with different rates of change and different risk should be released separately. The application pipeline gets short, frequent releases and a role that can't touch the database. Changes to the foundation are rare and get their own review.",
+      "whyWrong": {
+        "B": "Reviewing 15 change sets a day would slow the releases further, and the pipeline's role would keep its broad rights.",
+        "C": "All of the resources are still changed by one release with one powerful role, so a mistake in an application change can still reach the database.",
+        "D": "Faster builds don't lower the risk. Termination protection prevents stack deletion, not the replacement of a resource in an update."
+      }
+    },
+    {
+      "id": "d1c-017",
+      "domain": 1,
+      "topic": "ECR lifecycle rules for mixed image tags",
+      "question": "An Amazon ECR repository receives images from pull request builds, tagged pr-<number>, and from release builds, tagged release-<version>. Rebuilds of a pull request leave many untagged images behind. The repository has one lifecycle rule: expire images with the tag status any that were pushed more than 14 days ago.\n\nLast week a service could not start new tasks, because its release image was 20 days old and had been deleted. The company must keep the 50 newest release images whatever their age, delete pull request images after 14 days, and delete untagged images after 1 day.\n\nWhich solution meets these requirements with the LEAST operational overhead?",
+      "options": {
+        "A": "Keep the existing rule for all images at priority 1, and add a second rule at priority 2 that keeps the newest 50 images with the prefix release-.",
+        "B": "Turn on tag immutability for the repository, because images with immutable tags are skipped by lifecycle policies, and keep the existing 14-day rule for all of the other images.",
+        "C": "Remove the lifecycle policy, and run a scheduled AWS Lambda function that lists the images, compares their tags and push dates, and calls BatchDeleteImage for the ones to remove.",
+        "D": "Replace the rule with three rules: one that keeps the newest 50 images for the prefix release-, one that expires images with the prefix pr- after 14 days, and one that expires untagged images after 1 day."
+      },
+      "correct": [
+        "D"
+      ],
+      "choose": 1,
+      "explanation": "Lifecycle rules can select images by tag prefix or pattern, or select untagged images, and can use either a count or an age. Three narrow rules match the three needs. Release images are touched only by the count rule, so age no longer matters for them.",
+      "whyWrong": {
+        "A": "The rule for all images has the higher precedence, so it still marks release images that are more than 14 days old.",
+        "B": "Tag immutability only stops a tag from being moved to another image. Lifecycle policies still expire images with immutable tags.",
+        "C": "It can work, but the company must write and maintain code for something that lifecycle rules already do."
+      }
+    },
+    {
+      "id": "d1c-018",
+      "domain": 1,
+      "topic": "Cleaning up preview environments after pull requests",
+      "question": "A team creates one CloudFormation stack for each GitHub pull request, so that reviewers can try the change for several days. A CodeBuild project with a webhook creates and updates the stacks, which are named preview-<number>. The team removes stacks by hand. A cost review found 70 stacks of pull requests that were merged or abandoned long ago, and some whose webhook event had been lost.\n\nWhich TWO actions will remove the environments reliably with the LEAST manual work? (Choose TWO.)",
+      "options": {
+        "A": "Delete the stack at the end of the build that creates it, after the automated tests have finished.",
+        "B": "Turn on termination protection for the preview stacks, and send a monthly list of their costs to the team.",
+        "C": "Add a CodeBuild project with a webhook filter for the PULL_REQUEST_MERGED and PULL_REQUEST_CLOSED events that deletes the stack of the pull request.",
+        "D": "Add an AWS Budgets alert for the tag that is used on preview stacks, and stop creating new stacks when the budget is reached.",
+        "E": "Run a scheduled job that compares the preview stacks with the open pull requests, and deletes the stacks that have no open pull request."
+      },
+      "correct": [
+        "C",
+        "E"
+      ],
+      "choose": 2,
+      "explanation": "GitHub reports a merged pull request and one closed without a merge as different CodeBuild events, so the cleanup must handle both. Webhooks can be lost and deletions can fail, so a scheduled check that compares the real stacks with the open pull requests catches the rest.",
+      "whyWrong": {
+        "A": "Reviewers need the environment for several days, so it can't be deleted right after the tests.",
+        "B": "Termination protection makes deletion harder, and a report still leaves the work to people.",
+        "D": "A budget alert doesn't delete old stacks, and blocking new ones would stop the reviews."
+      }
+    },
+    {
+      "id": "d1c-019",
+      "domain": 1,
+      "topic": "ECR archival storage for old release images",
+      "question": "A medical device company must keep every released container image for 7 years so that regulators can ask for any version. The images are in Amazon ECR and total 60 TB. Images that haven't been pulled for 6 months are almost never needed again, and a delay of up to an hour is acceptable when one is. The current releases are pulled every day.\n\nThe company wants to cut storage cost without building or running extra tooling, and wants to keep the images in the same repositories.\n\nWhich solution meets these requirements?",
+      "options": {
+        "A": "Run a nightly AWS CodeBuild project that saves old images as tar files, uploads them to S3 Glacier Deep Archive with an index of versions, and deletes them from their repositories.",
+        "B": "Add an ECR lifecycle rule that moves images to the ECR archival storage class when they haven't been pulled for 180 days, and restore an image when a regulator asks for it.",
+        "C": "Turn on ECR replication to a Region with lower storage prices, and add a lifecycle rule in the source Region that expires images that are older than 180 days.",
+        "D": "Put the images behind a pull through cache rule, so that ECR removes the old layers automatically and downloads them again from upstream when they are pulled."
+      },
+      "correct": [
+        "B"
+      ],
+      "choose": 1,
+      "explanation": "ECR has an archival storage class for images that are rarely used but must be kept. Lifecycle rules can archive images by the time since the last pull. An archived image can't be pulled until it is restored, which AWS says takes up to about 20 minutes, so the one-hour limit is met.",
+      "whyWrong": {
+        "A": "This needs custom tooling and moves the images out of their repositories. A restore from Deep Archive also takes hours.",
+        "C": "Replicated images are still in standard storage, so there is little saving. Expiring by age could also delete a current release that is still pulled.",
+        "D": "A pull through cache is for images from an upstream registry. It doesn't lower the storage cost of the company's own images."
+      }
+    },
+    {
+      "id": "d1c-020",
+      "domain": 1,
+      "topic": "Deleting preview stacks that contain ECR repositories",
+      "question": "A preview environment for each feature branch is a CloudFormation stack that includes its own Amazon ECR repository, because the branch builds must not mix with other images. The pipeline pushes several images to the repository during the life of the branch.\n\nWhen the branch is deleted, the pipeline deletes the stack. The deletion fails with DELETE_FAILED, because the repository still contains images. Engineers then empty the repositories in the console. Nothing in these repositories has to be kept.\n\nWhich solution fixes this with the LEAST operational overhead?",
+      "options": {
+        "A": "Add a lifecycle policy to the repository that expires all images after one day, and make the pipeline wait for two days before it deletes the stack.",
+        "B": "Set the EmptyOnDelete property of the AWS::ECR::Repository resource to true in the preview template.",
+        "C": "Set the DeletionPolicy of the repository to Retain, and run a weekly script that finds and deletes the repositories that no longer belong to a stack.",
+        "D": "Add a custom resource with a Lambda function that lists and deletes the images in the repository when the stack receives a delete request."
+      },
+      "correct": [
+        "B"
+      ],
+      "choose": 1,
+      "explanation": "CloudFormation can't delete an ECR repository that has images unless EmptyOnDelete is true. With this property, the images are deleted together with the repository. It suits temporary environments, but shouldn't be set on production repositories.",
+      "whyWrong": {
+        "A": "The environment would run and cost money for two more days. Lifecycle rules also aren't meant to empty a repository at a precise time.",
+        "C": "The stack deletion would succeed, but the repositories would be left behind and a script would have to be maintained.",
+        "D": "This works, but the company would have to write and maintain a function for something that is now one property."
+      }
+    },
+    {
+      "id": "d1c-021",
+      "domain": 1,
+      "topic": "Safe smoke tests against production",
+      "question": "After each production deployment, a pipeline for an online shop runs a smoke test that signs in, places an order and checks the confirmation page. The test has found two serious configuration errors that didn't exist in staging. However, the test orders reached the warehouse, changed the sales reports and lowered the stock of real products.\n\nThe company wants to keep testing the whole order path in production right after each deployment, without these side effects.\n\nWhich solution meets these requirements?",
+      "options": {
+        "A": "Replace the test with a request to the health check endpoint of each service, and let the pipeline continue if all endpoints return HTTP 200 within a set time after the deployment.",
+        "B": "Run the same test in staging just before the production deployment, and copy the production configuration files to staging every night so that the two environments have the same settings.",
+        "C": "Run the test with a dedicated test customer and test product, mark its orders as synthetic, and have the fulfillment, stock and reporting services filter out marked orders.",
+        "D": "Keep the test as it is, and add a pipeline step that deletes the test order from the order database as soon as the confirmation page has been checked by the script."
+      },
+      "correct": [
+        "C"
+      ],
+      "choose": 1,
+      "explanation": "A smoke test in production is useful because it checks the real configuration. It must use data that every downstream service can recognize. A dedicated test customer and a synthetic marker let the order pass through the whole path without shipping goods or changing reports.",
+      "whyWrong": {
+        "A": "Health checks show that the services are running. They wouldn't have found the configuration errors in the order path.",
+        "B": "Errors that occur only in production, such as wrong roles or endpoints there, would still be missed. Staging could also start calling production systems.",
+        "D": "Other services may have handled the order before it is deleted, so the warehouse, stock and reports could still be affected."
+      }
+    },
+    {
+      "id": "d1c-022",
+      "domain": 1,
+      "topic": "Sharing a load balancer between preview environments",
+      "question": "A company creates a preview environment on Amazon ECS with AWS Fargate for each pull request. Up to 40 can exist at the same time. Each one has its own Application Load Balancer (ALB), ACM certificate and DNS record. The load balancers now cost more than the containers, and creating an environment takes 9 minutes, mostly for the ALB and the certificate.\n\nReviewers need a separate HTTPS URL for each pull request.\n\nWhich TWO changes reduce the cost and the creation time? (Choose TWO.)",
+      "options": {
+        "A": "Use one long-lived ALB for all previews. For each pull request, add only a target group and a listener rule that matches its host name.",
+        "B": "Replace each ALB with a Network Load Balancer, and end TLS in the containers with a self-signed certificate.",
+        "C": "Create one wildcard ACM certificate and one wildcard DNS record for the preview domain, and point the record to the shared ALB.",
+        "D": "Give each Fargate task a public IP address, and post the address of the task to the pull request as a plain HTTP link.",
+        "E": "Keep one ALB for each environment, but create 40 of them in advance and assign a free one to each new pull request."
+      },
+      "correct": [
+        "A",
+        "C"
+      ],
+      "choose": 2,
+      "explanation": "One ALB can serve many services with host-based listener rules, and the default quota of 100 rules is enough for 40 previews. A wildcard certificate and record cover every pull request host name, so each new environment needs only a target group and a rule, which are created in seconds.",
+      "whyWrong": {
+        "B": "There would still be one load balancer for each environment, and reviewers would see certificate warnings.",
+        "D": "Reviewers need HTTPS, and the address of a task changes each time it is replaced.",
+        "E": "It would shorten the creation time, but 40 load balancers would then be paid for all of the time."
+      }
+    },
+    {
+      "id": "d1c-023",
+      "domain": 1,
+      "topic": "Pull through cache for Docker Hub with credentials",
+      "question": "A company's Amazon ECS tasks and CI builds in private subnets pull public base images from Docker Hub. The pulls often fail with \"toomanyrequests\" errors, because all traffic leaves through a few NAT gateway addresses. The company has a paid Docker Hub account.\n\nA DevOps engineer wants to cache these images in Amazon ECR in the same account and keep them up to date automatically, without a job that copies images.\n\nWhich TWO actions should the engineer take? (Choose TWO.)",
+      "options": {
+        "A": "Store the Docker Hub credentials in a Secrets Manager secret that is encrypted with a customer managed KMS key, and let the ECR service principal use the key.",
+        "B": "Store the Docker Hub user name and access token in a Secrets Manager secret whose name starts with ecr-pullthroughcache/, encrypted with the default aws/secretsmanager key, in the same account and Region.",
+        "C": "Create an ECR replication rule with Docker Hub as the source registry and the private registry as the destination, filtered on the library/ prefix.",
+        "D": "Create an ECR pull through cache rule for Docker Hub that uses the secret, and change the image references to the private registry URI with the cache prefix.",
+        "E": "Add the Docker Hub credentials to the repositoryCredentials parameter of every ECS task definition, and keep the present image names unchanged."
+      },
+      "correct": [
+        "B",
+        "D"
+      ],
+      "choose": 2,
+      "explanation": "A pull through cache rule makes ECR fetch an image from Docker Hub on first use, store it in the private registry, and check for a newer version when more than 24 hours have passed. Docker Hub needs credentials, which must be in a secret with the ecr-pullthroughcache/ prefix and the default key. Clients must use the ECR URI, or they still go to Docker Hub.",
+      "whyWrong": {
+        "A": "ECR pull through cache doesn't support secrets that are encrypted with a customer managed key.",
+        "C": "ECR replication works between ECR private registries. It can't use Docker Hub as a source.",
+        "E": "This raises the pull limit for ECS tasks, but nothing is cached and the CI builds aren't covered."
+      }
+    },
+    {
+      "id": "d1c-024",
+      "domain": 1,
+      "topic": "Replacing long-lived branches with trunk-based development",
+      "question": "A team of 40 developers uses GitFlow with a develop branch, release branches and feature branches that live for three to five weeks. Merging before each monthly release takes several days, and most production defects come from merge conflicts. Management wants small releases every day. Some features take weeks to build and must stay hidden from customers until they are complete.\n\nThe team already has a pipeline with good automated tests.\n\nWhich TWO practices should the team adopt? (Choose TWO.)",
+      "options": {
+        "A": "Keep the feature branches until each feature is complete, but merge the develop branch into them every Friday to find conflicts earlier.",
+        "B": "Create a separate long-lived branch for each environment, and move changes from one to the next by merging the branches.",
+        "C": "Freeze the main branch for the last week of each month, so that a release team can solve the conflicts and test the result.",
+        "D": "Merge small changes to the main branch at least once a day through short-lived branches, with the automated tests as a condition for each merge.",
+        "E": "Put unfinished features behind feature flags that are off in production, so that incomplete code can be deployed safely."
+      },
+      "correct": [
+        "D",
+        "E"
+      ],
+      "choose": 2,
+      "explanation": "Trunk-based development means integrating small changes often, so that conflicts are small and found early. Feature flags separate deployment from release: unfinished code can be in production while customers don't see it.",
+      "whyWrong": {
+        "A": "Changes from other feature branches still stay hidden for weeks, so large and risky merges remain.",
+        "B": "Environment branches add more merges and drift apart, and what is tested may differ from what is released.",
+        "C": "A freeze makes the batches larger, which is the opposite of small daily releases."
+      }
+    },
+    {
+      "id": "d1c-025",
+      "domain": 1,
+      "topic": "Shared persistent Docker layer cache in CodeBuild",
+      "question": "An AWS CodeBuild project builds one large container image on x86 Linux. The first layers install 3 GB of system packages and rarely change. Up to eight builds run at the same time during the day, each on a new on-demand host. Local Docker layer caching is on, but most builds still create every layer again, because they rarely run on a host that has the cache.\n\nThe team wants all builds, including those that run at the same time, to use the same layer cache. It doesn't want to change the docker build commands or manage servers.\n\nWhich solution meets these requirements?",
+      "options": {
+        "A": "Change the project's cache type to Amazon S3, and list the /var/lib/docker directory under the cache paths in the buildspec file.",
+        "B": "Run a Docker daemon on an Amazon EC2 instance with a large EBS volume, and set DOCKER_HOST in the buildspec to its address.",
+        "C": "Set the project's concurrent build limit to 1, so that each build runs after the last one and can use its local cache.",
+        "D": "Turn on the Docker server option in the CodeBuild project's environment settings, and choose a compute type for the server."
+      },
+      "correct": [
+        "D"
+      ],
+      "choose": 1,
+      "explanation": "The Docker server capability gives a CodeBuild project a dedicated, managed Docker server with persistent storage. It keeps the layer cache between builds, and concurrent builds share it. The team keeps its docker commands and has no server to manage.",
+      "whyWrong": {
+        "A": "Copying the Docker data directory through S3 is slow and unreliable for a cache of this size. Concurrent builds would also overwrite each other's copy.",
+        "B": "It would share a cache, but the team would have to patch, secure and scale the instance.",
+        "C": "Builds would wait in a queue, and local caching is best effort, so the next build may still start on a host without the cache."
+      }
+    }
+  ]
+}

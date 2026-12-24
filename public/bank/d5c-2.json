@@ -1,0 +1,385 @@
+{
+  "title": "Domain 5 drill C2 – 17 questions",
+  "questions": [
+    {
+      "id": "d5c-019",
+      "domain": 5,
+      "topic": "Guardrails for a destructive restart runbook",
+      "question": "A Systems Manager Automation runbook restarts application nodes. It takes a list of instance IDs, stops the service, reboots each instance and checks it. The runbook uses an automation assume role with ec2:RebootInstances on all resources.\n\nDuring a night-time incident, a tired engineer pasted the ID of a production database host into the list. The runbook rebooted it and turned a small incident into a large one.\n\nWhich changes will prevent this kind of mistake, even when the engineer enters a wrong ID? (Choose TWO.)",
+      "options": {
+        "A": "Add an aws:assertAwsResourceProperty step before the first change that checks the instance's Role tag, and abort if it fails.",
+        "B": "Add a warning at the top of the runbook description that lists the hosts that must never be restarted.",
+        "C": "Turn on CloudWatch Logs output for the runbook, and create an alarm for steps that end in a failed state.",
+        "D": "Limit ec2:RebootInstances in the automation assume role to instances with the tag Role=app-node.",
+        "E": "Set the runbook's rate control to a concurrency of 1 and an error threshold of 0 for all targets."
+      },
+      "correct": [
+        "A",
+        "D"
+      ],
+      "choose": 2,
+      "explanation": "Checks must be built into the runbook, not left to a person under stress. The assert step stops the run before it changes anything. The tag condition in the role is a second, independent barrier, because the API call itself is denied for other hosts.",
+      "whyWrong": {
+        "B": "A tired engineer can miss a warning. Nothing in the system would stop the wrong reboot.",
+        "C": "This helps to analyze the mistake afterwards. The reboot succeeded, so the alarm wouldn't even fire.",
+        "E": "This limits how many targets are handled at once. A single wrong target would still be rebooted."
+      }
+    },
+    {
+      "id": "d5c-020",
+      "domain": 5,
+      "topic": "Partial batch failures in a Lambda FIFO consumer",
+      "question": "A Lambda function processes account events from an Amazon SQS FIFO queue in batches of 10. ReportBatchItemFailures is turned on. For each batch, the function tries all 10 messages and returns only the IDs of those that failed.\n\nSupport finds accounts in a wrong state. In one example, the \"account opened\" message failed because of a short database timeout, while the \"account credited\" message for the same account succeeded in the same batch. The first message was processed only on the retry, after the second.\n\nWhat should the developer change to keep the processing order?",
+      "options": {
+        "A": "Turn on content-based deduplication for the queue, so that a message that is retried isn't processed twice or in the wrong order.",
+        "B": "Stop at the first message that fails, and return the IDs of that message and of all the messages after it in the batch as failed items.",
+        "C": "Set the maximum concurrency of the event source mapping to 2, so that fewer batches from the queue are processed at the same time.",
+        "D": "Set maxReceiveCount to 1 and add a FIFO dead-letter queue, so that a failed message leaves the queue immediately after its first error."
+      },
+      "correct": [
+        "B"
+      ],
+      "choose": 1,
+      "explanation": "In a FIFO queue, messages that follow a failed one must wait for it. When the function goes on after a failure, it breaks the order itself. AWS advises stopping at the first failure and returning all failed and unprocessed messages, so that they are delivered again in order.",
+      "whyWrong": {
+        "A": "Deduplication stops duplicate sends within five minutes. It has no effect on the order in which the function handles a batch.",
+        "C": "The wrong order arose within a single batch. The number of parallel batches doesn't matter here.",
+        "D": "The failed message would be moved away and later messages would still be processed. That makes the order problem worse."
+      }
+    },
+    {
+      "id": "d5c-021",
+      "domain": 5,
+      "topic": "Messages expiring early in a dead-letter queue",
+      "question": "An Amazon SQS standard queue has a retention period of 4 days. Its dead-letter queue (DLQ) also has a retention period of 4 days. The consumer was broken over a long weekend, and many messages were received several times over about 3.5 days before they moved to the DLQ.\n\nOn Tuesday morning the DLQ held 6,000 messages. The team planned to fix the bug and redrive the messages on Wednesday. By Tuesday evening the DLQ was empty, although nobody had received, deleted or redriven any message.\n\nWhat should the team do to prevent this kind of data loss?",
+      "options": {
+        "A": "Raise maxReceiveCount on the source queue, so that messages are tried more often before they are moved to the DLQ.",
+        "B": "Increase the DLQ's visibility timeout to 12 hours, so that messages stay hidden while the team works on the bug.",
+        "C": "Set the DLQ's retention period to 14 days, so that it is longer than the source queue's and leaves time for a fix.",
+        "D": "Subscribe a CloudWatch alarm to the DLQ's ApproximateAgeOfOldestMessage metric, and alert the team when the value reaches 3 days."
+      },
+      "correct": [
+        "C"
+      ],
+      "choose": 1,
+      "explanation": "In standard queues, a message keeps its original enqueue time when it moves to a DLQ. These messages were already 3.5 days old, so they had only half a day left. The DLQ's retention period should always be longer than that of the source queue, and 14 days is the maximum.",
+      "whyWrong": {
+        "A": "Messages would stay even longer in the source queue and use up more of their lifetime. They would then expire even sooner in the DLQ.",
+        "B": "The visibility timeout only hides a message after it is received. It doesn't extend how long SQS keeps the message.",
+        "D": "In the DLQ this metric counts from the time of the move. The messages would be gone long before the alarm fired."
+      }
+    },
+    {
+      "id": "d5c-022",
+      "domain": 5,
+      "topic": "Auto Scaling still launching into an impaired zone",
+      "question": "An Availability Zone has a partial network failure. The operations team starts a zonal shift for its Application Load Balancer, and customer errors stop.\n\nAn hour later the team sees a new problem. The Auto Scaling group behind the load balancer keeps terminating instances in the impaired zone as unhealthy and launching new ones in the same zone. New capacity from scale-out also partly goes there and receives no traffic. The two healthy zones are close to their CPU limit.\n\nWhat should the team do for this event and for future ones?",
+      "options": {
+        "A": "Suspend the group's Launch process until the zone recovers, so that Auto Scaling stops creating new instances in the impaired zone.",
+        "B": "Turn off cross-zone load balancing on the target group, so that each load balancer node sends requests only to instances in its own zone.",
+        "C": "Set the group's health check type to EC2 only, and increase the desired capacity so that every zone gets some additional instances.",
+        "D": "Enable zonal shift on the Auto Scaling group with the Ignore unhealthy option, and start a zonal shift for the group together with the one for the load balancer."
+      },
+      "correct": [
+        "D"
+      ],
+      "choose": 1,
+      "explanation": "A zonal shift on the load balancer moves traffic, but the Auto Scaling group doesn't know about it. With zonal shift active on the group, new capacity goes only to the healthy zones. Ignore unhealthy also stops useless replacements in the impaired zone.",
+      "whyWrong": {
+        "A": "This stops launches in all zones. The healthy zones are close to their limit and need more capacity.",
+        "B": "This changes how requests are spread. It doesn't affect where the Auto Scaling group launches instances.",
+        "C": "Auto Scaling would still balance new instances across all zones, so a third of them would land in the impaired one."
+      }
+    },
+    {
+      "id": "d5c-023",
+      "domain": 5,
+      "topic": "Cost spike from tasks that restart all night",
+      "question": "AWS Cost Anomaly Detection reports that NAT gateway data processing cost rose from $40 to $1,900 in one day. The investigation shows:\n\n- a new version of an Amazon ECS service on AWS Fargate was deployed the evening before\n- its tasks reach RUNNING, fail the load balancer health check and are replaced every two minutes\n- the deployment has been in progress for 14 hours, while the old tasks still serve users\n- the container image is 3.8 GB, is stored in Amazon ECR and is pulled through the NAT gateway\n\nWhich actions stop this kind of failure from running all night and reduce the cost of each image pull? (Choose TWO.)",
+      "options": {
+        "A": "Rely on the ECS service scheduler to increase the wait time between restarts of the failing tasks.",
+        "B": "Turn on the ECS deployment circuit breaker with rollback for the service.",
+        "C": "Create ECR interface endpoints and an S3 gateway endpoint for the task subnets.",
+        "D": "Extend the health check grace period to 24 hours, so that failing tasks aren't replaced during the night.",
+        "E": "Move the NAT gateway to the same Availability Zone as the tasks, so that image pulls stay in one zone."
+      },
+      "correct": [
+        "B",
+        "C"
+      ],
+      "choose": 2,
+      "explanation": "The cost is a symptom of a failed deployment. The circuit breaker counts failed load balancer health checks, marks the deployment as failed and rolls it back. ECR stores image layers in S3, so the endpoints keep the pulls away from the NAT gateway.",
+      "whyWrong": {
+        "A": "ECS slows down restarts only for tasks that never reach RUNNING. These tasks do, so they are replaced again and again.",
+        "D": "This hides the failure and leaves broken tasks running. The deployment would still never succeed.",
+        "E": "This can save cross-zone transfer cost. The NAT gateway's charge for each processed gigabyte stays the same."
+      }
+    },
+    {
+      "id": "d5c-024",
+      "domain": 5,
+      "topic": "Emergency console fix undone by the next stack deployment",
+      "question": "An Amazon ECS service is managed by AWS CloudFormation. On Friday, payments failed because a timeout was too short. An engineer registered a new task definition revision in the console with PAYMENT_TIMEOUT=30 and updated the service to use it. The incident ended.\n\nOn Monday a pipeline deployed the same stack with only a new image tag. Payments began to fail again within minutes. CloudFormation reported UPDATE_COMPLETE, and the new image has no known defects.\n\nWhat is the root cause, and what should the team do FIRST?",
+      "options": {
+        "A": "The template still contained the old timeout, so the stack update replaced the manual fix. Add the new value to the template and deploy the stack again.",
+        "B": "The new image contains a defect in the payment code. Roll the service back to the last image tag from before the weekend through the pipeline.",
+        "C": "CloudFormation detected the drift and reverted it automatically. Turn off drift detection for the stack before anyone makes another manual fix.",
+        "D": "The console revision was deleted when its tasks were replaced. Register it again in the console, and protect the service with a stack policy."
+      },
+      "correct": [
+        "A"
+      ],
+      "choose": 1,
+      "explanation": "The change to the image tag made CloudFormation register a new task definition from the template. The template never contained the emergency value, so the fix was lost. Each manual fix must be copied to the template before the next deployment, ideally as a closing task of the incident.",
+      "whyWrong": {
+        "B": "A pipeline deployment of the older tag would use the same template with the short timeout. Payments would still fail.",
+        "C": "Drift detection only reports differences. It never changes a resource, and turning it off would hide the cause.",
+        "D": "This repeats the manual fix, and the next deployment would undo it again. A stack policy doesn't change the template's values."
+      }
+    },
+    {
+      "id": "d5c-025",
+      "domain": 5,
+      "topic": "Standard queue that stops delivering at the in-flight limit",
+      "question": "Containers read jobs from an Amazon SQS standard queue with short polling and process them. After a release, processing stopped completely within two hours. The evidence shows:\n\n- ReceiveMessage calls return the error OverLimit\n- ApproximateNumberOfMessagesVisible is 900,000 and rising\n- ApproximateNumberOfMessagesNotVisible has been flat at about 120,000\n- the containers logged about 120,000 jobs as finished since the release\n- the queue's visibility timeout is 12 hours\n\nWhat is the MOST likely cause, and what should the team fix?",
+      "options": {
+        "A": "The queue has reached its maximum number of stored messages. Purge the oldest jobs, and split the workload over several standard queues.",
+        "B": "The containers call ReceiveMessage too often and are being throttled. Change to long polling, so that the error disappears and fewer calls are needed.",
+        "C": "The jobs take longer than the visibility timeout, so they are received again and again. Raise the timeout, and add more containers to clear the backlog.",
+        "D": "The new release no longer deletes messages after it has processed them. Restore the DeleteMessage call, and use a shorter visibility timeout."
+      },
+      "correct": [
+        "D"
+      ],
+      "choose": 1,
+      "explanation": "A message is in flight after it is received and until it is deleted or its visibility timeout ends. A standard queue allows about 120,000 messages in flight. The jobs were finished but never deleted, so with a 12-hour timeout they used up the whole limit. A shorter timeout would let the queue recover sooner from such a bug.",
+      "whyWrong": {
+        "A": "An SQS queue can store an unlimited number of messages. The number that has stopped growing is the one for messages in flight.",
+        "B": "With long polling the error message would disappear, but the calls would return no messages. The in-flight limit would still be reached.",
+        "C": "The timeout is already 12 hours, which is the maximum. More containers can't receive anything while the queue is at its limit."
+      }
+    },
+    {
+      "id": "d5c-026",
+      "domain": 5,
+      "topic": "Slow queries after an Aurora PostgreSQL failover",
+      "question": "An Amazon Aurora PostgreSQL cluster has a db.r7g.4xlarge writer and one db.r7g.4xlarge reader that is used only as a failover target. In two recent failovers, applications reconnected within a minute. However, query latency stayed about ten times higher than normal for almost 40 minutes. During this time the new writer showed a low buffer cache hit ratio and very high read IOPS.\n\nWhich change will shorten this period in future failovers?",
+      "options": {
+        "A": "Put Amazon RDS Proxy in front of the cluster, so that the applications keep their connections open while the reader is being promoted.",
+        "B": "Turn on cluster cache management in the DB cluster parameter group, and set the promotion tier of both the writer and the reader to 0.",
+        "C": "Change the reader to a larger instance class, so that it has more memory and can read data from storage faster after it is promoted.",
+        "D": "Add three more readers in promotion tier 1, so that Aurora can choose the instance with the least replication lag as the new writer."
+      },
+      "correct": [
+        "B"
+      ],
+      "choose": 1,
+      "explanation": "The new writer had an empty buffer cache, so it had to read almost everything from storage. Cluster cache management keeps the cache of the designated tier 0 reader in step with the writer's. After a failover the reader starts with a warm cache.",
+      "whyWrong": {
+        "A": "A proxy shortens the connection interruption. The applications already reconnect in a minute, and the slow part comes after that.",
+        "C": "The cache would still be cold after a failover. Cluster cache management also needs both instances to have the same class and size.",
+        "D": "Aurora readers share the same storage, so lag isn't the cause. Idle readers would all start with a cold cache."
+      }
+    },
+    {
+      "id": "d5c-027",
+      "domain": 5,
+      "topic": "Hourly database spikes from cache keys that expire together",
+      "question": "A product catalog uses Amazon ElastiCache in front of an Amazon Aurora database. A job loads 200,000 keys into the cache after each release, and each key has a TTL of 3,600 seconds. When a key is missing, the application reads the item from Aurora and writes it back with the same TTL.\n\nSince the last release, Aurora's CPU rises to 100% for about three minutes in every hour, and the site returns errors. In the same minutes, the number of cached items falls sharply. Evictions are at zero, and cache memory use is about 40%.\n\nWhat is the MOST effective fix?",
+      "options": {
+        "A": "Move the cache to a larger node type, so that it has enough memory to keep all the keys between two releases.",
+        "B": "Add two Aurora read replicas, and send the catalog reads that miss the cache to the cluster's reader endpoint.",
+        "C": "Add a random number of seconds to the TTL whenever a key is written, both in the load job and in the application.",
+        "D": "Shorten the TTL of every key to 300 seconds, so that each reload of the cache from the database is smaller."
+      },
+      "correct": [
+        "C"
+      ],
+      "choose": 1,
+      "explanation": "All the keys were written at the same time with the same TTL, so they expire at the same time as well. Thousands of requests then go to the database at once. A random addition to the TTL spreads the expiry over time, and the database sees a small, steady load.",
+      "whyWrong": {
+        "A": "Evictions are at zero and memory is only 40% used. The keys leave the cache because of their TTL, not because of a lack of space.",
+        "B": "This costs more and only spreads the spike. All the keys would still expire at the same time every hour.",
+        "D": "The keys would still expire together. The spike would now come every five minutes instead of every hour."
+      }
+    },
+    {
+      "id": "d5c-028",
+      "domain": 5,
+      "topic": "Timeouts after a new interface endpoint with private DNS",
+      "question": "A security project created an interface VPC endpoint for AWS Secrets Manager in a production VPC, with private DNS turned on. Minutes later, services in several subnets began to fail with connection timeouts to Secrets Manager. Until then they had reached the service through a NAT gateway.\n\nThe evidence shows:\n\n- secretsmanager.eu-west-1.amazonaws.com now resolves to 10.0.12.45 and 10.0.13.71\n- VPC Flow Logs show REJECT entries for port 443 on the endpoint's network interfaces\n- services in subnet 10.0.12.0/24 still work\n- the IAM policies weren't changed\n\nWhat should a DevOps engineer do to fix the problem and keep the endpoint?",
+      "options": {
+        "A": "Add rules to the security group of the endpoint's network interfaces that allow inbound HTTPS from all the client subnets in the VPC.",
+        "B": "Add a route for the endpoint's network interfaces to the route table of every affected subnet, so that the traffic no longer goes to the NAT gateway.",
+        "C": "Change the endpoint policy so that it allows secretsmanager:GetSecretValue for the roles of all services in the affected subnets.",
+        "D": "Associate the Secrets Manager private hosted zone with the affected subnets, so that their DNS queries return the endpoint's addresses."
+      },
+      "correct": [
+        "A"
+      ],
+      "choose": 1,
+      "explanation": "Private DNS moved every client in the VPC to the endpoint at the same moment. The endpoint's security group accepts only one subnet, so the others are rejected and time out. Before you turn on private DNS, check that all clients in the VPC are allowed to reach the endpoint.",
+      "whyWrong": {
+        "B": "The endpoint's addresses are inside the VPC, so the local route already covers them. The REJECT entries show that traffic arrives there.",
+        "C": "An endpoint policy that denies a request returns an access denied error. It doesn't cause timeouts or REJECT entries.",
+        "D": "The name already resolves to the endpoint's addresses. Private DNS applies to the whole VPC and not to single subnets."
+      }
+    },
+    {
+      "id": "d5c-029",
+      "domain": 5,
+      "topic": "Failures spreading through the $Latest launch template version",
+      "question": "Errors in a production service have grown slowly since 14:00. Nobody deployed the application. A DevOps engineer finds:\n\n- all instances launched before 14:00 are healthy\n- all instances launched after 14:00 fail their health checks\n- Auto Scaling keeps replacing the failed instances with new ones that also fail\n- the Auto Scaling group uses launch template lt-web with version $Latest\n- another team created version 48 of lt-web at 13:55 to test a new AMI\n\nWhich solution restores the service and prevents the same problem in future?",
+      "options": {
+        "A": "Create a scaling policy that keeps more instances running, so that enough of the older healthy instances stay in service while the other team tests its AMI.",
+        "B": "Set the group to launch template version 47 and replace the failed instances. From now on, change the fixed version number only through a reviewed release.",
+        "C": "Set version 47 as the default version of lt-web, and leave the group's setting as it is, so that later test versions have no effect on it.",
+        "D": "Increase the health check grace period to 30 minutes, so that new instances have enough time to finish starting with the new AMI."
+      },
+      "correct": [
+        "B"
+      ],
+      "choose": 1,
+      "explanation": "The launch time separates good instances from bad ones, and it matches the new template version. With $Latest, any new version reaches production at the next launch without a deployment. A fixed version makes the change deliberate, and an instance refresh can then roll it out safely.",
+      "whyWrong": {
+        "A": "New instances would still use the broken version. Scaling out adds only more instances that fail.",
+        "C": "The group uses $Latest and not $Default. Changing the default version doesn't change what the group launches.",
+        "D": "Nothing shows that the instances only need more time. A longer grace period would keep broken instances in service for longer."
+      }
+    },
+    {
+      "id": "d5c-030",
+      "domain": 5,
+      "topic": "Cross-account access lost after a role is recreated",
+      "question": "A pipeline role in account A assumes a deployment role in account B. This worked for a year. Yesterday an engineer deleted the pipeline role by mistake and recreated it at once with the same name, path and policies.\n\nSince then sts:AssumeRole fails with AccessDenied. The trust policy of the role in account B now shows this principal:\n\n\"Principal\": { \"AWS\": \"AROAEXAMPLE1234567890\" }\n\nWhat should a DevOps engineer do?",
+      "options": {
+        "A": "In account A, add sts:TagSession to the pipeline role's policy, so that the new role can pass the session tags that account B expects.",
+        "B": "In account A, delete the role and create it again with the same name, but this time through the CloudFormation template that created the first one.",
+        "C": "In account B, edit the trust policy of the deployment role and enter the ARN of the pipeline role again, so that IAM links it to the new role.",
+        "D": "In account B, increase the maximum session duration of the deployment role, because the old sessions of the pipeline role are still being counted."
+      },
+      "correct": [
+        "C"
+      ],
+      "choose": 1,
+      "explanation": "When you save a trust policy with a role's ARN, IAM stores the role's unique ID. The new role has the same ARN but a different ID, so it isn't trusted. Saving the ARN again links the policy to the new role. This protects against someone recreating a deleted role to gain its access.",
+      "whyWrong": {
+        "A": "Nothing in the scenario points to session tags. The principal shows that the trust policy no longer refers to an existing role.",
+        "B": "Each new role gets a new unique ID, whichever tool creates it. The trust policy would still point to the ID of the first role.",
+        "D": "The session duration limits how long credentials are valid. It has no effect on who may assume the role."
+      }
+    },
+    {
+      "id": "d5c-031",
+      "domain": 5,
+      "topic": "Protecting stream records during a long consumer outage",
+      "question": "A Lambda function that reads from an Amazon Kinesis data stream has been failing for 21 hours because of an outage at a partner. The stream has the default retention period. The partner expects to be back in 6 to 10 hours. The iterator age is 21 hours and rising. The producers can't send old records again, and no record may be lost.\n\nWhat should the on-call engineer do FIRST?",
+      "options": {
+        "A": "Increase the stream's retention period from 24 hours to several days, so that the waiting records stay available until the partner is back.",
+        "B": "Double the number of shards in the stream, so that the Lambda function can catch up faster when the partner is available again.",
+        "C": "Delete the event source mapping, and create it again with a starting position of LATEST when the partner is available again.",
+        "D": "Add an on-failure destination to the event source mapping, and set the maximum record age to 20 hours so that old records are sent to an Amazon SQS queue."
+      },
+      "correct": [
+        "A"
+      ],
+      "choose": 1,
+      "explanation": "By default a Kinesis data stream keeps records for 24 hours, so the first records will be lost in 3 hours. That deadline comes before the partner's recovery. The retention period can be raised at any time, up to 365 days, and it gives the team time to recover without data loss.",
+      "whyWrong": {
+        "B": "More shards help new records to be processed in parallel. They don't stop the oldest records from expiring in 3 hours.",
+        "C": "LATEST skips every record that arrived before the new mapping. All the waiting records would be lost.",
+        "D": "For streams, an SQS destination receives details about the failed batch and not the records themselves. The records would still expire."
+      }
+    },
+    {
+      "id": "d5c-032",
+      "domain": 5,
+      "topic": "Maintenance automation competing with Auto Scaling health checks",
+      "question": "A nightly Systems Manager Automation runbook stops one EC2 instance at a time in an Auto Scaling group, changes a setting that needs a stopped instance, and starts it again.\n\nOn most nights the runbook fails with \"instance is not in a valid state\". The Auto Scaling activity history shows entries such as \"an instance was taken out of service in response to an EC2 health check indicating it has been terminated or stopped\".\n\nThe rest of the group must keep its normal health checks during the maintenance. What should a DevOps engineer change?",
+      "options": {
+        "A": "Turn on instance scale-in protection for the instance before it is stopped, and remove the protection when the runbook has finished.",
+        "B": "Increase the group's health check grace period to one hour, so that a stopped instance has enough time to start again.",
+        "C": "Suspend the group's HealthCheck and ReplaceUnhealthy processes at the beginning of the runbook, and resume them at the end.",
+        "D": "Add steps that move the instance to Standby before the runbook stops it, and that return it to service when the change is done."
+      },
+      "correct": [
+        "D"
+      ],
+      "choose": 1,
+      "explanation": "To Auto Scaling, a stopped instance is an unhealthy one, so it terminates the instance while the runbook is still working on it. Auto Scaling doesn't run health checks on instances in Standby. The setting affects only that one instance, and the rest of the group stays protected.",
+      "whyWrong": {
+        "A": "Scale-in protection only covers scale-in. It doesn't stop Auto Scaling from replacing an instance that fails a health check.",
+        "B": "The grace period applies after an instance enters service. It doesn't protect one that has been running for days.",
+        "C": "This would work for the one instance, but it turns off health checks for the whole group. The others must keep theirs."
+      }
+    },
+    {
+      "id": "d5c-033",
+      "domain": 5,
+      "topic": "Event storm that floods remediation runbooks",
+      "question": "An EventBridge rule starts a Systems Manager Automation runbook for each noncompliant security group that AWS Config reports. The runbook takes about 4 minutes.\n\nA faulty infrastructure release changed 900 security groups several times within ten minutes. The rule started more than 7,000 automations. Many ran for the same security group and overwrote each other's changes. Others waited for hours or were rejected, and urgent runbooks from other teams were stuck behind them.\n\nWhich actions make the design safe for such an event storm? (Choose TWO.)",
+      "options": {
+        "A": "Add a second EventBridge rule with the same pattern that starts the runbook in another Region, so that the load is shared.",
+        "B": "Set the retry policy of the EventBridge target to 24 hours and 185 attempts, so that rejected starts are tried again.",
+        "C": "Send the events to an Amazon SQS queue, and start runbooks from a Lambda consumer that has a low concurrency and checks how many are running.",
+        "D": "Reduce the runbook's timeout to 30 seconds, so that each automation ends sooner and frees its place for the next one.",
+        "E": "Record each security group in a DynamoDB table with a conditional write, and skip events for a group whose remediation is already running."
+      },
+      "correct": [
+        "C",
+        "E"
+      ],
+      "choose": 2,
+      "explanation": "Automations share limits for the account and Region, so one noisy source can block all other runbooks. A queue absorbs the burst, and the consumer starts only as many runs as the account can handle. The conditional write makes sure that only one run at a time works on each security group.",
+      "whyWrong": {
+        "A": "Both rules would match every event, which doubles the number of runs. The duplicate runs for one group would remain.",
+        "B": "That is already the default. More retries add load and don't stop duplicates or protect the other teams' runbooks.",
+        "D": "The work takes about 4 minutes. A short timeout would stop runbooks halfway and leave security groups half changed."
+      }
+    },
+    {
+      "id": "d5c-034",
+      "domain": 5,
+      "topic": "Old parameter change activated by a maintenance reboot",
+      "question": "An Amazon RDS for PostgreSQL DB instance was rebooted at 03:00 on Sunday during its maintenance window. Since then the application has often failed with \"FATAL: sorry, too many clients already\". Before that night it used about 900 connections without problems.\n\nThere were no application deployments in the last month. The recent RDS events show only the maintenance. CloudTrail shows that a contractor changed max_connections from 2000 to 200 in the custom DB parameter group 19 days ago.\n\nWhat explains the outage, and which check would have warned the team?",
+      "options": {
+        "A": "The maintenance reset the parameter group to the engine's default values. Compare the custom group with the default group after every maintenance window.",
+        "B": "The changed static parameter took effect only at the reboot. Regularly look for DB instances whose parameter apply status is pending-reboot, and review them.",
+        "C": "The reboot moved the instance to a smaller host with less memory, which lowered the connection limit. Alert on changes to the FreeableMemory metric.",
+        "D": "The application opened more connections because the reboot cleared its connection pool. Alert when the DatabaseConnections metric goes above 1,000."
+      },
+      "correct": [
+        "B"
+      ],
+      "choose": 1,
+      "explanation": "In RDS for PostgreSQL, max_connections is a static parameter. A change to it waits with the status pending-reboot until the DB instance is rebooted. That can be weeks later, when nobody remembers the change. Look for pending changes before any planned reboot.",
+      "whyWrong": {
+        "A": "Maintenance doesn't reset a custom parameter group. CloudTrail shows that the value was changed by a person.",
+        "C": "A reboot doesn't change the instance class or its memory. The limit was set explicitly in the parameter group.",
+        "D": "The application needs about 900 connections, as before. The limit fell to 200, so this alarm would never fire."
+      }
+    },
+    {
+      "id": "d5c-035",
+      "domain": 5,
+      "topic": "Auto Scaling process left suspended after an incident",
+      "question": "A service slowed down badly during the Monday morning peak. The Auto Scaling group had 6 instances with CPU above 95%, and its maximum size is 30. The target tracking alarm was in ALARM for 50 minutes, but the group launched nothing. There are no failed scaling activities, and the EC2 quotas are far from their limits.\n\nThe output of describe-auto-scaling-groups contains:\n\n\"DesiredCapacity\": 18,\n\"SuspendedProcesses\": [ { \"ProcessName\": \"Launch\", \"SuspensionReason\": \"User suspended at 2026-03-06T22:14:09Z\" } ]\n\nAn unrelated incident was handled on that Friday evening. What should the team do to restore scaling and prevent a repeat?",
+      "options": {
+        "A": "Set the desired capacity to 30 by hand, and replace the target tracking policy with scheduled scaling for the Monday peak.",
+        "B": "Lower the target tracking policy's CPU target from 60% to 40%, so that the group starts to scale out earlier in the morning.",
+        "C": "Resume the Launch process for the group, and add an automated check that reports suspended processes in all production groups.",
+        "D": "Delete the group and create it again from the launch template, because an administrative suspension can't be removed by a customer."
+      },
+      "correct": [
+        "C"
+      ],
+      "choose": 1,
+      "explanation": "The scaling policy worked, because the desired capacity rose to 18. The group couldn't launch instances because someone had suspended the Launch process on Friday and never resumed it. Temporary changes made in an incident need a check that finds them, and a step in the runbook that undoes them.",
+      "whyWrong": {
+        "A": "The desired capacity is already 18, and the group still launches nothing. No policy or manual value helps while Launch is suspended.",
+        "B": "The policy already worked and raised the desired capacity to 18. The group can't act on it, so an earlier trigger changes nothing.",
+        "D": "The reason says that a user suspended the process. Customers can resume processes, including those that Auto Scaling suspended itself."
+      }
+    }
+  ]
+}

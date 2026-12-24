@@ -1,0 +1,613 @@
+{
+ "title": "Domain 2 drill C2 – 27 questions",
+ "questions": [
+  {
+   "id": "d2c-029",
+   "domain": 2,
+   "topic": "Availability Zones in environment-agnostic CDK stacks",
+   "question": "A CDK app creates a VPC with this code:\n\nconst app = new cdk.App();\nconst net = new NetworkStack(app, 'Network');\n// inside NetworkStack\nnew ec2.Vpc(this, 'Vpc', { maxAzs: 3 });\n\nThe stack is deployed to eu-west-1 with an AWS CLI profile. The Region has three Availability Zones for this account, but the VPC gets subnets in only two. There are no errors. A resilience rule requires three zones.\n\nWhat is the cause, and how should the team fix it?",
+   "options": {
+    "A": "The maxAzs value is only a hint that CloudFormation may reduce when addresses are short. Set a larger CIDR block so that six subnets fit into the VPC.",
+    "B": "The account is limited to two Availability Zones for each VPC by default. Request a quota increase for subnets for each Availability Zone in Service Quotas.",
+    "C": "The stack has no env property, so the CDK can't look up the zones and assumes two. Set env with an explicit account and Region, and deploy the stack again.",
+    "D": "The third zone doesn't offer NAT gateways, so the L2 construct leaves it out. Set natGateways to 2 so that the third zone gets subnets without its own NAT gateway."
+   },
+   "correct": [
+    "C"
+   ],
+   "choose": 1,
+   "explanation": "Without env, the stack is environment-agnostic. The CDK can't look up the real zones, so it assumes two, which works in any Region. With an explicit account and Region, the CDK looks up the zones and maxAzs: 3 takes effect.",
+   "whyWrong": {
+    "A": "The CDK decides on the subnets at synthesis. CloudFormation doesn't reduce them, and the default range is large enough.",
+    "B": "There is no such default limit. The quota for subnets applies to a VPC and is far higher.",
+    "D": "The construct doesn't check whether a zone offers NAT gateways. The number of zones comes from the stack's environment."
+   }
+  },
+  {
+   "id": "d2c-030",
+   "domain": 2,
+   "topic": "Per-environment settings in a CDK app",
+   "question": "A CDK app deploys the same stacks to development, staging and production. Production needs Multi-AZ databases, a different removal policy and an extra monitoring stack. The code reads these choices from CfnParameter objects and from environment variables inside constructs.\n\nThere are three problems. An if statement on a CfnParameter value never works as expected, two engineers get different templates from the same commit, and nobody can see production's settings in a pull request.\n\nWhich approach fixes all three problems?",
+   "options": {
+    "A": "Replace every if statement with a CfnCondition and Fn.conditionIf, and pass all values as CloudFormation parameters from the pipeline.",
+    "B": "Keep the environment variables, but set them in a shared shell script that every engineer and the pipeline must run before cdk synth.",
+    "C": "Create one long-lived Git branch for each environment, and keep the values for that environment as constants in the branch.",
+    "D": "Define a typed configuration object for each environment in the code, and pass it as props to stacks that are created once per environment."
+   },
+   "correct": [
+    "D"
+   ],
+   "choose": 1,
+   "explanation": "The CDK recommends making decisions at synthesis in the programming language. A CfnParameter is only a token at that time, so a normal if can't read its value. Configuration in code is reviewed in pull requests and gives the same templates on every machine.",
+   "whyWrong": {
+    "A": "Conditions would work at deployment, but the values stay in the pipeline and not in the code. An extra stack also can't be added with a condition.",
+    "B": "The output still depends on the machine and on whether the script was run. Constructs that read environment variables are a known anti-pattern.",
+    "C": "The branches drift apart, and each change must be merged several times. The environments then no longer run the same code."
+   }
+  },
+  {
+   "id": "d2c-031",
+   "domain": 2,
+   "topic": "Restricting what CDK deployments can create",
+   "question": "A company allows development teams to deploy CDK apps in their own accounts. Each account was bootstrapped with the default command. A security review finds two issues:\n\n- The role that CloudFormation uses to deploy CDK stacks has AdministratorAccess.\n- Roles that a CDK app creates can have more permissions than the company's DevBoundary policy allows.\n\nThe company wants to fix both issues in the bootstrap configuration. Which options should it use when it runs cdk bootstrap again? (Choose TWO.)",
+   "options": {
+    "A": "Use --trust with the ID of the security account, so that every deployment is first approved by a principal in that account.",
+    "B": "Use --qualifier with a different value for each team, so that every team gets a separate role with fewer permissions.",
+    "C": "Use --termination-protection, so that teams can't replace the bootstrap roles with versions that have more permissions.",
+    "D": "Use --cloudformation-execution-policies with the ARN of a customer managed policy that allows only approved services, and allows IAM role creation only with DevBoundary.",
+    "E": "Use --custom-permissions-boundary with the name of the DevBoundary policy, so that the boundary applies to the execution role."
+   },
+   "correct": [
+    "D",
+    "E"
+   ],
+   "choose": 2,
+   "explanation": "The execution role gets AdministratorAccess unless you give it other policies during bootstrapping. The permissions boundary caps that role. A policy that allows role creation only with the boundary makes sure that the roles in the app are capped too.",
+   "whyWrong": {
+    "A": "The trust option lets another account deploy into this one. It widens access and adds no approval.",
+    "B": "A qualifier only separates bootstrap resources by name. The new execution role would still get AdministratorAccess.",
+    "C": "Termination protection only prevents deleting the bootstrap stack. It doesn't reduce any permission."
+   }
+  },
+  {
+   "id": "d2c-032",
+   "domain": 2,
+   "topic": "Permissions on resources imported into a CDK app",
+   "question": "A CDK app in account B uses a bucket that the data team owns in account A:\n\nconst raw = s3.Bucket.fromBucketName(this, 'Raw', 'data-raw-a');\nraw.addToResourcePolicy(statement);   // allow loader role\nraw.grantRead(loaderFn);\n\nThe deployment in account B succeeds. The Lambda function then gets AccessDenied when it reads objects. Its execution role has the correct s3:GetObject and s3:ListBucket statements. The objects use SSE-S3.\n\nWhat is the cause, and what should be done?",
+   "options": {
+    "A": "The grantRead call was overwritten by addToResourcePolicy, because both create the same policy. Remove addToResourcePolicy and deploy the app again.",
+    "B": "The CDK can't change the policy of a bucket that was only imported, so that call did nothing. The data team must allow the function's role in the bucket policy in account A.",
+    "C": "The bucket was imported by name, so the CDK can't build its ARN. Use fromBucketArn, and the CDK will then update the bucket policy in account A during deployment.",
+    "D": "Cross-account reads need S3 Object Ownership set to object writer. Change this setting in the CDK app and upload all of the objects again."
+   },
+   "correct": [
+    "B"
+   ],
+   "choose": 1,
+   "explanation": "Imported resources are only references. Calling addToResourcePolicy on them does nothing and causes no deployment error. Cross-account access needs both the identity policy, which exists, and a bucket policy in the owner's account, which is missing.",
+   "whyWrong": {
+    "A": "The calls don't overwrite each other. The role already has the right statements, so grantRead worked for the identity policy.",
+    "C": "The CDK can build the ARN from the name. No import method lets the CDK change a resource that the app doesn't own.",
+    "D": "Object ownership matters for ACLs. Access is missing here because the bucket policy doesn't allow the role."
+   }
+  },
+  {
+   "id": "d2c-033",
+   "domain": 2,
+   "topic": "Choosing an IaC tool for AWS and SaaS resources",
+   "question": "A company wants one infrastructure as code tool for its platform team. Requirements:\n\n- One change must be able to create AWS resources, DNS records at a third-party provider and monitors in a SaaS monitoring tool.\n- Reviewers must see a preview of all of these changes together before they are applied.\n- The team has no capacity to write or host its own providers or custom resource handlers.\n- The team accepts responsibility for storing and locking state.\n\nBoth SaaS vendors publish maintained Terraform providers, but they have no CloudFormation registry extensions. Which tool should the team choose?",
+   "options": {
+    "A": "AWS CDK, with a Lambda-backed custom resource for each of the DNS and monitoring APIs, because change sets show the preview for all resources",
+    "B": "AWS SAM, with sam sync for the AWS resources and a script in a build hook that calls the vendors' APIs during each deployment",
+    "C": "Terraform, with the vendors' providers next to the AWS provider, and with locked remote state in an encrypted and versioned Amazon S3 bucket",
+    "D": "CloudFormation with StackSets, with the vendors' API keys as NoEcho parameters so that one operation covers the AWS accounts and both vendors"
+   },
+   "correct": [
+    "C"
+   ],
+   "choose": 1,
+   "explanation": "Terraform uses providers for many platforms and shows one plan for all of them. The vendors already maintain the providers, so the team writes no handlers. The price is that the team must protect and lock the state file, which it accepts. For AWS-only work, CloudFormation or the CDK would avoid that task.",
+   "whyWrong": {
+    "A": "The team would have to write and run the handlers. A change set also shows only that a custom resource changes, not what happens at the vendor.",
+    "B": "SAM is made for serverless applications on AWS. Calls in a script have no preview and no managed state.",
+    "D": "StackSets deploys to AWS accounts. It can't create resources at a vendor without an extension or a custom resource."
+   }
+  },
+  {
+   "id": "d2c-034",
+   "domain": 2,
+   "topic": "Refactoring Terraform code into modules",
+   "question": "A team moves an Amazon RDS DB instance and its subnet group from the root configuration into a new Terraform module. Nothing else changes. The plan now shows:\n\n  # aws_db_instance.main will be destroyed\n  # module.database.aws_db_instance.main will be created\nPlan: 2 to add, 0 to change, 2 to destroy.\n\nThe same code is applied to four environments by a pipeline that has the only write access to the state. The change must be visible in the pull request, and no database may be recreated.\n\nWhat should the team do?",
+   "options": {
+    "A": "Add moved blocks that map the old resource addresses to the new module addresses, and check that the plan shows no destroy actions.",
+    "B": "Run terraform state mv for both resources on an engineer's laptop in each environment, and then merge the pull request with the new module.",
+    "C": "Add lifecycle { prevent_destroy = true } to the DB instance in the module, so that Terraform keeps the existing database and connects it to the new address.",
+    "D": "Add import blocks for the new addresses and apply them, and let Terraform destroy the old addresses in the same run because they point to the same database."
+   },
+   "correct": [
+    "A"
+   ],
+   "choose": 1,
+   "explanation": "Terraform identifies resources by address, so a new address looks like a new resource. A moved block tells Terraform that the old address became the new one. It's part of the code, so it can be reviewed and the pipeline applies it in every environment.",
+   "whyWrong": {
+    "B": "This can work, but engineers have no write access to the state. The change also isn't visible in the pull request and must be repeated four times.",
+    "C": "This setting only makes the plan fail with an error. It doesn't tell Terraform that the resource moved.",
+    "D": "The old addresses would still be destroyed, and that would delete the real DB instance."
+   }
+  },
+  {
+   "id": "d2c-035",
+   "domain": 2,
+   "topic": "Index shifts when removing a Terraform list item",
+   "question": "A Terraform configuration creates one SQS queue for each partner:\n\nvariable \"partners\" { default = [\"acme\", \"birch\", \"corda\", \"delta\"] }\nresource \"aws_sqs_queue\" \"partner\" {\n  count = length(var.partners)\n  name  = \"in-${var.partners[count.index]}\"\n}\n\nThe company ends its contract with birch, and an engineer removes that entry. The plan wants to replace the queues of corda and delta and to destroy one more queue. These queues hold unprocessed messages.\n\nWhich change allows partners to be added and removed without affecting the others?",
+   "options": {
+    "A": "Use for_each with a set of partner names instead of count, and add moved blocks from the numbered addresses to the named ones.",
+    "B": "Keep count, and replace the removed entry with an empty string so that the positions of the remaining partners in the list don't change.",
+    "C": "Add create_before_destroy = true to the resource's lifecycle block, so that Terraform creates the new queues before it deletes the old ones.",
+    "D": "Sort the list with the sort function before it is used, so that every partner always has the same index no matter how the list is changed."
+   },
+   "correct": [
+    "A"
+   ],
+   "choose": 1,
+   "explanation": "With count, a resource's address is its position in the list. If an entry in the middle is removed, all later positions shift. With for_each, the address contains the partner name, so other queues aren't affected. The moved blocks keep the existing queues during the switch.",
+   "whyWrong": {
+    "B": "Terraform would then manage a queue with the name \"in-\" for the empty entry. The list also collects dead entries over time.",
+    "C": "The queues would still be replaced. The messages in the old queues would be lost.",
+    "D": "The indexes still shift when an entry is removed from the middle of a sorted list."
+   }
+  },
+  {
+   "id": "d2c-036",
+   "domain": 2,
+   "topic": "One Command document for Windows and Linux",
+   "question": "A company has 900 managed nodes with the tag App=billing. About one third run Windows Server, and the others run Amazon Linux. A custom Command document with schema version 2.2 must restart the billing agent on all of them. The commands differ: PowerShell on Windows and a shell script on Linux.\n\nThe operations team wants to run one document against one tag target. Each node must run only the commands for its own platform. Which design meets these requirements?",
+   "options": {
+    "A": "Use one aws:runShellScript step that starts with a check of the operating system, and call powershell.exe from the script when it runs on Windows.",
+    "B": "Create two documents, and add a State Manager association for each with a target that combines the App tag with a new tag for the operating system.",
+    "C": "Use one document with an aws:runPowerShellScript step and an aws:runShellScript step, each with a precondition on platformType.",
+    "D": "Create an Automation runbook that calls describe-instance-information for every node, branches on the platform, and sends a separate command to each node."
+   },
+   "correct": [
+    "C"
+   ],
+   "choose": 1,
+   "explanation": "Schema version 2.2 supports steps for several platforms in one document. With a precondition such as StringEquals on platformType and Windows, a step runs only on that platform and is skipped on the others.",
+   "whyWrong": {
+    "A": "The aws:runShellScript plugin runs only on Linux and macOS. On Windows nodes, nothing would run.",
+    "B": "This works, but it needs two documents and an extra tag on 900 nodes. The team wants one document and one target.",
+    "D": "This adds many API calls and logic. A Command document can choose the step for the platform by itself."
+   }
+  },
+  {
+   "id": "d2c-037",
+   "domain": 2,
+   "topic": "Associations that keep running an old document version",
+   "question": "A central account shares the Command document Corp-Hardening with 60 member accounts. State Manager associations in those accounts refer to it by ARN and run once a day.\n\nThe security team created version 5 with a fix. After three days, all association runs succeed, but the nodes still show the results of version 4. In the central account, the document lists version 5 as the latest version and version 4 as the default version.\n\nWhat should the security team do?",
+   "options": {
+    "A": "In each member account, change the DocumentVersion of the association to 5, so that State Manager runs the shared document at that version.",
+    "B": "In the central account, set version 5 as the default version of the document, and let the existing associations use it at their next daily run.",
+    "C": "Remove the share and share the document again with the member accounts, because a share contains only the versions that existed when it was created.",
+    "D": "Run the associations again with the option to apply only at the next cron interval turned off, so that State Manager loads the newest version at once."
+   },
+   "correct": [
+    "B"
+   ],
+   "choose": 1,
+   "explanation": "A new version of an SSM document doesn't become the default version automatically. State Manager runs the default version of shared documents, whatever the association says. Changing the default version in the owner's account updates all 60 accounts at once.",
+   "whyWrong": {
+    "A": "State Manager always runs the default version of a document that another account shares. A specific version can't be used.",
+    "C": "Sharing the document again doesn't change which version is the default. State Manager would still run version 4.",
+    "D": "This only affects when an association runs. It would run version 4 again."
+   }
+  },
+  {
+   "id": "d2c-038",
+   "domain": 2,
+   "topic": "Command injection through SSM document parameters",
+   "question": "A support team may run one custom Command document on production Linux nodes. Its IAM policy doesn't allow AWS-RunShellScript. The document contains:\n\nparameters:\n  LogName:\n    type: String\nmainSteps:\n  - action: aws:runShellScript\n    name: tail\n    inputs:\n      runCommand:\n        - tail -n 200 /var/log/app/{{ LogName }}\n\nIn a test, a support engineer entered \"app.log; cat /etc/shadow\" as LogName and got the content of both files. The document must stay usable for reading application logs. Which changes to the document reduce this risk? (Choose TWO.)",
+   "options": {
+    "A": "Add an allowedPattern to LogName that permits only simple file names, such as ^[a-z0-9-]+\\.log$.",
+    "B": "Change the parameter type from String to StringList, so that the value is treated as a list of separate arguments.",
+    "C": "Set the parameter type to SecureString, so that the value is encrypted before it is sent to the node.",
+    "D": "Set interpolationType to ENV_VAR for LogName, and use the quoted environment variable in the script.",
+    "E": "Add a precondition on platformType with the value Linux to the step, so that only approved nodes run the command."
+   },
+   "correct": [
+    "A",
+    "D"
+   ],
+   "choose": 2,
+   "explanation": "Systems Manager puts the value into the script text before the shell runs it, so extra commands are executed. An allowed pattern rejects such values before the command is sent. With ENV_VAR, the value reaches the script as an environment variable and isn't run as code when it is quoted.",
+   "whyWrong": {
+    "B": "The values are still inserted into the script text. The shell still runs what follows the semicolon.",
+    "C": "This isn't a check of the input. Command documents don't support this as a type for user input either.",
+    "E": "The precondition checks the operating system. The nodes run Linux, so the injected command still runs."
+   }
+  },
+  {
+   "id": "d2c-039",
+   "domain": 2,
+   "topic": "Installing identical patches in test and production",
+   "question": "A company patches Amazon Linux nodes with Systems Manager Patch Manager. Test nodes are patched on the first Tuesday of the month, and production nodes two weeks later. Both groups use a baseline that approves patches 0 days after release.\n\nAn audit found that production received 14 patches that had never been installed in test, because they were released between the two dates. The company wants production to get only patches that were available when test was patched. It accepts one small change to the baselines each month.\n\nWhich solution meets this requirement?",
+   "options": {
+    "A": "Set ApproveAfterDays to 14 in the production baseline only, and keep the value at 0 in the test baseline so that test always gets patches first.",
+    "B": "Run a Scan operation in production on the day of the test run, so that Patch Manager saves the list and installs only these patches two weeks later.",
+    "C": "Put the test and production nodes in one patch group, so that both use the same baseline and therefore always receive the same patches.",
+    "D": "Use the ApproveUntilDate setting in the baseline rules of both groups, and set it each month to the date of the test run."
+   },
+   "correct": [
+    "D"
+   ],
+   "choose": 1,
+   "explanation": "With ApproveUntilDate, the baseline approves only patches that were released on or before a fixed date. Both groups use the same date, so production gets the same approved set two weeks later, even if its window moves.",
+   "whyWrong": {
+    "A": "This is close, but it depends on exact timing. If a maintenance window moves, or test installs a patch late on its day, the two sets differ.",
+    "B": "A scan reports missing patches at that time. A later Install operation evaluates the baseline again and finds the newer patches.",
+    "C": "The same baseline gives different results on different dates when it approves patches at once. That is how the problem started."
+   }
+  },
+  {
+   "id": "d2c-040",
+   "domain": 2,
+   "topic": "Running checks before and after patch reboots",
+   "question": "A company patches 300 EC2 instances in a maintenance window. On each instance, the following must happen in order:\n\n1. Stop the application cleanly before patches are installed.\n2. Install the patches and reboot if needed.\n3. After the reboot, run a check of the application on the same instance.\n\nIf the first step fails on an instance, that instance must not be patched. The team already has Command documents for steps 1 and 3 and wants to write as little orchestration as possible.\n\nWhich solution should the team use?",
+   "options": {
+    "A": "Register three Run Command tasks in the maintenance window with priorities 1, 2 and 3, and use AWS-RunPatchBaseline as the second task for the same targets.",
+    "B": "Run AWS-RunPatchBaseline with the RebootOption set to NoReboot, and add a State Manager association that runs the check once every day.",
+    "C": "Run AWS-RunPatchBaselineWithHooks as the maintenance window task, with the team's stop document as the pre-install hook and its check document as the on-exit hook.",
+    "D": "Write an Automation runbook that loops over the instances, stops the application, patches, waits for the reboot and runs the check on one instance at a time."
+   },
+   "correct": [
+    "C"
+   ],
+   "choose": 1,
+   "explanation": "This document wraps the patch operation with three optional hooks: before installation, after installation without a reboot, and after the reboot. Each hook runs an SSM document on the node. If the pre-install hook fails, the installation is skipped on that node and only the last hook still runs.",
+   "whyWrong": {
+    "A": "Task priorities order whole tasks. They don't stop the patch task on just the instances where the first task failed.",
+    "B": "The instances wouldn't reboot, so the patches wouldn't be fully active. The stop step is missing, and the check isn't linked to patching.",
+    "D": "This can work, but the team must write and maintain the orchestration. An AWS document already has these hooks."
+   }
+  },
+  {
+   "id": "d2c-041",
+   "domain": 2,
+   "topic": "Running existing Ansible playbooks without a control node",
+   "question": "A company manages 400 Linux EC2 instances with Ansible. A single control node connects over SSH and applies the playbooks every night. The playbooks are in a private GitHub repository and have several roles and included files.\n\nThe company wants to close port 22, remove the control node and keep the playbooks as they are. The configuration must still be applied every night, and results must be visible for each instance. All instances are already managed nodes in AWS Systems Manager.\n\nWhich solution meets these requirements with the LEAST rework?",
+   "options": {
+    "A": "Create a State Manager association with the AWS-ApplyAnsiblePlaybooks document and a nightly schedule, and give it the GitHub location and an access token stored as a SecureString parameter.",
+    "B": "Convert the roles to steps in a custom Command document, and run it every night with a State Manager association that targets the instances by tag.",
+    "C": "Move the playbooks into an AWS::CloudFormation::Init section, and let cfn-hup apply the configuration when the nightly pipeline updates the stack.",
+    "D": "Keep the Ansible control node in a private subnet, and let it connect to the instances through Session Manager port forwarding instead of a direct SSH connection."
+   },
+   "correct": [
+    "A"
+   ],
+   "choose": 1,
+   "explanation": "The AWS-ApplyAnsiblePlaybooks document downloads playbooks from GitHub or Amazon S3, including the whole directory structure, and runs them locally on each node. State Manager gives the schedule and shows the status of each instance. SSH and a control node aren't needed.",
+   "whyWrong": {
+    "B": "This removes SSH, but the company must rewrite its playbooks. It wants to keep them as they are.",
+    "C": "This is a complete rewrite in another format. It also works only for instances that a stack manages in this way.",
+    "D": "This closes the port to the network, but the control node remains and must be operated."
+   }
+  },
+  {
+   "id": "d2c-042",
+   "domain": 2,
+   "topic": "Rolling out changed parameters to running ECS tasks",
+   "question": "Twelve Amazon ECS services load their settings from Parameter Store through the secrets section of the task definition. Teams change parameters several times a week. The new value reaches the containers only after someone forces a new deployment, and this is often forgotten.\n\nParameters use the path /svc/<service-name>/. The team wants running services to pick up a change within a few minutes, with a normal rolling deployment, no change to the application code and no polling.\n\nWhich solution meets these requirements?",
+   "options": {
+    "A": "Create an EventBridge schedule that runs every five minutes and compares the parameter versions with those that the tasks loaded at startup.",
+    "B": "Refer to the parameters by ARN without a version in the task definition, so that the ECS agent refreshes the environment variables in running containers.",
+    "C": "Add an expiration policy to each parameter, so that Parameter Store tells ECS to replace the tasks when a new value has been saved.",
+    "D": "Create an EventBridge rule for Parameter Store Change events that invokes a Lambda function to force a new deployment of the matching service."
+   },
+   "correct": [
+    "D"
+   ],
+   "choose": 1,
+   "explanation": "Parameter Store sends an event to EventBridge when a parameter is created, updated or deleted. The event contains the parameter name, so the function can find the service from the path. A forced new deployment starts new tasks that read the current values, and it follows the normal rolling settings.",
+   "whyWrong": {
+    "A": "This is polling, which the team doesn't want. It also needs storage for the versions that were loaded.",
+    "B": "ECS reads the values only when a task starts. It never changes the environment of a running container.",
+    "C": "An expiration policy deletes a parameter at a set time. It isn't connected to ECS deployments."
+   }
+  },
+  {
+   "id": "d2c-043",
+   "domain": 2,
+   "topic": "Linking a generated secret to its database",
+   "question": "A CloudFormation template creates a Secrets Manager secret with GenerateSecretString, an Amazon RDS for MySQL DB instance that uses the secret through dynamic references, and a rotation schedule with a Lambda function from the AWS rotation templates.\n\nThe database works with the generated password. Every rotation fails, and the function logs show:\n\nKeyError: 'Database engine must be set to mysql in order to use this rotation lambda'\n\nThe secret contains only the username and password keys. What should be added to the template?",
+   "options": {
+    "A": "A resource policy on the secret that allows the rotation function to call rds:DescribeDBInstances and read the engine type of the DB instance.",
+    "B": "An AWS::SecretsManager::SecretTargetAttachment that links the secret to the DB instance, with the rotation schedule depending on it.",
+    "C": "A second secret with the credentials of an admin user, and its ARN in the masterarn key so that the function uses the alternating users strategy.",
+    "D": "A database parameter group that turns on IAM database authentication, so that the function can connect to the DB instance without the engine and host values."
+   },
+   "correct": [
+    "B"
+   ],
+   "choose": 1,
+   "explanation": "When the secret is created, the DB instance doesn't exist yet, so the secret can't contain the engine, host or port. The attachment adds these connection details after the database has been created. The rotation function needs them to find the database and connect to it.",
+   "whyWrong": {
+    "A": "The function reads the engine from the secret's JSON. A resource policy on a secret can't grant RDS actions.",
+    "C": "A second secret isn't the problem. The function still needs the engine and the host in the secret that it rotates.",
+    "D": "The rotation function signs in with the values in the secret. IAM authentication doesn't add the missing keys."
+   }
+  },
+  {
+   "id": "d2c-044",
+   "domain": 2,
+   "topic": "Splitting settings between Parameter Store and Secrets Manager",
+   "question": "A company plans where to store settings for 80 microservices. There are two groups:\n\n- About 3,000 plain values, such as endpoints, log levels and batch sizes. They change rarely, are each smaller than 1 KB and aren't confidential.\n- About 90 database passwords. They must rotate automatically every 30 days, and 12 of them must be readable from two other accounts.\n\nThe company wants the lowest cost that still meets these needs, with no custom rotation scheduler. Which choices should it make? (Choose TWO.)",
+   "options": {
+    "A": "Store all of the values in Secrets Manager, and combine the settings of each service in one JSON secret to reduce the number of secrets.",
+    "B": "Store the plain values as standard String parameters in Parameter Store.",
+    "C": "Store the database passwords as advanced SecureString parameters with an ExpirationNotification policy that changes the password.",
+    "D": "Store the plain values as advanced parameters, so that all 3,000 of them fit into one account and Region.",
+    "E": "Store the database passwords in Secrets Manager with a rotation schedule, and use a customer managed KMS key for the 12 shared secrets."
+   },
+   "correct": [
+    "B",
+    "E"
+   ],
+   "choose": 2,
+   "explanation": "Standard parameters have no storage charge and suit small settings that aren't confidential. Secrets Manager has built-in scheduled rotation and resource policies for other accounts. Sharing a secret with another account also needs a customer managed key, because the policy of the AWS managed key can't be changed.",
+   "whyWrong": {
+    "A": "Even combined, the plain values would cost a monthly fee for each secret, and they need neither secrecy nor rotation.",
+    "C": "The policy only sends an event. It doesn't change a password, so the company would have to build the rotation.",
+    "D": "The standard tier allows 10,000 parameters for each account and Region. Advanced parameters would cost money for no benefit."
+   }
+  },
+  {
+   "id": "d2c-045",
+   "domain": 2,
+   "topic": "Tagging EBS volumes launched by Auto Scaling",
+   "question": "A company allocates costs by the CostCenter tag. A CloudFormation stack for an Auto Scaling group is deployed with the stack-level tag CostCenter=4711. The group also has this tag with PropagateAtLaunch: true.\n\nThe cost report shows the EC2 instances under 4711, but about 30% of the stack's cost appears as untagged. These are the EBS volumes that are created from the block device mappings of the launch template.\n\nWhat is the MOST operationally efficient way to tag the volumes of all future instances?",
+   "options": {
+    "A": "Set PropagateAtLaunch to true for the CostCenter tag on the launch template resource too, so that the tag is passed from the instance to its volumes.",
+    "B": "Add a TagSpecifications entry with ResourceType: volume and the CostCenter tag to the launch template data, and use the new template version in the Auto Scaling group.",
+    "C": "Create an EventBridge rule for CreateVolume API calls that starts a Lambda function, which copies the tags from the attached instance to the new volume.",
+    "D": "Turn on the AWS Config rule required-tags for EBS volumes, with a remediation runbook that adds the CostCenter tag to volumes that don't have it."
+   },
+   "correct": [
+    "B"
+   ],
+   "choose": 1,
+   "explanation": "Stack-level tags aren't passed to EBS volumes that come from block device mappings, and Auto Scaling passes tags only to instances. A launch template can set tags for the volumes, so they are tagged from the moment they are created.",
+   "whyWrong": {
+    "A": "PropagateAtLaunch is a setting of tags on an Auto Scaling group. It copies tags to instances, not to volumes.",
+    "C": "This is a custom solution with code to maintain. Volumes made during an instance launch can be tagged directly by the launch template.",
+    "D": "This tags volumes only after they have been created and reported. It adds cost and more parts than a launch template setting."
+   }
+  },
+  {
+   "id": "d2c-046",
+   "domain": 2,
+   "topic": "Central IP address pools for account VPCs",
+   "question": "A company has 70 accounts in AWS Organizations. Teams create VPCs with CloudFormation and choose CIDR blocks from a shared spreadsheet. Overlapping ranges have blocked several Transit Gateway connections.\n\nThe network team wants each new VPC to get a free /22 block automatically from a range that belongs to its environment and Region. Teams must keep using their own templates, and nobody should enter CIDR blocks by hand.\n\nWhich solution meets these requirements with the LEAST operational overhead?",
+   "options": {
+    "A": "Keep the ranges in a DynamoDB table in the network account, and add a Lambda-backed custom resource to every template that reserves a free block and returns it to the VPC.",
+    "B": "Create all of the VPCs in the network account from one StackSet, with a parameter override for the CIDR block of each account, and share the VPCs with the teams through peering.",
+    "C": "Give each account a fixed range through a CloudFormation mapping of account IDs, and use Fn::Cidr in the templates to cut a /22 block from that range.",
+    "D": "Use Amazon VPC IPAM with a pool for each environment and Region, share the pools through AWS RAM, and set Ipv4IpamPoolId and Ipv4NetmaskLength in the VPC templates."
+   },
+   "correct": [
+    "D"
+   ],
+   "choose": 1,
+   "explanation": "IPAM keeps track of all allocations and hands out free blocks that don't overlap. With AWS RAM, member accounts can use the central pools. In the template, the VPC gives only the pool and the netmask length, and IPAM chooses the block.",
+   "whyWrong": {
+    "A": "This can work, but the company must write, secure and maintain its own address management, including releases of unused blocks.",
+    "B": "Someone still has to choose each block for the overrides. The teams would also no longer create VPCs with their own templates.",
+    "C": "The mapping must be maintained for 70 accounts, and two VPCs in the same account would get the same block."
+   }
+  },
+  {
+   "id": "d2c-047",
+   "domain": 2,
+   "topic": "Enforcing the use of IPAM pools",
+   "question": "A network team manages Amazon VPC IPAM pools and shares them with the Workloads OU. Some teams still create VPCs with CIDR blocks that they type in themselves. Other teams use a pool but request a /16, which wastes addresses.\n\nNew VPCs in the Workloads OU must always get their IPv4 range from an IPAM pool, and a block from the workload pool must never be larger than /22. Both rules must prevent the action instead of reporting it later.\n\nWhich actions meet these requirements? (Choose TWO.)",
+   "options": {
+    "A": "Attach an SCP that denies ec2:CreateVpc and ec2:AssociateVpcCidrBlock when the ec2:Ipv4IpamPoolId condition key is null.",
+    "B": "Set the minimum netmask length in the workload pool's allocation rules to /22.",
+    "C": "Turn on automatic import for the workload pool, so that IPAM rejects VPCs with a range that was typed in by hand.",
+    "D": "Create an AWS Config rule that marks VPCs outside IPAM as noncompliant and starts a runbook that deletes them.",
+    "E": "Attach a tag policy that requires an IpamPool tag with an approved pool ID on each VPC in the OU."
+   },
+   "correct": [
+    "A",
+    "B"
+   ],
+   "choose": 2,
+   "explanation": "The condition key is missing from the request when a CIDR block is entered by hand, so the SCP denies the call. The allocation rules of a pool limit the netmask length, and IPAM refuses a request for a block that is larger than allowed. Both controls work before the VPC is created.",
+   "whyWrong": {
+    "C": "Automatic import adds existing ranges to the pool so that IPAM can track them. It doesn't block anything.",
+    "D": "This acts after the VPC exists. The requirement is to prevent it, and deleting VPCs automatically is risky.",
+    "E": "A tag policy controls tag values. It has no effect on where the address range comes from."
+   }
+  },
+  {
+   "id": "d2c-048",
+   "domain": 2,
+   "topic": "Shared allow lists of corporate IP ranges",
+   "question": "A company's 45 accounts have about 600 security groups that allow HTTPS from the same nine corporate network ranges. The ranges are written directly in each team's CloudFormation templates. When an office moves, the network team asks all teams to edit their templates, and this takes weeks.\n\nThe network team wants to change the ranges once in each Region and have all of the security groups follow, without new deployments by the teams.\n\nWhich solution meets these requirements?",
+   "options": {
+    "A": "Create a customer managed prefix list in the network account, share it through AWS RAM, and refer to its ID in the security group rules.",
+    "B": "Store the ranges in a StringList parameter in the network account, and let all templates read it as an SSM parameter type when their stacks are updated.",
+    "C": "Create one security group with the nine ranges in the network account, share it through AWS RAM, and refer to it as the source in every other security group.",
+    "D": "Export the ranges from a stack in the network account, and import them with Fn::ImportValue in the templates of all of the other accounts."
+   },
+   "correct": [
+    "A"
+   ],
+   "choose": 1,
+   "explanation": "A prefix list is a named set of CIDR blocks, and security group rules can refer to it. When the owner adds or removes an entry, all rules that use the list follow. Set the maximum number of entries with care, because this number counts toward the rule quota of each security group.",
+   "whyWrong": {
+    "B": "Each stack would get the new ranges only at its next update, so the teams would still have to deploy.",
+    "C": "A source security group matches traffic from the network interfaces that use the group. It doesn't pass on its own CIDR rules.",
+    "D": "Exports can't be imported from another account. An exported value also can't be changed while it is in use."
+   }
+  },
+  {
+   "id": "d2c-049",
+   "domain": 2,
+   "topic": "Consistent DNS settings for VPCs in many accounts",
+   "question": "A company has 110 VPCs in 65 accounts in one Region. Each VPC needs the same 14 private hosted zones, 6 Route 53 Resolver forwarding rules and 2 DNS Firewall rule groups. Today a script in each new account creates all of the associations. Some VPCs miss new zones, because nobody ran the script again.\n\nThe network team wants to manage this set in one place, so that a new zone reaches every VPC without work in the member accounts. Which solution has the LEAST operational overhead?",
+   "options": {
+    "A": "Share the Resolver rules through AWS RAM, and run a daily Step Functions workflow that authorizes and creates any missing hosted zone associations in all of the accounts.",
+    "B": "Create the zones, rules and rule groups in every account with a StackSet, and let automatic deployment add them to accounts that join the organization.",
+    "C": "Create a Route 53 Profile that contains the hosted zones, Resolver rules and DNS Firewall rule groups, share it through AWS RAM, and associate it with each VPC.",
+    "D": "Point the DHCP options of every VPC to a group of central DNS servers on EC2 that forward to the network account's Resolver and hold copies of all of the zones."
+   },
+   "correct": [
+    "C"
+   ],
+   "choose": 1,
+   "explanation": "A Route 53 Profile groups private hosted zones, Resolver rules and DNS Firewall rule groups. Each VPC is associated once with the Profile. When the network team adds a zone to it, the change applies to all associated VPCs, including those in other accounts.",
+   "whyWrong": {
+    "A": "This keeps the custom automation and only runs it more often. New zones reach the VPCs with a delay.",
+    "B": "The company would have 65 copies of each zone. Every record change would have to be deployed to all of the copies.",
+    "D": "The company would have to run its own DNS servers. DNS Firewall rule groups also wouldn't see which VPC sent a query."
+   }
+  },
+  {
+   "id": "d2c-050",
+   "domain": 2,
+   "topic": "Transit gateway access for newly vended accounts",
+   "question": "A network account owns a transit gateway. New accounts are created in the Workloads OU every week. Each account runs a baseline stack that creates a VPC and an AWS::EC2::TransitGatewayVpcAttachment.\n\nAt the moment, the network team adds each new account ID to a resource share by hand and then accepts each attachment. The baseline stack often fails or waits for hours. Resource sharing with AWS Organizations is turned on.\n\nWhich changes remove both manual steps? (Choose TWO.)",
+   "options": {
+    "A": "Create a transit gateway peering attachment from each new account to the central transit gateway as part of the baseline stack.",
+    "B": "Turn on default route table association and propagation on the transit gateway, so that new attachments skip the approval.",
+    "C": "Share the transit gateway through AWS RAM with the Workloads OU as the principal.",
+    "D": "Turn on the option to automatically accept shared attachments on the transit gateway.",
+    "E": "Allow the baseline stack's execution role to call ec2:AcceptTransitGatewayVpcAttachment in the member account."
+   },
+   "correct": [
+    "C",
+    "D"
+   ],
+   "choose": 2,
+   "explanation": "When a transit gateway is shared with an OU, every account that joins the OU gets access without a change to the share. Attachments from other accounts wait for approval by the owner unless automatic acceptance is turned on. With both changes, the baseline stack runs without help.",
+   "whyWrong": {
+    "A": "Peering connects two transit gateways. Each account would need its own transit gateway, and peering requests must be accepted too.",
+    "B": "These settings decide which route table an attachment uses. They don't accept attachments from other accounts.",
+    "E": "Only the owner of the transit gateway can accept the attachment. The action in the member account has no effect."
+   }
+  },
+  {
+   "id": "d2c-051",
+   "domain": 2,
+   "topic": "Permissions for a Lambda-backed Config rule",
+   "question": "A team writes a custom AWS Config rule in Lambda that checks load balancer settings. It is deployed with CloudFormation in the same account.\n\nAt first, creating the AWS::Config::ConfigRule fails because AWS Config isn't allowed to invoke the function. A developer works around this, and the function now runs. The rule still shows no results, and the function's logs show \"AccessDenied ... is not authorized to perform: config:PutEvaluations\".\n\nWhich items must the template contain so that the rule works? (Choose TWO.)",
+   "options": {
+    "A": "A trust policy on the function's execution role that lets config.amazonaws.com assume the role.",
+    "B": "An AWS::Lambda::Permission that lets config.amazonaws.com invoke the function, created before the rule.",
+    "C": "A statement in the AWS Config recorder's role that allows lambda:InvokeFunction on the function.",
+    "D": "A statement in the function's execution role that allows config:PutEvaluations.",
+    "E": "An EventBridge rule that sends configuration changes to the function and writes its return value to AWS Config."
+   },
+   "correct": [
+    "B",
+    "D"
+   ],
+   "choose": 2,
+   "explanation": "Two permissions work in opposite directions. The function's resource policy lets AWS Config invoke the function. The execution role lets the function send its results back with PutEvaluations. The rule should depend on the Lambda permission, because AWS Config checks it when the rule is created.",
+   "whyWrong": {
+    "A": "The Lambda service assumes the execution role. AWS Config needs permission to invoke the function, not to assume its role.",
+    "C": "AWS Config invokes the function as a service principal, so the function's resource policy must allow it. The recorder's role isn't used.",
+    "E": "AWS Config invokes the function itself. Results come from the PutEvaluations call, not from a return value."
+   }
+  },
+  {
+   "id": "d2c-052",
+   "domain": 2,
+   "topic": "Passing the noncompliant resource to a remediation",
+   "question": "An AWS Config rule finds S3 buckets without versioning. A CloudFormation template defines this automatic remediation:\n\nTargetId: AWS-ConfigureS3BucketVersioning\nParameters:\n  AutomationAssumeRole:\n    StaticValue: { Values: [ !GetAtt FixRole.Arn ] }\n  BucketName:\n    StaticValue: { Values: [ \"app-logs-bucket\" ] }\n  VersioningState:\n    StaticValue: { Values: [ \"Enabled\" ] }\n\nThe rule reports 23 noncompliant buckets. The remediation runs 23 times and each run succeeds, but only app-logs-bucket gets versioning. What should be changed?",
+   "options": {
+    "A": "List all 23 bucket names in the Values array of BucketName, so that the runbook processes every bucket in each run.",
+    "B": "Raise MaximumAutomaticAttempts and RetryAttemptSeconds, so that AWS Config repeats the remediation until all of the buckets are compliant.",
+    "C": "Add s3:PutBucketVersioning on all buckets to the FixRole policy, because the role can currently change only app-logs-bucket.",
+    "D": "Replace the StaticValue of BucketName with a ResourceValue of RESOURCE_ID, so that each run gets its own bucket."
+   },
+   "correct": [
+    "D"
+   ],
+   "choose": 1,
+   "explanation": "AWS Config starts the runbook once for each noncompliant resource, but a static value is the same in every run. RESOURCE_ID is a dynamic value that AWS Config replaces with the ID of the resource in question. For S3 buckets, this is the bucket name.",
+   "whyWrong": {
+    "A": "The runbook expects one bucket name. A fixed list would also miss any bucket that becomes noncompliant later.",
+    "B": "The runs already succeed. More attempts would only configure the same bucket again.",
+    "C": "A missing permission would make the runs fail. They succeed because each run changes the same bucket."
+   }
+  },
+  {
+   "id": "d2c-053",
+   "domain": 2,
+   "topic": "Config rules without recorded resource types",
+   "question": "To save money, a company limited the AWS Config recorder in its accounts to EC2 instances and security groups. Later, the compliance team deployed a change-triggered rule that checks AWS Lambda functions for approved runtimes.\n\nThe rule was created without errors. It shows no resources in scope, although each account has dozens of functions, some with outdated runtimes. New functions don't trigger it either. The rule's Lambda code and its permissions work in a test account that records everything.\n\nWhat is the MOST cost-effective way to make the rule work?",
+   "options": {
+    "A": "Change the recorder to record all supported resource types, including global ones, so that every current and future rule finds its resources.",
+    "B": "Add AWS::Lambda::Function to the list of resource types that the configuration recorder records in each account, and leave the other types out.",
+    "C": "Keep the recorder as it is, and start the rule's evaluation by hand with the StartConfigRulesEvaluation API after each new function is deployed.",
+    "D": "Create an aggregator in the compliance account, so that the rule can read Lambda functions from all accounts without recording them."
+   },
+   "correct": [
+    "B"
+   ],
+   "choose": 1,
+   "explanation": "A change-triggered rule runs when AWS Config records a change to a resource in its scope. If the resource type isn't recorded, there are no configuration items and the rule never runs. Adding this one type gives the rule its data at the lowest extra cost.",
+   "whyWrong": {
+    "A": "This would work, but it records far more than the rule needs. The company limited the recorder to save money.",
+    "C": "A manual start evaluates only resources that AWS Config knows. Functions aren't recorded, so there is still nothing to evaluate.",
+    "D": "An aggregator collects data that AWS Config has already recorded in the source accounts. It doesn't discover new resource types."
+   }
+  },
+  {
+   "id": "d2c-054",
+   "domain": 2,
+   "topic": "Tagging new resources with their creator",
+   "question": "In a shared sandbox account, engineers create EC2 instances from the console, the AWS CLI and scripts. They sign in through IAM Identity Center. Nobody knows who owns the instances that keep running. The platform team wants each new instance to get an Owner tag with the user's identity within a few minutes.\n\nEngineers often forget tags, and their launches must not be blocked. A CloudTrail trail records management events. Which solution meets these requirements?",
+   "options": {
+    "A": "Use an EventBridge rule that matches the EC2 Instance State-change Notification for the running state, and let the target function read the user's identity from the event.",
+    "B": "Attach an SCP that denies ec2:RunInstances if the request has no Owner tag, and send the engineers a guide for setting the tag with every tool.",
+    "C": "Use an EventBridge rule that matches the RunInstances call from CloudTrail and invokes a Lambda function, which tags the instances with the session name from the event.",
+    "D": "Use an organization tag policy with the Owner key and enforcement for ec2:instance, so that AWS adds the tag with the name of the user."
+   },
+   "correct": [
+    "C"
+   ],
+   "choose": 1,
+   "explanation": "The CloudTrail event for RunInstances contains both the caller's identity and the IDs of the new instances. For IAM Identity Center users, the role session name identifies the person. The function adds the tag after the launch, so nothing is blocked.",
+   "whyWrong": {
+    "A": "This event contains only the instance ID and its state. It doesn't say who launched the instance.",
+    "B": "This blocks launches without the tag, which isn't allowed. Engineers could also enter any value they like.",
+    "D": "A tag policy checks values and spelling. It never adds a tag to a resource."
+   }
+  },
+  {
+   "id": "d2c-055",
+   "domain": 2,
+   "topic": "Making new tags visible in past cost data",
+   "question": "A company uses AWS Organizations with one management account. Eight months ago, teams started to tag resources with Project. The finance team now opens Cost Explorer and can't find Project as a tag to group by.\n\nA FinOps engineer in a member account tried to fix this through the API and got an AccessDeniedException. The finance team wants to see costs by project from now on, and also for the past eight months.\n\nWhich actions should be taken in the management account? (Choose TWO.)",
+   "options": {
+    "A": "Activate Project as a user-defined cost allocation tag in the Billing and Cost Management console.",
+    "B": "Use Tag Editor to add the Project tag to all resources again, so that the past costs are assigned to the tag.",
+    "C": "Attach a tag policy for the Project key to the organization root, so that Cost Explorer starts to collect the key.",
+    "D": "Create a new Cost and Usage Report with resource IDs, because existing reports can't include tags that were added later.",
+    "E": "Request a cost allocation tag backfill that starts eight months ago."
+   },
+   "correct": [
+    "A",
+    "E"
+   ],
+   "choose": 2,
+   "explanation": "Tag keys appear in cost tools only after they are activated, and this is done in the management account. Activation normally applies from that point on. A backfill applies the activation to up to 12 past months. It works here because the resources already had the tag during that time.",
+   "whyWrong": {
+    "B": "The resources already have the tag. Adding it again doesn't activate the key or change past cost data.",
+    "C": "A tag policy standardizes tags. It has no link to the activation of cost allocation tags.",
+    "D": "An activated tag appears in existing reports after the next refresh. A new report also contains no earlier tag data by itself."
+   }
+  }
+ ]
+}

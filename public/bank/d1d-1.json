@@ -1,0 +1,633 @@
+{
+ "title": "Domain 1 drill D1 – 28 questions",
+ "questions": [
+  {
+   "id": "d1d-001",
+   "domain": 1,
+   "topic": "Shell state lost between buildspec commands",
+   "question": "A CodeBuild project for a Python service uses this buildspec:\n\nversion: 0.1\nphases:\n  build:\n    commands:\n      - cd services/billing\n      - export RELEASE=$(git rev-parse --short HEAD)\n      - pip install -r requirements.txt\n      - ./package.sh \"$RELEASE\"\n\nThe build fails because requirements.txt can't be found. When an engineer changes the third command to use a full path, pip succeeds, but package.sh receives an empty value. The same commands work when they are pasted into a terminal in the same build image.\n\nWhat is the BEST fix?",
+   "options": {
+    "A": "Move the cd and export commands to the install phase, so that they are complete before the build phase starts.",
+    "B": "Add RELEASE to the exported-variables list in the env section, so that CodeBuild keeps its value between commands.",
+    "C": "Change the first line of the buildspec to version: 0.2 and leave the commands as they are.",
+    "D": "Turn on privileged mode in the project's environment, so that all commands run in one container with a persistent shell."
+   },
+   "correct": [
+    "C"
+   ],
+   "choose": 1,
+   "explanation": "In buildspec version 0.1, CodeBuild runs each command in a separate instance of the shell. A cd or export in one command has no effect on the next. Version 0.2 runs the commands in the same shell instance, so the directory and the variable are kept.",
+   "whyWrong": {
+    "A": "With version 0.1 every command gets a new shell, whichever phase it is in. Moving the commands to an earlier phase still loses the directory and the variable.",
+    "B": "exported-variables makes a value available to later pipeline actions. It doesn't share shell state between commands in one build, and the directory would still be lost.",
+    "D": "The commands already run in one container. Privileged mode is for running a Docker daemon and doesn't change how shells are started."
+   }
+  },
+  {
+   "id": "d1d-002",
+   "domain": 1,
+   "topic": "Missing AppSpec file in a build output artifact",
+   "question": "A pipeline builds a Java application and deploys it to Amazon EC2 with AWS CodeDeploy. The repository has appspec.yml and a scripts folder in its root. The buildspec ends with:\n\nartifacts:\n  base-directory: target\n  files:\n    - app.jar\n\nThe build succeeds. Every deployment fails on all instances before any hook runs, with a message that the CodeDeploy agent did not find an AppSpec file at the root of the unpacked revision.\n\nWhich change will fix the deployments?",
+   "options": {
+    "A": "Remove base-directory, and list target/app.jar, appspec.yml and scripts/**/* under files. Update the source path in the AppSpec file to target/app.jar.",
+    "B": "Keep the artifacts section, and add a second input artifact to the CodeDeploy action that contains the source code, the AppSpec file and the hook scripts.",
+    "C": "Copy appspec.yml to /opt/codedeploy-agent on each instance with user data, so that the agent finds the file before it unpacks the revision.",
+    "D": "Set discard-paths to yes in the artifacts section, so that CodeBuild moves all repository files to the root of the revision."
+   },
+   "correct": [
+    "A"
+   ],
+   "choose": 1,
+   "explanation": "For EC2/On-Premises deployments, appspec.yml must be in the root of the revision. The artifact here contains only app.jar, because base-directory limits the selection to the target folder. The artifact must include the AppSpec file, the hook scripts and the JAR, with paths that match the AppSpec file.",
+   "whyWrong": {
+    "B": "The CodeDeploy action deploys one revision artifact. It doesn't merge the source artifact with the build artifact.",
+    "C": "The agent reads the AppSpec file from the root of each revision. A copy on the instance outside the revision isn't used.",
+    "D": "discard-paths only flattens the files that are already selected. The selection still contains nothing except app.jar."
+   }
+  },
+  {
+   "id": "d1d-003",
+   "domain": 1,
+   "topic": "Image input files for the CodeDeployToECS action",
+   "question": "A team changes an Amazon ECS service from rolling updates to blue/green deployments with AWS CodeDeploy. In the pipeline, they replace the Amazon ECS standard deploy action with the Amazon ECS (Blue/Green) action. A CodeBuild project still builds the image, pushes it to Amazon ECR and writes imagedefinitions.json with the container name and image URI. The repository contains appspec.yaml and taskdef.json, and taskdef.json has a fixed image URI from last month.\n\nThe new deploy action doesn't deploy the image that was just built. The team wants every pipeline run to deploy its own image.\n\nWhich combination of changes is needed? (Choose TWO.)",
+   "options": {
+    "A": "Change the buildspec to write an imageDetail.json file that has an ImageURI key with the new image's URI, and include it in the output artifact.",
+    "B": "Rename imagedefinitions.json to appspec.json, and add the container name and the image URI to its Resources section for CodeDeploy.",
+    "C": "Add a CodeBuild step that calls the ECS UpdateService API with the new image before the deploy action starts the blue/green deployment.",
+    "D": "Replace the image value in taskdef.json with a placeholder such as <IMAGE1_NAME>, and set the artifact and placeholder name in the deploy action's configuration.",
+    "E": "Turn on the force new deployment option in the ECS service, so that CodeDeploy resolves the image URI again for each deployment."
+   },
+   "correct": [
+    "A",
+    "D"
+   ],
+   "choose": 2,
+   "explanation": "The standard ECS action reads imagedefinitions.json, but the blue/green action needs imageDetail.json. The action takes the ImageURI value from that file and puts it where the placeholder is in taskdef.json, then registers a new task definition revision for the deployment.",
+   "whyWrong": {
+    "B": "The AppSpec file names the task definition, container and port. It doesn't carry the image URI, and the two file formats are different.",
+    "C": "A service that uses the CODE_DEPLOY deployment controller can't get a new task definition through UpdateService. CodeDeploy must create the deployment.",
+    "E": "A forced deployment reuses the same task definition. The old image URI is fixed in taskdef.json, so the old image would be started again."
+   }
+  },
+  {
+   "id": "d1d-004",
+   "domain": 1,
+   "topic": "Hook function naming in SAM traffic shifting",
+   "question": "An AWS SAM template defines a function with AutoPublishAlias: live, a Canary10Percent5Minutes deployment preference and a PreTraffic hook. The hook function is in the same template:\n\nPreTrafficCheck:\n  Type: AWS::Serverless::Function\n  Properties:\n    FunctionName: orders-pretraffic-check\n    Handler: check.handler\n    ...\n\nSAM creates the CodeDeploy service role. During each release, the BeforeAllowTraffic event fails and the stack rolls back. The hook function has no log streams at all. When an engineer invokes it by hand, it runs, and its execution role has codedeploy:PutLifecycleEventHookExecutionStatus.\n\nWhat is the cause?",
+   "options": {
+    "A": "The hook function needs its own alias and deployment preference, because CodeDeploy can only call functions through an alias.",
+    "B": "The hook function has to return the string Succeeded as its result, and CodeDeploy marks the event as failed for any other return value.",
+    "C": "The canary's five-minute interval ended before the hook function had finished, so CodeDeploy stopped the function and rolled back the alias.",
+    "D": "The CodeDeploy service role can only invoke hook functions whose names start with CodeDeployHook_, so it isn't allowed to call this function."
+   },
+   "correct": [
+    "D"
+   ],
+   "choose": 1,
+   "explanation": "No log streams means that the function was never invoked by CodeDeploy. The AWS managed policy for the CodeDeploy Lambda role allows lambda:InvokeFunction for other functions only when their names match CodeDeployHook_*. Rename the function, for example to CodeDeployHook_ordersPreTraffic, or give SAM a custom role that can invoke it.",
+   "whyWrong": {
+    "A": "A hook function doesn't need an alias or a deployment preference. CodeDeploy can call it by name or ARN.",
+    "B": "The result is reported by calling PutLifecycleEventHookExecutionStatus, not by a return value. Also, the lack of any logs shows that the function never ran.",
+    "C": "The interval starts when traffic shifts, which is after BeforeAllowTraffic. The function never started, so this isn't a timing problem."
+   }
+  },
+  {
+   "id": "d1d-005",
+   "domain": 1,
+   "topic": "Replacing a failed first stack creation in a test stage",
+   "question": "A pipeline creates a short-lived CloudFormation stack in its test stage, runs tests, and deletes the stack. The deploy action uses the action mode CREATE_UPDATE. Sometimes the first creation fails because of a mistake in the template, and the stack stays in ROLLBACK_COMPLETE. The developer pushes a fix, but the next run fails at the same action with this message:\n\nStack:arn:aws:cloudformation:...:stack/test-app/... is in ROLLBACK_COMPLETE state and can not be updated.\n\nSomeone then has to delete the stack by hand. The stack holds no data that needs to be kept.\n\nWhich change solves this with the LEAST operational overhead?",
+   "options": {
+    "A": "Change the action mode to CHANGE_SET_REPLACE and add a CHANGE_SET_EXECUTE action after it.",
+    "B": "Change the action mode of the deploy action to REPLACE_ON_FAILURE.",
+    "C": "Add a CodeBuild action before the deploy action that reads the stack status and calls delete-stack when the status is ROLLBACK_COMPLETE.",
+    "D": "Turn on automatic retry for the stage, so that CodePipeline runs the failed deploy action again after the developer's fix."
+   },
+   "correct": [
+    "B"
+   ],
+   "choose": 1,
+   "explanation": "CloudFormation can't update a stack whose first creation was rolled back. With REPLACE_ON_FAILURE, the action deletes a stack in a failed state and creates it again. If the stack is healthy, it is updated. This suits test stacks. For production, the delete step is dangerous, so CREATE_UPDATE or change sets are the better choice.",
+   "whyWrong": {
+    "A": "CHANGE_SET_REPLACE replaces a change set, not a stack. A change set can't update a stack that is in ROLLBACK_COMPLETE.",
+    "C": "This works, but it is a script to maintain. The CloudFormation action already has a mode that does it.",
+    "D": "A retry runs the same update against the same failed stack. It gives the same error until the stack is deleted."
+   }
+  },
+  {
+   "id": "d1d-006",
+   "domain": 1,
+   "topic": "Template configuration files for many stack parameters",
+   "question": "A pipeline deploys one CloudFormation template to test and production. The template has 45 parameters. The values for each environment are written as JSON in the ParameterOverrides property of the two CloudFormation actions. After eight more parameters were added, updating the pipeline fails because the ParameterOverrides value is too large. One of the parameters, the container image URI, is produced by the build. The rest are fixed for each environment, and the team wants changes to them to be reviewed in Git.\n\nWhat should the team do?",
+   "options": {
+    "A": "Split the values between two CloudFormation actions in each stage that update the same stack one after the other, so that each one stays under the size limit.",
+    "B": "Move the fixed values to one template configuration file per environment in the repository, reference it in each action's TemplateConfiguration property, and keep only the image URI in ParameterOverrides.",
+    "C": "Store the whole ParameterOverrides JSON in an SSM parameter, and reference that parameter's name in the ParameterOverrides property of each of the two CloudFormation actions.",
+    "D": "Ask AWS Support to raise the quota on the size of the ParameterOverrides property for this account."
+   },
+   "correct": [
+    "B"
+   ],
+   "choose": 1,
+   "explanation": "The ParameterOverrides property is limited to 1 KB. A template configuration file is a JSON file in an input artifact that can hold parameters, tags and a stack policy. It is versioned and reviewed with the code. ParameterOverrides takes precedence over the file, so it is right for the few values that are only known at build time.",
+   "whyWrong": {
+    "A": "Each action would do a separate stack update with only half of the new values. This causes incomplete intermediate states, and the values are still in the pipeline definition.",
+    "C": "ParameterOverrides must hold the parameter values as JSON. The action doesn't read the JSON document from Parameter Store. The values would also be changed outside Git review.",
+    "D": "The 1 KB limit on ParameterOverrides is fixed. Even with more space, the values would stay in the pipeline definition."
+   }
+  },
+  {
+   "id": "d1d-007",
+   "domain": 1,
+   "topic": "Bake time as the rollback window for an ECS release",
+   "question": "An Amazon ECS service on AWS Fargate runs 60 tasks behind an Application Load Balancer. New tasks need 9 minutes to load reference data before they are healthy. After a release, problems usually show up in business metrics within 90 minutes. The company wants all traffic to go back to the old version in less than a minute if a CloudWatch alarm fires in that period. It accepts paying for extra tasks during a release. The team wants to use only features of Amazon ECS itself.\n\nWhich solution meets these requirements?",
+   "options": {
+    "A": "Use rolling updates with a maximum percent of 200 and a minimum healthy percent of 100, and turn on alarm-based rollback for the deployment.",
+    "B": "Use rolling updates with the deployment circuit breaker and rollback, and set the health check grace period to 90 minutes.",
+    "C": "Use the ECS blue/green deployment strategy with a bake time of 0 minutes, and keep the previous task definition revision active for a fast redeploy.",
+    "D": "Use the ECS blue/green deployment strategy with a bake time of 90 minutes, and configure the CloudWatch alarm for deployment rollback."
+   },
+   "correct": [
+    "D"
+   ],
+   "choose": 1,
+   "explanation": "During the bake time, the old (blue) and new (green) service revisions both run after production traffic has moved. If the alarm fires in this period, ECS only has to move the traffic back to tasks that are already warm. The price is double the number of tasks for 90 minutes.",
+   "whyWrong": {
+    "A": "A rolling update stops the old tasks as the new ones become healthy. A rollback has to start old tasks again, and that takes at least 9 minutes.",
+    "B": "The circuit breaker reacts to tasks that fail to start or fail health checks, not to a business metric. The old tasks are also gone when it is needed.",
+    "C": "With no bake time the old tasks are stopped soon after the traffic shift. A redeploy of the old revision needs 9 minutes for new tasks."
+   }
+  },
+  {
+   "id": "d1d-008",
+   "domain": 1,
+   "topic": "Checkpoints in an instance refresh for a staged AMI release",
+   "question": "A pipeline releases a new AMI to an Auto Scaling group of 100 EC2 instances by starting an instance refresh. The operations team wants the following for each release:\n\n- replace 10% of the instances, then wait 1 hour while a separate validation workflow compares error logs\n- start the validation workflow automatically when the 10% are replaced\n- continue without any manual step if the workflow doesn't object\n- cancel the release if the workflow finds a problem\n\nWhich solution meets these requirements with the LEAST custom code?",
+   "options": {
+    "A": "Start the refresh with checkpoints at 10% and 100% and a checkpoint delay of 3,600 seconds. Start the workflow from an EventBridge rule for the checkpoint event, and let it cancel the refresh.",
+    "B": "Set the instance warmup of the refresh to 3,600 seconds and the minimum healthy percentage to 90, and start the workflow from a launch lifecycle hook on each of the new instances.",
+    "C": "Create a second Auto Scaling group with 10 instances from the new AMI, wait for 1 hour in a Step Functions state machine, and then update the main group and delete the second group.",
+    "D": "Change the desired capacity to 110 with the new launch template version, wait 1 hour, and then set it back to 100 so that the default termination policy removes the old instances."
+   },
+   "correct": [
+    "A"
+   ],
+   "choose": 1,
+   "explanation": "Checkpoints pause an instance refresh when a given percentage of instances is replaced. The checkpoint delay sets how long it waits before it continues by itself. Amazon EC2 Auto Scaling sends an event to EventBridge when a checkpoint is reached, and that event can start the validation workflow.",
+   "whyWrong": {
+    "B": "Warmup applies to every batch, so the full refresh would take about 10 hours. A lifecycle hook would also start the workflow once for each instance.",
+    "C": "This can work, but the team has to build and maintain the orchestration that instance refresh checkpoints already provide.",
+    "D": "Scaling in by 10 removes only 10 instances. About 90 instances stay on the old AMI, and nothing starts the validation workflow."
+   }
+  },
+  {
+   "id": "d1d-009",
+   "domain": 1,
+   "topic": "Instance refresh rollback with an SSM-resolved AMI",
+   "question": "An Auto Scaling group uses the $Latest version of a launch template. The template's ImageId is resolve:ssm:/golden/web. A pipeline writes a new AMI ID to that parameter and starts an instance refresh. After a bad AMI reached half of the fleet, the team tried to roll the refresh back, but the rollback option wasn't available. They now want failed health checks during a refresh to return the group to the previous AMI automatically.\n\nWhich change to the pipeline meets the requirement?",
+   "options": {
+    "A": "Keep the launch template as it is, turn on versioning labels for the parameter, and start the refresh with auto rollback and the $Latest version.",
+    "B": "Change the group to use the $Default version of the template, and update the default version number after each successful refresh is finished.",
+    "C": "For each release, create a launch template version that contains the AMI ID itself. Start the refresh with that version number in the desired configuration and with auto rollback turned on.",
+    "D": "Start each refresh with skip matching turned on, so that the instances that still run the previous AMI are kept if the refresh fails."
+   },
+   "correct": [
+    "C"
+   ],
+   "choose": 1,
+   "explanation": "An instance refresh can roll back only when a desired configuration was given, the launch template version is a specific number, and the template doesn't use a Parameter Store alias for the AMI. The old configuration must be a fixed, known state. The pipeline can still read the AMI ID from the parameter when it creates each version.",
+   "whyWrong": {
+    "A": "Rollback isn't available for a group that uses $Latest, or for a launch template that gets its AMI from Parameter Store.",
+    "B": "Rollback needs a specific numbered version. $Default has the same limit as $Latest, and the AMI is still resolved from the parameter.",
+    "D": "Skip matching avoids replacing instances that already match the desired configuration. It doesn't bring replaced instances back to the old AMI."
+   }
+  },
+  {
+   "id": "d1d-010",
+   "domain": 1,
+   "topic": "Agentless file deployment from a pipeline to EC2",
+   "question": "A small internal web application runs on six Amazon Linux EC2 instances behind an Application Load Balancer. A V2 pipeline deploys it with AWS CodeDeploy. The team uses only the file copy and one restart script from CodeDeploy. They find that patching and monitoring the CodeDeploy agent is more work than the application itself. All instances already run SSM Agent as managed nodes. Releases should update two instances at a time and take them out of the load balancer while they are updated.\n\nWhich solution removes the CodeDeploy agent with the LEAST operational overhead?",
+   "options": {
+    "A": "Replace the CodeDeploy action with a CodeBuild action that connects to each instance over SSH in turn, copies the files and runs the script, with the private key in AWS Secrets Manager.",
+    "B": "Replace the CodeDeploy action with an S3 deploy action, and run a cron job on each instance that syncs the bucket every five minutes and restarts the application.",
+    "C": "Keep the CodeDeploy action, uninstall the agent, and set the deployment group to use Systems Manager as the transport for the lifecycle events.",
+    "D": "Replace the CodeDeploy action with the CodePipeline Amazon EC2 deploy action. Select the instances by tag, set the maximum batch to 2, and specify the target group and the restart script."
+   },
+   "correct": [
+    "D"
+   ],
+   "choose": 1,
+   "explanation": "The Amazon EC2 deploy action in CodePipeline uses SSM Agent, so the CodeDeploy agent isn't needed. It finds instances by tag, can run scripts, deploys in batches and can work with target groups. The instance role needs read access to the artifact bucket.",
+   "whyWrong": {
+    "A": "This adds SSH keys, network access and a script for batches and load balancer registration, all of which the team would have to maintain.",
+    "B": "The cron jobs aren't coordinated. All six instances could restart at once, and nothing takes them out of the load balancer.",
+    "C": "CodeDeploy can use Systems Manager to install and update its agent, but EC2 deployments still need the agent to run lifecycle events."
+   }
+  },
+  {
+   "id": "d1d-011",
+   "domain": 1,
+   "topic": "Passing one commit from a platform pipeline to service pipelines",
+   "question": "A monorepo contains shared infrastructure and four services. A platform pipeline deploys the shared infrastructure. When it finishes, four V2 service pipelines in the same account must run and must build the SAME commit that the platform pipeline used, even if newer commits have been merged since. They also need the value of a variable called RELEASE_ID. Today an engineer starts them by hand, and twice a service was built from a newer commit than its infrastructure.\n\nWhich solution meets these requirements with the LEAST custom code?",
+   "options": {
+    "A": "Add an EventBridge rule for the SUCCEEDED state of the platform pipeline, with the four service pipelines as its targets and no input transformer.",
+    "B": "Add a push trigger with a branch filter to each of the four service pipelines, and set their execution mode to QUEUED so that they wait for the platform pipeline.",
+    "C": "Add CodePipeline invoke actions to the last stage of the platform pipeline, one per service pipeline, and set the source revision override and the RELEASE_ID variable in each action.",
+    "D": "Merge the service stages into the platform pipeline as four parallel stages, so that all of them use one source artifact and the same variables."
+   },
+   "correct": [
+    "C"
+   ],
+   "choose": 1,
+   "explanation": "The CodePipeline invoke action starts another pipeline and can pass source revisions and pipeline variables to it. Each service pipeline then uses the exact commit of the platform run instead of the newest commit on the branch.",
+   "whyWrong": {
+    "A": "This starts the pipelines, but each source action takes the newest commit on the branch. The RELEASE_ID value isn't passed either.",
+    "B": "QUEUED mode orders executions of the same pipeline only. Service pipelines don't wait for another pipeline, so they could deploy before the infrastructure.",
+    "D": "Stages in a pipeline run one after the other, not in parallel. One large pipeline would also tie the releases of all four services together."
+   }
+  },
+  {
+   "id": "d1d-012",
+   "domain": 1,
+   "topic": "Release order for a changed event format",
+   "question": "An orders service publishes OrderCreated events to an Amazon EventBridge bus. Three other teams consume them. The orders team must replace the field amount (a number) with a new object called total, which has a value and a currency. Each team has its own pipeline and release schedule, and no team can accept a shared maintenance window. Events may also be replayed from an archive that holds 90 days of old events.\n\nWhich release plan avoids failures in the consumers?",
+   "options": {
+    "A": "Release the producer with the new format first and leave the consumers unchanged. Events that they can't process wait in dead-letter queues until each team has released its own change.",
+    "B": "Release consumers that accept both formats first. Then make the producer send the new field together with the old one, and remove the old field when no consumer uses it.",
+    "C": "Add a step to the producer's pipeline that starts all three consumer pipelines at the same moment, so that all four services change to the new format together.",
+    "D": "Register the new format in the EventBridge schema registry with a higher version number, so that the event bus converts each event to the version that a consumer expects."
+   },
+   "correct": [
+    "B"
+   ],
+   "choose": 1,
+   "explanation": "Consumers have to be able to read a new format before anyone depends on it alone. Tolerant consumers first, then a producer that sends both fields, then a cleanup, means that every step is safe in any order of team releases. Support for the old format must also stay while old events can be replayed from the archive.",
+   "whyWrong": {
+    "A": "Consumers would fail on every new order until their team releases. Orders would be late for days, and a dead-letter queue isn't a migration plan.",
+    "C": "Deployments never finish at exactly the same time, and one can fail. Replayed events in the old format would also break consumers that know only the new one.",
+    "D": "The schema registry stores schemas and generates code bindings. It doesn't convert or validate events on the bus."
+   }
+  },
+  {
+   "id": "d1d-013",
+   "domain": 1,
+   "topic": "Promoting a tested set of service versions together",
+   "question": "A trading platform has nine microservices. Each has its own pipeline that deploys to staging many times a day. End-to-end tests run in staging every hour. Production gets a release once a week, and the services are promoted one by one from whatever version is newest in staging at that moment. Last week the end-to-end tests had passed, but production failed because two services were updated in staging after the test run. The company wants to keep the weekly production release and the independent staging deployments.\n\nWhat should a DevOps engineer do?",
+   "options": {
+    "A": "Freeze staging during each test run, record the image digests of all nine services in a manifest, and deploy to production only from a manifest that passed.",
+    "B": "Run the end-to-end tests again in production right after the weekly release, and roll back each service whose own health checks fail.",
+    "C": "Tag the newest staging image of each service with weekly-release every Sunday night, and point all nine production task definitions at that tag for the release.",
+    "D": "Merge the nine pipelines into one pipeline that builds and deploys all services to staging in order each time any repository changes."
+   },
+   "correct": [
+    "A"
+   ],
+   "choose": 1,
+   "explanation": "The unit that was tested must be the unit that is promoted. A manifest with image digests is a precise record of a combination that passed. The production pipeline takes the manifest as its input, so later changes in staging can't enter the release. The old manifest also gives a clear rollback target.",
+   "whyWrong": {
+    "B": "This finds the problem only after customers are affected. Health checks of single services also miss faults in how services work together.",
+    "C": "The newest images on Sunday are again a combination that was never tested together. A mutable tag also makes it unclear what is deployed.",
+    "D": "This would guarantee a consistent set, but it ends the independent staging deployments that the company wants to keep."
+   }
+  },
+  {
+   "id": "d1d-014",
+   "domain": 1,
+   "topic": "API Gateway stage that keeps serving the old deployment",
+   "question": "An Amazon API Gateway REST API has a prod stage. For last month's release, the team added canary settings to the stage with 10% of traffic, watched the metrics, and was happy with the result. They took no other action. For this month's release, the pipeline runs aws apigateway create-deployment for the prod stage as usual. The command succeeds, but only about 10% of callers see the new resource, and the rest see a version that is two releases old.\n\nWhich action should the pipeline add at the end of a successful canary phase?",
+   "options": {
+    "A": "Flush the stage cache after create-deployment, so that clients no longer receive responses that API Gateway cached for the older deployment.",
+    "B": "Run create-deployment twice, because the first call updates the canary and the second call always updates the production part of the stage.",
+    "C": "Promote the canary, which sets the stage's deployment and stage variables to those of the canary, and then remove the canary settings.",
+    "D": "Increase the canary's percentTraffic value to 100 and leave the settings in place, so that each later release is received by all callers immediately."
+   },
+   "correct": [
+    "C"
+   ],
+   "choose": 1,
+   "explanation": "A canary on a stage has its own deployment ID. New deployments to that stage are attached to the canary, and the production part keeps its old deployment until someone promotes the canary. Promotion copies the canary's deployment ID and stage variable overrides to the stage. Then the canary can be disabled until the next release.",
+   "whyWrong": {
+    "A": "The split is an exact match for the canary percentage, not a cache effect. After a flush, 90% of requests would still go to the old deployment.",
+    "B": "While canary settings exist, each new deployment to the stage goes to the canary. A second call only replaces the canary deployment again.",
+    "D": "All traffic would then permanently go through the canary. The next release would reach every caller at once, with no gradual test phase."
+   }
+  },
+  {
+   "id": "d1d-015",
+   "domain": 1,
+   "topic": "Lambda invoke permission for aliases chosen by stage variables",
+   "question": "An Amazon API Gateway REST API has the stages dev and prod. The integration URI ends with function:orders:${stageVariables.alias}/invocations, and the stage variable alias has the value dev or prod. The dev stage works. A pipeline now creates the prod stage and the prod alias with the AWS CLI. Every call to the prod stage returns HTTP 500, and the execution log shows:\n\nExecution failed due to configuration error: Invalid permissions on Lambda function\n\nDirect invocations of the prod alias work.\n\nWhat should be added to the pipeline?",
+   "options": {
+    "A": "An aws lambda add-permission call for the prod alias that allows apigateway.amazonaws.com to invoke it from this API's ARN.",
+    "B": "An IAM policy on the function's execution role that allows lambda:InvokeFunction on the prod alias for the API Gateway service principal.",
+    "C": "A new deployment of the API to the prod stage, because a changed stage variable takes effect only after the next deployment.",
+    "D": "Provisioned concurrency on the prod alias, because API Gateway can't invoke an alias that has no initialized execution environments."
+   },
+   "correct": [
+    "A"
+   ],
+   "choose": 1,
+   "explanation": "Each alias has its own resource-based policy. The permission for the dev alias doesn't apply to the prod alias. The console offers the add-permission command when an integration uses a stage variable, but an automated pipeline has to run it, or declare an AWS::Lambda::Permission resource, for every alias.",
+   "whyWrong": {
+    "B": "The execution role sets what the function's code may do. The right of API Gateway to invoke the function comes from the function's resource-based policy.",
+    "C": "Stage variables apply as soon as the stage is updated. The error message is about permissions, not about a missing deployment.",
+    "D": "API Gateway can invoke aliases without provisioned concurrency. It would only change cold starts, not permissions."
+   }
+  },
+  {
+   "id": "d1d-016",
+   "domain": 1,
+   "topic": "Gradual release of a new workflow definition",
+   "question": "An AWS Step Functions Standard workflow handles 20,000 loan applications a day. An Amazon EventBridge rule starts it with the state machine ARN. The workflow is deployed with AWS CloudFormation, and a definition change takes effect for all new executions at once. The team wants a new definition to receive 10% of executions for 30 minutes first, and to go back automatically if a CloudWatch alarm on failed executions fires.\n\nWhich solution meets these requirements with the LEAST operational overhead?",
+   "options": {
+    "A": "Create an AWS CodeDeploy application for the state machine with a Canary10Percent30Minutes configuration, and add the alarm to the CodeDeploy deployment group. Leave the EventBridge rule as it is.",
+    "B": "Deploy the new definition as a second state machine, and add a small Lambda function as the rule's target that sends 10% of events to it. Remove the old state machine after 30 minutes.",
+    "C": "Add a Choice state at the start of the workflow that sends 10% of executions to the new states by a random number, and remove it in a second deployment after 30 minutes.",
+    "D": "Publish a version for each change, and add an AWS::StepFunctions::StateMachineAlias resource with a CANARY deployment preference and the alarm. Point the EventBridge rule at the alias ARN."
+   },
+   "correct": [
+    "D"
+   ],
+   "choose": 1,
+   "explanation": "A state machine alias can split executions between two versions. In CloudFormation, the alias's DeploymentPreference supports LINEAR, ALL_AT_ONCE and CANARY shifts, and rolls back when a listed CloudWatch alarm goes into ALARM. Callers must start the workflow with the alias ARN. Calls with the unqualified ARN always use the latest revision.",
+   "whyWrong": {
+    "A": "CodeDeploy supports EC2/On-Premises, Lambda and ECS. It has no compute platform for Step Functions.",
+    "B": "This can work, but the team has to write and run the routing, the alarm check and the cleanup, which an alias does already.",
+    "C": "Both definitions become mixed in one workflow, each release needs two deployments, and nothing rolls back when the alarm fires."
+   }
+  },
+  {
+   "id": "d1d-017",
+   "domain": 1,
+   "topic": "Making a Step Functions version fully reproducible",
+   "question": "A team publishes a version of an AWS Step Functions state machine for each release, and an alias called prod points to the current version. After a bad release, an engineer pointed the alias back to the previous version. New executions still failed. The state machine definitions call the tasks with ARNs like arn:aws:lambda:...:function:score-risk, and the faulty code was in the score-risk function. The definitions are deployed by a pipeline that also updates the Lambda functions.\n\nWhich combination of changes makes a rollback of the state machine alias restore the old behavior in full? (Choose TWO.)",
+   "options": {
+    "A": "Add an alias named latest to each Lambda function, and use the alias ARN in the state machine definition for all tasks.",
+    "B": "Publish a new version of each Lambda function whose code or configuration changes in the pipeline.",
+    "C": "Change the state machine from the Standard type to the Express type, because Express executions pin the Lambda code at the time of the first start.",
+    "D": "Set the alias routing configuration to 50% for each of the two state machine versions, so that the old version stays active after a release.",
+    "E": "Put the qualified ARN of a published Lambda function version in each task of the state machine definition before the state machine version is published."
+   },
+   "correct": [
+    "B",
+    "E"
+   ],
+   "choose": 2,
+   "explanation": "A state machine version is an immutable snapshot of the definition, but not of the functions that the definition calls. An unqualified function ARN means $LATEST, so the old definition ran the new, faulty code. When each definition names published function versions, a state machine version always runs the same code.",
+   "whyWrong": {
+    "A": "An alias that moves with each release has the same problem as the unqualified ARN. The old state machine version would call the new code.",
+    "C": "The workflow type has no effect on which Lambda code is used. An unqualified ARN always runs $LATEST.",
+    "D": "This splits executions between two definitions. Both definitions would still call the same faulty $LATEST code."
+   }
+  },
+  {
+   "id": "d1d-018",
+   "domain": 1,
+   "topic": "Lambda@Edge release from a pipeline in another Region",
+   "question": "A company runs all its pipelines in eu-west-1. A new pipeline must release a Lambda@Edge function that adds headers on the viewer response of an Amazon CloudFront distribution. The pipeline deploys the function in eu-west-1, points an alias called live at the new code, and updates the distribution to use the alias ARN. The function reads its settings from Lambda environment variables. The distribution update is rejected.\n\nWhich combination of changes is required? (Choose TWO.)",
+   "options": {
+    "A": "Deploy the function in us-east-1, publish a numbered version in each release, and use that version's ARN in the cache behavior.",
+    "B": "Deploy the function to all Regions that have a CloudFront edge location, and add each regional alias ARN to the cache behavior.",
+    "C": "Remove the environment variables, and put the settings into the deployment package when it is built.",
+    "D": "Create the live alias in us-east-1, and let the pipeline move the alias, so that the distribution doesn't change in a release.",
+    "E": "Attach the function to a VPC in eu-west-1 with an interface endpoint for CloudFront, so that the edge locations can reach it."
+   },
+   "correct": [
+    "A",
+    "C"
+   ],
+   "choose": 2,
+   "explanation": "Lambda@Edge functions must be created in US East (N. Virginia) and must be referenced by a numbered version. Custom environment variables aren't supported. A release is therefore a new version plus a distribution update, and the pipeline needs a cross-Region action or stack for us-east-1.",
+   "whyWrong": {
+    "B": "CloudFront replicates the function by itself from us-east-1. A cache behavior takes one function version for each event type.",
+    "D": "Lambda@Edge needs a numbered version. Aliases and $LATEST aren't accepted in the distribution's configuration.",
+    "E": "Lambda@Edge functions can't be attached to a VPC. Edge locations run a replicated copy of the function and don't call back to a Region."
+   }
+  },
+  {
+   "id": "d1d-019",
+   "domain": 1,
+   "topic": "Trying a CloudFront configuration change on part of the viewers",
+   "question": "A media site uses an Amazon CloudFront distribution that supports HTTP/2 and HTTP/3. The team wants to change the cache policy and the origin request policy. An earlier change of this type caused an outage for all viewers. They now want to try the new configuration with 5% of real viewers for one day. A viewer who gets the new configuration should keep it for the whole session. The change should then be moved to production without re-entering it. The domain name and DNS must stay the same.\n\nWhich combination of steps should the team take? (Choose TWO.)",
+   "options": {
+    "A": "Create a second distribution with the same alternate domain name, and use Route 53 weighted records to send 5% of DNS queries to it.",
+    "B": "Turn on Origin Shield for the primary distribution, so that only one Regional cache uses the new policies during the first day.",
+    "C": "Create a staging distribution from the primary one, make the change there, and attach a weight-based continuous deployment policy of 5% with session stickiness.",
+    "D": "Add a second cache behavior with the new policies and the path pattern *, placed after the current one, and give it a weight of 5%.",
+    "E": "Turn off HTTP/3 on the distribution, because continuous deployment isn't available for a distribution that supports it."
+   },
+   "correct": [
+    "C",
+    "E"
+   ],
+   "choose": 2,
+   "explanation": "CloudFront continuous deployment sends up to 15% of traffic to a staging distribution, by weight or by a request header. Weight-based policies can keep a viewer on the same configuration with session stickiness. After the test, the staging configuration is promoted to the primary distribution. It can't be used while the distribution supports HTTP/3.",
+   "whyWrong": {
+    "A": "Two distributions can't both have the same alternate domain name. DNS caching would also make the 5% share inexact.",
+    "B": "Origin Shield adds a cache layer in front of the origin. It doesn't limit a configuration change to some viewers.",
+    "D": "Cache behaviors are matched by path pattern and have no weights. The first match always handles the request."
+   }
+  },
+  {
+   "id": "d1d-020",
+   "domain": 1,
+   "topic": "Pipeline gate for CloudFront Functions code",
+   "question": "A team manages redirects with a CloudFront function that is attached to the viewer request event of a production distribution. A pipeline runs update-function and then publish-function for every commit. Last week a commit with a runtime error went live and all pages returned errors. The team wants the pipeline to run the real function code in the CloudFront Functions runtime against a set of sample request events before any viewer is affected, and to stop if a result is wrong. They don't want to run a second distribution.\n\nWhich solution meets these requirements?",
+   "options": {
+    "A": "Create a CodeDeploy application for the function with a canary configuration, and use a BeforeAllowTraffic hook to run the sample events.",
+    "B": "After update-function, run test-function with the sample events against the DEVELOPMENT stage, and call publish-function only if all results are correct.",
+    "C": "Run the sample events with Node.js and a unit test framework in CodeBuild, and call publish-function only if all of the unit tests have passed.",
+    "D": "Publish the function to the LIVE stage first, run test-function with the sample events against LIVE, and publish the old code again if a result is wrong."
+   },
+   "correct": [
+    "B"
+   ],
+   "choose": 1,
+   "explanation": "A CloudFront function has a DEVELOPMENT and a LIVE stage. update-function changes only DEVELOPMENT. test-function runs that code in the real runtime with a given event and returns the output, errors and compute utilization. publish-function copies the code to LIVE, so the check must come before it.",
+   "whyWrong": {
+    "A": "CodeDeploy shifts traffic for Lambda aliases, but it doesn't support CloudFront Functions.",
+    "C": "Unit tests are useful, but Node.js isn't the CloudFront Functions runtime. Code that works in Node.js can still fail at the edge.",
+    "D": "Publishing to LIVE sends the new code to all viewers of the associated distribution. The test would come too late."
+   }
+  },
+  {
+   "id": "d1d-021",
+   "domain": 1,
+   "topic": "Redirect data separated from edge function releases",
+   "question": "A retailer uses a CloudFront function to redirect old product URLs. The 900 redirect pairs are in a JavaScript object in the function code. The marketing team changes several pairs each day, and each change needs a code review, a pipeline run and a function publish by the engineering team. The function is now close to its maximum code size. Marketing should be able to change redirects without a code release, and lookups should stay at the edge with very low latency.\n\nWhich solution meets these requirements?",
+   "options": {
+    "A": "Store the pairs in an Amazon DynamoDB global table, and let the CloudFront function query the nearest replica for each viewer request that it handles.",
+    "B": "Store the pairs in a CloudFront KeyValueStore that is associated with the function, and give marketing a controlled way to update its keys.",
+    "C": "Replace the function with a Lambda@Edge function on the origin request event that reads a JSON file with the pairs from Amazon S3 for every request.",
+    "D": "Let marketing commit the pairs to a separate JSON file, and change the pipeline so that it adds the file to the function code and publishes the function without a review."
+   },
+   "correct": [
+    "B"
+   ],
+   "choose": 1,
+   "explanation": "CloudFront KeyValueStore is a global, low-latency data store that CloudFront Functions can read. Data can be changed without changing or publishing the function code. It also keeps the pairs out of the function, so the code size limit is no longer a problem.",
+   "whyWrong": {
+    "A": "CloudFront Functions can't make network calls, so the function can't query DynamoDB.",
+    "C": "This adds a call to a Region for requests that aren't cached, and a move to a slower and more costly function type. Cached pages would also never be redirected.",
+    "D": "Each change is still a code release, and the pairs still count toward the maximum function size."
+   }
+  },
+  {
+   "id": "d1d-022",
+   "domain": 1,
+   "topic": "Chunk load errors after a front-end release",
+   "question": "A single-page application is built into index.html and files with content hashes in their names, such as main.4f9c1.js. A pipeline publishes each release with this script:\n\naws s3 sync dist/ s3://web-bucket --delete\naws cloudfront create-invalidation --distribution-id E123 --paths \"/*\"\n\nAfter each release, CloudWatch RUM shows a wave of \"ChunkLoadError: Loading chunk 7 failed\" errors for about an hour, mostly from users who had the site open before the release. New visitors have no problem.\n\nWhat should the team change?",
+   "options": {
+    "A": "Set the maximum TTL of the distribution to 0 seconds, so that each request for a chunk always goes to the S3 bucket and never uses a cached copy.",
+    "B": "Add a CloudFront custom error response that returns index.html with status 200 for each file that is missing in the S3 bucket.",
+    "C": "Run the invalidation before the sync instead of after it, so that edge locations already have the new files when the old files are deleted.",
+    "D": "Stop deleting the previous release's hashed files during the sync. Upload new assets first and index.html last, and remove old assets later with a separate cleanup."
+   },
+   "correct": [
+    "D"
+   ],
+   "choose": 1,
+   "explanation": "Open sessions run the old index.html and load old chunk names when a user moves to another page. The --delete option removes those files, and the invalidation clears them from the edge. Hashed files never conflict with one another, so old and new ones can stay side by side for some time. Uploading index.html last makes sure that it never points to files that aren't there yet.",
+   "whyWrong": {
+    "A": "The files that open sessions ask for no longer exist in the bucket. Without caching, these requests fail even faster.",
+    "B": "The browser would get HTML when it expects JavaScript. The chunk still fails to load, and the real error becomes harder to see.",
+    "C": "An invalidation removes cached objects and doesn't load new ones. The old chunk names would still be deleted from the bucket."
+   }
+  },
+  {
+   "id": "d1d-023",
+   "domain": 1,
+   "topic": "Instant rollback of a static site with release folders",
+   "question": "A company hosts a documentation site with 60,000 files in Amazon S3 behind Amazon CloudFront. A release uploads all files over the old ones, which takes 25 minutes. During that time users see a mix of old and new pages. A rollback means another 25-minute upload. The company wants users to change from one complete release to the next in a single step, and wants a rollback to take a few minutes at most without copying files.\n\nWhich solution meets these requirements?",
+   "options": {
+    "A": "Upload each release to its own prefix. When the upload is complete, change the distribution's origin path to that prefix and invalidate the cache.",
+    "B": "Turn on S3 Versioning for the bucket, upload each release over the previous one, and roll back by restoring the earlier version of every changed object.",
+    "C": "Turn on S3 Transfer Acceleration and use multipart uploads with more parallel threads, so that both releases and rollbacks finish in a few minutes.",
+    "D": "Upload each release to a second bucket, and use an S3 replication rule to copy it to the website bucket when the upload has finished."
+   },
+   "correct": [
+    "A"
+   ],
+   "choose": 1,
+   "explanation": "With one prefix per release, the upload doesn't affect users. The origin path is one setting, so all new requests move to the complete release together. Because old releases stay in the bucket, a rollback is the same small change back to the earlier prefix, followed by an invalidation.",
+   "whyWrong": {
+    "B": "Users still see a mix during the upload. A rollback has to restore versions object by object, which again takes a long time for 60,000 files.",
+    "C": "A faster upload makes the mixed state shorter but doesn't remove it. A rollback still copies all of the files.",
+    "D": "Replication copies objects one by one, so users still see a mix of releases. A rollback also needs all of the files to be copied again."
+   }
+  },
+  {
+   "id": "d1d-024",
+   "domain": 1,
+   "topic": "Keeping users on one version during a weighted ALB shift",
+   "question": "A web shop runs on two Auto Scaling groups, blue and green, each with its own target group. A pipeline releases a new version by changing the weights in the forward action of an Application Load Balancer listener rule from 100/0 to 90/10, 50/50 and 0/100. Both target groups have load balancer cookie stickiness turned on. During the shift, some customers report that the page layout changes back and forth between requests.\n\nWhich change should the team make so that a customer stays on the same version during the shift?",
+   "options": {
+    "A": "Increase the cookie duration of the stickiness setting on both target groups, so that it is longer than the complete traffic shift.",
+    "B": "Turn on cross-zone load balancing for both of the target groups, so that all Availability Zones receive the same weights.",
+    "C": "Turn on target group stickiness in the forward action of the listener rule, with a duration that covers a normal customer session.",
+    "D": "Increase the deregistration delay of the blue target group, so that its existing sessions are drained before green gets traffic."
+   },
+   "correct": [
+    "C"
+   ],
+   "choose": 1,
+   "explanation": "A weighted forward action picks a target group for each request, and stickiness on the target groups themselves doesn't control that choice. With target group stickiness on the rule, the load balancer sets the AWSALBTG cookie, and later requests with this cookie go to the same target group.",
+   "whyWrong": {
+    "A": "This keeps a customer on one instance inside a target group. The choice between the two target groups is still made by weight for each request.",
+    "B": "Cross-zone load balancing spreads requests over targets in all zones. It has no effect on which version a customer gets.",
+    "D": "The deregistration delay starts when targets are deregistered. The blue targets stay registered during the whole shift."
+   }
+  },
+  {
+   "id": "d1d-025",
+   "domain": 1,
+   "topic": "Real device tests in a mobile release pipeline",
+   "question": "A company builds an Android app with AWS CodeBuild in a pipeline. The app passes emulator tests, but users of certain phone models report crashes after nearly every release. The company wants each release candidate to run its existing Appium test suite on about 20 physical phone models, with logs and videos of failures. The release must stop if the tests fail. The company doesn't want to buy or manage phones.\n\nWhich solution meets these requirements with the LEAST operational overhead?",
+   "options": {
+    "A": "Add a CodeBuild action on a reserved capacity fleet that runs 20 Android emulators in parallel, one for each phone model, with nested virtualization turned on.",
+    "B": "Add an Amazon CloudWatch Synthetics canary for each model that runs the Appium suite against the app with a mobile user agent, and stop the pipeline on a canary alarm.",
+    "C": "Publish the release candidate to a beta group in the app store, and add a manual approval that is given when no crash reports have arrived after one week.",
+    "D": "Add a test stage that uses the AWS Device Farm action with the built app package, the Appium test package and a device pool that contains the 20 models."
+   },
+   "correct": [
+    "D"
+   ],
+   "choose": 1,
+   "explanation": "AWS Device Farm runs automated tests, including Appium suites, on real phones and tablets that AWS hosts. CodePipeline has a Device Farm test action, and a failed run fails the action and stops the release. A device pool selects the phone models. Device Farm also keeps logs, screenshots and videos.",
+   "whyWrong": {
+    "A": "Emulators don't show the hardware and vendor problems that cause these crashes. The company needs physical devices.",
+    "B": "Synthetics canaries test web endpoints and APIs with scripts in a browser. They can't install and run an Android app package.",
+    "C": "This depends on users to find crashes, doesn't run the Appium suite, and makes each release a week slower."
+   }
+  },
+  {
+   "id": "d1d-026",
+   "domain": 1,
+   "topic": "iOS build and signing in AWS CodeBuild",
+   "question": "A team builds an iOS app on a Mac mini in the office. The company wants to move the build to AWS CodeBuild and to start it from the same pipeline as the backend. The build needs Xcode, a distribution certificate and a provisioning profile. The security team doesn't allow signing keys in the repository or in the build image. The team creates a normal CodeBuild project with on-demand compute, but finds no environment that can run Xcode.\n\nWhich combination of steps should the team take? (Choose TWO.)",
+   "options": {
+    "A": "Use a custom Linux container image that has Xcode installed, push it to Amazon ECR, and run it with privileged mode in the current project.",
+    "B": "Create a CodeBuild reserved capacity fleet with the macOS operating system in a supported Region, and configure the project to use that fleet.",
+    "C": "Turn on batch builds for the project and choose an arm64 build environment, because Apple silicon and AWS Graviton use the same instruction set.",
+    "D": "Store the certificate and the profile in AWS Secrets Manager, and import them into a temporary keychain on the build machine that is deleted when the build ends.",
+    "E": "Put the certificate and its password in plaintext environment variables of the project, and limit access to the project with an IAM policy."
+   },
+   "correct": [
+    "B",
+    "D"
+   ],
+   "choose": 2,
+   "explanation": "CodeBuild offers macOS only on reserved capacity fleets, in a limited list of Regions. On-demand compute doesn't support it. Reading signing files from Secrets Manager at build time keeps them out of the repository and the image. A temporary keychain matters because machines in a reserved fleet are reused between builds.",
+   "whyWrong": {
+    "A": "Xcode runs only on macOS. It can't be installed in a Linux container, and privileged mode doesn't change that.",
+    "C": "The same processor architecture doesn't make macOS tools run on Linux. The build needs a macOS host.",
+    "E": "Plaintext variables can be seen by anyone who can read the project or build details. Signing keys belong in a secret store."
+   }
+  },
+  {
+   "id": "d1d-027",
+   "domain": 1,
+   "topic": "Isolating parallel test runs in one shared database",
+   "question": "An integration test suite runs in AWS CodeBuild for each pull request. All runs use one Amazon RDS for PostgreSQL test instance. Each run deletes all rows in the tables, loads its test data and then runs the tests. When two pull requests are built at the same time, tests fail with missing or duplicate rows. The team now has 15 to 20 builds at the same time. A new RDS instance per build takes about 12 minutes to start, which the team finds too slow. The whole data set is only 40 MB.\n\nWhich solution removes the failures and keeps the builds fast?",
+   "options": {
+    "A": "Set the project's concurrent build limit to 1, so that each build has the test database for itself from its start to its end.",
+    "B": "Turn on Multi-AZ for the test instance and send half of the builds to the standby, so that fewer builds share the same tables.",
+    "C": "Let each build create, load and use its own schema on the shared instance, named with the build ID, and drop it in a finally block.",
+    "D": "Turn on automatic retry for failed builds, and add a random delay of up to five minutes before the test data is loaded in each of the builds."
+   },
+   "correct": [
+    "C"
+   ],
+   "choose": 1,
+   "explanation": "The failures come from shared data, not from a slow or overloaded instance. A schema or database for each build gives full isolation, takes seconds to create for a 40 MB data set, and needs no new infrastructure. A finally block runs the cleanup even when the tests fail. A scheduled job can remove schemas left by builds that were stopped.",
+   "whyWrong": {
+    "A": "This removes the conflicts, but 15 to 20 builds would wait in a queue behind one another.",
+    "B": "The standby of a Multi-AZ instance deployment can't be used for connections. It also has the same data as the primary.",
+    "D": "This hides the conflict and makes it less frequent. With 20 builds at a time, overlaps would still occur, and builds would be slower."
+   }
+  },
+  {
+   "id": "d1d-028",
+   "domain": 1,
+   "topic": "Pipeline tests that depend on a partner's sandbox",
+   "question": "A pipeline for a checkout service runs integration tests against the sandbox of a payment partner. The sandbox is down several hours each week, has a low request limit and can't simulate declined cards or timeouts. About a third of all pipeline failures come from the sandbox and not from the service. The team wants reliable tests for each commit, including error cases. They also want to know quickly when the partner changes its API.\n\nWhich combination of steps should the team take? (Choose TWO.)",
+   "options": {
+    "A": "In the commit pipeline, run the tests against a stub server that returns stored responses, including declined payments and slow answers.",
+    "B": "Let the integration tests continue on failure in the buildspec, so that a sandbox outage no longer stops a release.",
+    "C": "Send the pipeline's integration tests to the partner's production API with a real company card, and refund the payments after each run.",
+    "D": "Set the retry count of the test action to 10 with a long wait between attempts, so that the pipeline waits until the sandbox is back.",
+    "E": "Run a small set of tests against the real sandbox on a schedule, outside the commit pipeline, and compare the results with the stub's responses."
+   },
+   "correct": [
+    "A",
+    "E"
+   ],
+   "choose": 2,
+   "explanation": "Tests for each commit should depend only on things that the team controls. A stub gives fast, repeatable results and can produce rare error cases. A stub can become outdated, so a separate scheduled check against the real sandbox detects changes in the partner's API without blocking releases.",
+   "whyWrong": {
+    "B": "Real defects in the checkout service would then also pass. A test that can't fail a release gives no protection.",
+    "C": "Tests on every commit would create real payments. The team still couldn't produce timeouts or declined cards at will.",
+    "D": "The sandbox can be down for hours, so releases would be blocked. Extra attempts also use more of the low request limit."
+   }
+  }
+ ]
+}

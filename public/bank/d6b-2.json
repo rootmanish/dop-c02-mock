@@ -1,0 +1,565 @@
+{
+  "title": "Domain 6 drill B2 – 25 questions",
+  "questions": [
+    {
+      "id": "d6b-026",
+      "domain": 6,
+      "topic": "IAM credential report for an access key audit",
+      "question": "An auditor asks a company for monthly evidence about one AWS account. The evidence must list every IAM user and the root user in one file. For each it must show whether MFA is on, when the password was last used, whether access keys are active, when they were last rotated and when they were last used.\n\nA DevOps engineer wants to automate this with the LEAST effort.\n\nWhich solution meets these requirements?",
+      "options": {
+        "A": "Run a monthly job that calls the service last accessed APIs for each IAM user, and save the results to S3.",
+        "B": "Run a monthly Amazon Athena query on the CloudTrail logs that lists the ConsoleLogin, CreateAccessKey and EnableMFADevice events for each user.",
+        "C": "Export the active findings of an IAM Access Analyzer external access analyzer to S3 each month.",
+        "D": "Run a monthly job that generates the IAM credential report and saves the CSV file to an S3 bucket for the auditor."
+      },
+      "correct": [
+        "D"
+      ],
+      "choose": 1,
+      "explanation": "The IAM credential report is a CSV file that covers all IAM users and the root user in an account. It includes password use, MFA status, and the status, rotation date and last use of access keys. IAM generates a new report at most once every four hours, which is enough for a monthly job.",
+      "whyWrong": {
+        "A": "Last accessed data shows which services a principal used. It doesn't report MFA status, password use or key age.",
+        "B": "Logs show events, not current state. Users who did nothing in the period would be missing, and the query needs upkeep.",
+        "C": "External access findings show resources shared outside the zone of trust. They don't list users or credential status."
+      }
+    },
+    {
+      "id": "d6b-027",
+      "domain": 6,
+      "topic": "Trimming SCPs with organization last accessed data",
+      "question": "A company has 25 accounts in an OU named Analytics. The OU has an SCP allow list that permits 120 AWS services. The security team wants to shorten the list to the services that principals in the OU have really used in the past year.\n\nThe team needs service-level data for the whole OU, without deploying anything to the member accounts.\n\nWhich solution meets these requirements with the LEAST operational overhead?",
+      "options": {
+        "A": "From the management account, view the IAM service last accessed information for the Analytics OU, and remove the services that show no recent use.",
+        "B": "Create an unused access analyzer for the organization in IAM Access Analyzer, and remove each service that appears in its unused permission findings.",
+        "C": "Create a CloudTrail Lake event data store for the organization, wait one year for events to collect, and query the distinct event sources for the accounts in the OU.",
+        "D": "Generate an IAM credential report in each of the 25 accounts, combine the reports, and remove the services that no access key has called."
+      },
+      "correct": [
+        "A"
+      ],
+      "choose": 1,
+      "explanation": "IAM keeps service last accessed information for AWS Organizations entities. From the management account you can view it for the root, an OU, an account or a policy. It shows which services allowed by SCPs were last used and by whom, over a tracking period of at least 400 days for most services.",
+      "whyWrong": {
+        "B": "These findings are for each IAM role and user. They don't show which services in the OU's SCP nobody used.",
+        "C": "This costs more and needs a year of new data, while IAM already has the information.",
+        "D": "The credential report shows only the last service that each access key used. It doesn't cover roles or all services."
+      }
+    },
+    {
+      "id": "d6b-028",
+      "domain": 6,
+      "topic": "Protecting the organization trail archive from tampering",
+      "question": "A company sends its AWS CloudTrail organization trail to an S3 bucket in a log archive member account. The logs are encrypted with a customer managed KMS key in the same account. An attacker who gained administrator access in the log archive account tried to destroy the logs.\n\nEven administrators of the log archive account must be prevented from destroying the logs or making them unreadable. Only the SecurityBreakGlass role may do so.\n\nWhich TWO controls should the company add? (Choose TWO.)",
+      "options": {
+        "A": "An SCP on every member account that denies cloudtrail:StopLogging and cloudtrail:DeleteTrail on the organization trail, except for SecurityBreakGlass.",
+        "B": "An SCP on the log archive account that denies deleting objects and changing the policy or lifecycle rules of the log bucket, except for SecurityBreakGlass.",
+        "C": "CloudTrail log file integrity validation on the organization trail, with a daily job that checks the digest files and alerts the security team.",
+        "D": "An SCP on the log archive account that denies disabling, scheduling deletion of, or changing the policy of the log KMS key, except for SecurityBreakGlass.",
+        "E": "An IAM permissions boundary on the administrator roles in the log archive account that denies the same S3 and KMS actions on the logs."
+      },
+      "correct": [
+        "B",
+        "D"
+      ],
+      "choose": 2,
+      "explanation": "SCPs limit every principal in a member account, including administrators and the root user, and can't be changed from inside that account. The logs can be destroyed in two ways: through the bucket, or through the KMS key that encrypts them. Both need protection, with an exception for the break-glass role.",
+      "whyWrong": {
+        "A": "Member accounts already can't stop or delete an organization trail. This doesn't protect the stored logs or the key.",
+        "C": "This detects changed or deleted files. It doesn't prevent an administrator from destroying them.",
+        "E": "An administrator in the account could remove the boundary or use another role. An SCP can't be changed from the member account."
+      }
+    },
+    {
+      "id": "d6b-029",
+      "domain": 6,
+      "topic": "Security Lake data access subscribers",
+      "question": "A company uses Amazon Security Lake for its whole organization. A security partner runs a SIEM platform in its own AWS account. The SIEM must ingest new AWS CloudTrail and VPC Flow Logs records soon after they arrive in the data lake. It must not see any other source, such as Route 53 resolver query logs.\n\nThe company wants the LEAST operational overhead.\n\nWhich solution meets these requirements?",
+      "options": {
+        "A": "Create a Security Lake subscriber with query access for the partner account, limited to the two sources, and have the SIEM run Amazon Athena queries every minute.",
+        "B": "Add the partner account to the bucket policy of the Security Lake bucket, and send S3 event notifications for the whole bucket to an SQS queue in that account.",
+        "C": "Create a Security Lake subscriber with data access for the partner account, limited to the two sources, with notifications for new objects.",
+        "D": "Create an Amazon Data Firehose stream for each source in every account, and deliver to a bucket the partner owns."
+      },
+      "correct": [
+        "C"
+      ],
+      "choose": 1,
+      "explanation": "A Security Lake subscriber can have data access or query access, and you choose which sources it may read. With data access, the subscriber is notified of new objects through an SQS queue or an HTTPS endpoint and then reads them from Amazon S3. This matches a SIEM that ingests continuously.",
+      "whyWrong": {
+        "A": "Query access suits analysts who run queries. Polling with queries is a costly and slow way to ingest a stream of new objects.",
+        "B": "This bypasses Security Lake's access management. The partner could read every source in the bucket.",
+        "D": "This duplicates what Security Lake already collects, and it adds streams to run in every account."
+      }
+    },
+    {
+      "id": "d6b-030",
+      "domain": 6,
+      "topic": "Security Lake rollup Regions",
+      "question": "A company has turned on Amazon Security Lake for its organization in eu-west-1, eu-west-3 and eu-central-1. Its security analysts work only in eu-central-1. They want to use Amazon Athena to query the security data from all three Regions in one place.\n\nAll data must stay in the EU. The company wants the LEAST operational overhead.\n\nWhich solution meets these requirements?",
+      "options": {
+        "A": "Create a query access subscriber in each of the three Regions, and give the analysts a script that runs each query three times and merges the results.",
+        "B": "Set eu-central-1 as a rollup Region with the other two as contributing Regions, and create a query access subscriber in eu-central-1.",
+        "C": "Register the Security Lake buckets in eu-west-1 and eu-west-3 as custom sources of the data lake in eu-central-1, with an AWS Glue job for each.",
+        "D": "Create a query access subscriber in eu-central-1 and select all sources, because a subscriber can read the data of every Region in the organization."
+      },
+      "correct": [
+        "B"
+      ],
+      "choose": 1,
+      "explanation": "A rollup Region collects a copy of the data from its contributing Regions. A subscriber sees only data in its own Region, so creating it in the rollup Region gives analysts one place to query. All three Regions are in the EU, so the residency rule is met.",
+      "whyWrong": {
+        "A": "This works, but analysts don't get one place to query, and the script must be maintained.",
+        "C": "Custom sources are for third-party data that is converted to OCSF. Copying Security Lake's own data this way adds needless jobs.",
+        "D": "A subscriber can access data only in the Region where it was created, unless that Region is a rollup Region."
+      }
+    },
+    {
+      "id": "d6b-031",
+      "domain": 6,
+      "topic": "Sharing RDS snapshots encrypted with the default key",
+      "question": "A company must give another AWS account in the same Region a copy of an Amazon RDS for PostgreSQL database for a migration. The DB instance is encrypted with the AWS managed key aws/rds. The target account must end up with a snapshot that is encrypted with its own KMS key.\n\nData must stay encrypted at every step.\n\nWhich TWO steps are part of the correct solution? (Choose TWO.)",
+      "options": {
+        "A": "In the source account, copy the snapshot with a customer managed key whose key policy allows the target account to use it, and share the copy.",
+        "B": "In the source account, edit the key policy of aws/rds to allow the target account to decrypt, and share the original snapshot with that account.",
+        "C": "In the source account, create an unencrypted copy of the snapshot, share it with the target account, and delete the copy when the migration is done.",
+        "D": "In the target account, create a grant on the aws/rds key of the source account, and restore the DB instance directly from the original snapshot.",
+        "E": "In the target account, copy the shared snapshot and choose a customer managed key that belongs to the target account."
+      },
+      "correct": [
+        "A",
+        "E"
+      ],
+      "choose": 2,
+      "explanation": "A snapshot encrypted with the default aws/rds key can't be shared with another account. Copying it with a customer managed key fixes this, because that key's policy can allow the target account. The target account then makes its own copy with its own key, so it no longer depends on the source account's key.",
+      "whyWrong": {
+        "B": "You can't change the key policy of an AWS managed key. Snapshots encrypted with the default key can't be shared.",
+        "C": "You can't create an unencrypted copy of an encrypted snapshot. It would also break the rule that data stays encrypted.",
+        "D": "The target account can't create grants on another account's AWS managed key, and the original snapshot can't be shared."
+      }
+    },
+    {
+      "id": "d6b-032",
+      "domain": 6,
+      "topic": "Expiry alerts for imported ACM certificates",
+      "question": "A company imports about 300 certificates from an external certificate authority into AWS Certificate Manager. They are used by load balancers in one account and Region. An outage happened when one imported certificate expired. New certificates are imported every week.\n\nThe company wants a ticket to be created about 45 days before any imported certificate expires, with no setup for each certificate.\n\nWhich solution meets these requirements with the LEAST operational overhead?",
+      "options": {
+        "A": "Turn on ACM managed renewal for the imported certificates, and create one EventBridge rule for renewal failures with a target that creates the ticket.",
+        "B": "Create one EventBridge rule for the ACM Certificate Approaching Expiration event, with a target that creates the ticket.",
+        "C": "Create a CloudWatch alarm on the DaysToExpiry metric of each certificate with a threshold of 45 days.",
+        "D": "Create one EventBridge rule for the ACM Certificate Expired event, with a target that creates the ticket."
+      },
+      "correct": [
+        "B"
+      ],
+      "choose": 1,
+      "explanation": "ACM sends daily Certificate Approaching Expiration events for active certificates. For imported and private certificates they start 45 days before expiry by default. One EventBridge rule matches the events of all certificates, including future ones. After renewal, importing to the same certificate ARN keeps the existing service associations.",
+      "whyWrong": {
+        "A": "ACM can't renew imported certificates. The company must get a new certificate and import it again.",
+        "C": "This would alert in time, but the metric is per certificate, so someone must add an alarm for each new import.",
+        "D": "This would come too late to prevent an outage. ACM also doesn't send this event for imported certificates."
+      }
+    },
+    {
+      "id": "d6b-033",
+      "domain": 6,
+      "topic": "ACM renewal blocked by missing DNS validation records",
+      "question": "An Application Load Balancer uses a public certificate issued by AWS Certificate Manager with DNS validation. It renewed automatically for two years. This year ACM reports that it can't validate one domain name for renewal, and the certificate expires in 25 days.\n\nThree months ago the company moved the domain's DNS from Amazon Route 53 to another provider. The website still resolves correctly. The team wants automatic renewal to work again and doesn't want to change the load balancer.\n\nWhat should a DevOps engineer do?",
+      "options": {
+        "A": "Request a new certificate for the same domain with email validation, attach it to the load balancer, and delete the old certificate after the change.",
+        "B": "Renew the certificate with an external certificate authority, and import it into ACM under a new ARN.",
+        "C": "Recreate the Route 53 public hosted zone with the original validation record, so that ACM can look it up.",
+        "D": "Create the ACM validation CNAME record for the domain in the new provider's public DNS zone, and leave it there permanently."
+      },
+      "correct": [
+        "D"
+      ],
+      "choose": 1,
+      "explanation": "ACM renews DNS-validated certificates automatically if the certificate is in use and its validation CNAME records are present in public DNS. The records were probably not copied when the DNS provider changed. Adding the record at the new provider lets ACM validate the domain. The certificate ARN stays the same, so the load balancer doesn't change.",
+      "whyWrong": {
+        "A": "This changes the load balancer. Email validation also needs a person to approve renewals, so it isn't automatic.",
+        "B": "Imported certificates aren't renewed by ACM. This would replace an automatic process with a manual one.",
+        "C": "The domain is now delegated to the other provider. Public DNS queries wouldn't reach a zone in Route 53."
+      }
+    },
+    {
+      "id": "d6b-034",
+      "domain": 6,
+      "topic": "IMDS hop limit to keep pods off the node role",
+      "question": "An Amazon EKS cluster runs on EC2 managed node groups that use a custom launch template. All applications get AWS permissions through EKS Pod Identity. A security test shows that a normal pod, which doesn't use the host network, can still get the node role's credentials from the instance metadata service.\n\nThe team must block this for normal pods. Node components that use the metadata service must keep working.\n\nWhich change meets these requirements?",
+      "options": {
+        "A": "Set the launch template to require IMDSv2 with a response hop limit of 2, and roll the nodes.",
+        "B": "Set the launch template to turn off the instance metadata service completely, and roll the nodes.",
+        "C": "Set the launch template to require IMDSv2 with a response hop limit of 1, and roll the nodes.",
+        "D": "Remove all IAM policies from the node role, because applications already use EKS Pod Identity."
+      },
+      "correct": [
+        "C"
+      ],
+      "choose": 1,
+      "explanation": "With IMDSv2, a caller must first get a token. A response hop limit of 1 means that the token response can't travel past the instance to a pod on the pod network. Host processes and host network pods still work. EKS Pod Identity uses its own agent on the node, so applications keep their permissions.",
+      "whyWrong": {
+        "A": "A hop limit of 2 lets the token response reach a pod through the extra network hop, so pods could still get the credentials.",
+        "B": "Node components that depend on the metadata service would stop working properly.",
+        "D": "Nodes need the role to join the cluster and pull images. Without its policies, nodes would fail."
+      }
+    },
+    {
+      "id": "d6b-035",
+      "domain": 6,
+      "topic": "Security group referencing over a transit gateway",
+      "question": "An application VPC and a database VPC are attached to the same AWS Transit Gateway in one Region. The application runs in an Auto Scaling group. Its subnets are shared with other workloads that must not reach the database.\n\nThe database security group now allows the CIDR ranges of the application subnets. An audit rejects this rule because it is too broad. The rule must follow the application instances automatically when they scale.\n\nWhich solution meets these requirements with the LEAST operational overhead?",
+      "options": {
+        "A": "Turn on security group referencing on the transit gateway and on both VPC attachments, and allow the application's security group in the database's inbound rule.",
+        "B": "Turn on security group referencing on the transit gateway, and allow the database's security group in an outbound rule of the application's security group.",
+        "C": "Create a customer managed prefix list for the instance addresses, reference it in the database's inbound rule, and update it with a Lambda function on scaling events.",
+        "D": "Add a network ACL to the database subnets that allows only the application subnets, and remove the source restriction from the database security group."
+      },
+      "correct": [
+        "A"
+      ],
+      "choose": 1,
+      "explanation": "Transit Gateway supports security group referencing between VPCs attached to the same transit gateway. It must be turned on for both the transit gateway and the VPC attachments, and it applies to inbound rules only. The database can then trust the application's security group, whatever addresses the instances get.",
+      "whyWrong": {
+        "B": "Referencing over a transit gateway works only in inbound rules, and it must also be turned on for the attachments.",
+        "C": "This can work, but it needs custom code, and the list can lag behind during scaling.",
+        "D": "The network ACL still uses subnet ranges, so other workloads in those subnets could reach the database."
+      }
+    },
+    {
+      "id": "d6b-036",
+      "domain": 6,
+      "topic": "Blocking addresses with network ACL deny rules",
+      "question": "A company runs a custom TCP service on EC2 instances behind a Network Load Balancer that preserves client IP addresses. The service must be open to the whole internet on port 9000. Two address ranges are flooding it with connections.\n\nThe on-call engineer must block the two ranges at once, without affecting other clients. The service doesn't use HTTP.\n\nWhich action should the engineer take?",
+      "options": {
+        "A": "Add inbound deny rules for the two ranges to the network ACL of the load balancer's subnets, with rule numbers lower than the rule that allows port 9000.",
+        "B": "Add inbound deny rules for the two ranges to the security group of the instances, and place them above the existing rule that allows port 9000.",
+        "C": "Add inbound deny rules for the two ranges to the network ACL of the load balancer's subnets, with rule numbers higher than the rule that allows port 9000.",
+        "D": "Associate an AWS WAF web ACL with the Network Load Balancer, and add an IP set rule that blocks the two ranges with the highest priority."
+      },
+      "correct": [
+        "A"
+      ],
+      "choose": 1,
+      "explanation": "Security groups can only allow traffic, so blocking particular addresses needs a network ACL. Network ACL rules are processed in order from the lowest number, and the first match wins. The deny rules therefore need lower numbers than the broad allow rule. Other clients still match the allow rule.",
+      "whyWrong": {
+        "B": "Security groups support only allow rules. They have no deny rules and no rule order.",
+        "C": "Network ACL rules are evaluated from the lowest number. The allow rule would match first, and the deny rules would never apply.",
+        "D": "AWS WAF inspects HTTP and HTTPS requests and can't be associated with a Network Load Balancer."
+      }
+    },
+    {
+      "id": "d6b-037",
+      "domain": 6,
+      "topic": "Exposing a service to customers through PrivateLink",
+      "question": "A SaaS provider must offer a TCP service in its VPC to 40 enterprise customers who have their own AWS accounts. Many customers use the same private CIDR ranges as the provider. Customers may reach only this service, and nothing else in the provider's VPC. Traffic must not cross the public internet.\n\nThe provider wants to approve each customer before that customer can connect.\n\nWhich TWO actions should the provider take? (Choose TWO.)",
+      "options": {
+        "A": "Create a VPC peering connection to each customer, and use security groups in the provider's VPC to allow only the service's port.",
+        "B": "Allow all principals (*) on the endpoint service and turn on automatic acceptance, and check each customer's account in the application's login.",
+        "C": "Put the service behind a Network Load Balancer, create a VPC endpoint service for it, and have customers create interface endpoints in their VPCs.",
+        "D": "Share a transit gateway with the customer accounts through AWS RAM, and add a route for the service's subnet to each customer's route table.",
+        "E": "Add each approved customer's AWS account as an allowed principal on the endpoint service, and require acceptance of connection requests."
+      },
+      "correct": [
+        "C",
+        "E"
+      ],
+      "choose": 2,
+      "explanation": "AWS PrivateLink exposes one service through interface endpoints with addresses from the customer's own VPC, so overlapping ranges don't matter. Customers get no route into the provider's VPC. An endpoint service is closed by default. Allowed principals and manual acceptance let the provider approve each customer.",
+      "whyWrong": {
+        "A": "VPC peering doesn't work with overlapping CIDR ranges, and it connects whole networks.",
+        "B": "Anyone with an AWS account could then connect to the load balancer before being approved.",
+        "D": "Overlapping CIDR ranges cause routing conflicts, and this gives customers a network path to a whole subnet."
+      }
+    },
+    {
+      "id": "d6b-038",
+      "domain": 6,
+      "topic": "GuardDuty auto-enable for all organization members",
+      "question": "A company has 140 accounts in AWS Organizations and uses four Regions. Amazon GuardDuty has a delegated administrator, and auto-enable is set to new accounts only. An audit finds that 22 older accounts were never enabled, and that one account was suspended in GuardDuty by mistake.\n\nThe company wants GuardDuty and S3 Protection to be on for every existing and future account in all four Regions, with the LEAST operational overhead.\n\nWhat should the security team do?",
+      "options": {
+        "A": "As the delegated administrator, set auto-enable to all accounts for GuardDuty and S3 Protection in the home Region, which applies to the other Regions.",
+        "B": "Keep auto-enable for new accounts only, and create detectors with S3 Protection by using CloudFormation StackSets.",
+        "C": "As the delegated administrator, set auto-enable to all accounts for GuardDuty and S3 Protection in each of the four Regions.",
+        "D": "Keep auto-enable for new accounts only, and run a scheduled Lambda function that compares the member list with AWS Organizations and enables missing accounts."
+      },
+      "correct": [
+        "C"
+      ],
+      "choose": 1,
+      "explanation": "The auto-enable preference has the values ALL, NEW and NONE. ALL covers existing accounts, new accounts, and accounts that were suspended or removed. It can be set for GuardDuty and for most protection plans. GuardDuty is Regional, so the delegated administrator sets the preference in each Region. The change can take up to 24 hours to reach all members.",
+      "whyWrong": {
+        "A": "GuardDuty is a Regional service. The setting must be made in each Region where the company wants coverage.",
+        "B": "This splits management between two tools, and it can fail in accounts that already have a detector.",
+        "D": "This is custom code for something that GuardDuty does with one setting."
+      }
+    },
+    {
+      "id": "d6b-039",
+      "domain": 6,
+      "topic": "Macie custom data identifiers with keywords",
+      "question": "A company wants Amazon Macie to find its internal customer numbers in S3 objects. A number is two capital letters followed by eight digits. The first scan with only a regular expression returned thousands of false positives, because product codes have the same pattern.\n\nReal customer numbers almost always appear close to words such as \"customer no\" or \"client id\". Test data uses numbers that contain the text QA00.\n\nWhich solution reduces the false positives with the LEAST operational overhead?",
+      "options": {
+        "A": "Use all Macie managed data identifiers in the job, and add an allow list that contains every product code and every test number of the company.",
+        "B": "Create a custom data identifier with only the regular expression, and add a suppression rule that archives findings for buckets that hold product codes.",
+        "C": "Export the discovery results to an S3 bucket, and use an AWS Glue job to remove matches that have no customer keyword in the same object.",
+        "D": "Create a custom data identifier with the regular expression, the nearby words as keywords, a maximum match distance, and QA00 as an ignore word."
+      },
+      "correct": [
+        "D"
+      ],
+      "choose": 1,
+      "explanation": "A custom data identifier combines a regular expression with optional keywords, a maximum match distance and ignore words. Macie then reports a match only if a keyword is close to it, and it skips matches that contain an ignore word. This removes product codes and test numbers during detection.",
+      "whyWrong": {
+        "A": "Managed data identifiers don't know the company's own number format. A full list of product codes would also need constant updates.",
+        "B": "This hides whole buckets, including any real customer numbers in them. The pattern would still match product codes.",
+        "C": "This needs custom processing outside Macie, and the original findings would still contain the false positives."
+      }
+    },
+    {
+      "id": "d6b-040",
+      "domain": 6,
+      "topic": "HIPAA agreement for a whole organization in AWS Artifact",
+      "question": "A healthcare company has 85 AWS accounts in AWS Organizations and adds new accounts every month. Several accounts will process protected health information. The legal team needs a Business Associate Addendum (BAA) with AWS that covers all accounts, including those created later.\n\nThe company also wants to be able to show at any time that the agreement is active.\n\nWhich solution meets these requirements with the LEAST operational overhead?",
+      "options": {
+        "A": "Accept the BAA in AWS Artifact in the account of the security team, which is the delegated administrator for the company's AWS security services.",
+        "B": "Sign in to the management account with the needed AWS Artifact permissions, and accept the BAA as an organization agreement.",
+        "C": "Add a step to the account creation pipeline that signs in to each new account and accepts the BAA as an account agreement in AWS Artifact.",
+        "D": "Create an AWS Audit Manager assessment from the HIPAA framework for all accounts, and use the assessment report as proof of the agreement."
+      },
+      "correct": [
+        "B"
+      ],
+      "choose": 1,
+      "explanation": "AWS Artifact lets the management account accept agreements such as the BAA on behalf of the organization. All existing and future member accounts are covered automatically. AWS Artifact also shows which agreements are active, so the company can prove it when needed.",
+      "whyWrong": {
+        "A": "An organization agreement must be accepted from the management account. An agreement accepted in another account covers only that account.",
+        "C": "This needs automation for each account, leaves room for gaps, and doesn't deal with existing accounts in one step.",
+        "D": "Audit Manager collects evidence about controls. It doesn't create a legal agreement with AWS."
+      }
+    },
+    {
+      "id": "d6b-041",
+      "domain": 6,
+      "topic": "Network perimeter with aws:VpceOrgID",
+      "question": "A company has 400 VPC endpoints in 150 accounts of one organization, and the number changes every week. A new control must make sure that S3 data in member accounts can be reached only from the company's own networks: through any VPC endpoint that the organization owns, or from the public IP range of the head office. The rule must apply even to a valid employee role whose credentials were stolen.\n\nAWS services that access the data on the company's behalf must keep working.\n\nWhich solution meets these requirements with the LEAST operational overhead?",
+      "options": {
+        "A": "A resource control policy that denies S3 access unless aws:SourceVpce is in a list of all endpoint IDs or aws:SourceIp is in the office range, with a pipeline that updates the list.",
+        "B": "A resource control policy that denies S3 access unless aws:PrincipalOrgID is the organization ID, with an exception for AWS service principals.",
+        "C": "A resource control policy that denies S3 access unless aws:SourceIp is in the office range or in the private CIDR ranges of the organization's VPCs.",
+        "D": "A resource control policy that denies S3 access unless aws:VpceOrgID is the organization ID or aws:SourceIp is in the office range, with exceptions for AWS service access."
+      },
+      "correct": [
+        "D"
+      ],
+      "choose": 1,
+      "explanation": "aws:VpceOrgID holds the ID of the organization that owns the VPC endpoint used for the request. One value covers all current and future endpoints. The office range is matched with aws:SourceIp. The aws:PrincipalIsAWSService and aws:ViaAWSService keys keep AWS service access working.",
+      "whyWrong": {
+        "A": "This could work, but hundreds of changing endpoint IDs must be tracked, and the list can exceed the policy size limit.",
+        "B": "This checks who is calling, not from where. Stolen employee credentials would still work from any network.",
+        "C": "aws:SourceIp works only with public addresses and isn't present for requests that come through a VPC endpoint."
+      }
+    },
+    {
+      "id": "d6b-042",
+      "domain": 6,
+      "topic": "Network deny policies and forward access sessions",
+      "question": "A security team attaches an IAM policy to the role of an application that runs in private subnets. It denies every action unless aws:SourceVpce matches one of the company's VPC endpoints. The subnets have interface endpoints for most services, including AWS KMS, and all endpoint IDs are in the policy.\n\nThe application can read SSE-S3 objects through its S3 endpoint. Reads of objects that use SSE-KMS fail with AccessDenied on kms:Decrypt. Stolen role credentials must still be useless outside the company's endpoints.\n\nWhich change should a DevOps engineer make to the deny statement?",
+      "options": {
+        "A": "Add a condition so that the statement applies only when aws:PrincipalIsAWSService is false.",
+        "B": "Add a condition so that the statement applies only when aws:ViaAWSService is false.",
+        "C": "Replace aws:SourceVpce with aws:VpcSourceIp, and list the private address ranges of the application subnets.",
+        "D": "Add a condition so that the statement doesn't apply to kms:Decrypt, and keep the endpoint restriction for all other actions."
+      },
+      "correct": [
+        "B"
+      ],
+      "choose": 1,
+      "explanation": "To read an SSE-KMS object, S3 calls KMS with the role's permissions in a forward access session. That call doesn't carry the endpoint ID of the first request, so the deny statement matches. aws:ViaAWSService is true for such calls. Limiting the deny to requests where it is false keeps the block on direct calls from other networks.",
+      "whyWrong": {
+        "A": "That key is true only when a service principal makes the call itself. Here S3 calls KMS with the application role's identity, so the key is false and the deny still applies.",
+        "C": "This key isn't carried over to calls that a service makes on the role's behalf either, so the KMS call would still be denied.",
+        "D": "Stolen credentials could then call kms:Decrypt directly from any network, which weakens the control more than needed."
+      }
+    },
+    {
+      "id": "d6b-043",
+      "domain": 6,
+      "topic": "CloudFront signed cookies for many private files",
+      "question": "A training company streams paid video courses from Amazon CloudFront. Each course has thousands of small HLS segment files and playlists. The S3 origin is already private through origin access control. At the moment, anyone who knows a file's address can watch a course.\n\nOnly users who have signed in and paid may watch. The player uses fixed file addresses that can't be changed.\n\nWhich solution meets these requirements?",
+      "options": {
+        "A": "Add a trusted key group to the cache behavior, and have the application set CloudFront signed cookies for the course path after sign-in.",
+        "B": "Add a trusted key group to the cache behavior, and have the application create a CloudFront signed URL for the main playlist after sign-in.",
+        "C": "Have the application create an S3 presigned URL for each segment after sign-in, and write new playlists that contain these addresses for each user.",
+        "D": "Add an AWS WAF rule to the distribution that allows requests only if the Referer header contains the domain name of the training site."
+      },
+      "correct": [
+        "A"
+      ],
+      "choose": 1,
+      "explanation": "CloudFront signed cookies give access to many restricted files without changing their addresses. The application signs a policy for the course path, and the browser sends the cookies with each request. A trusted key group on the cache behavior makes CloudFront reject requests without valid signatures.",
+      "whyWrong": {
+        "B": "A signed URL gives access to one file address. The player would request the segments at their fixed addresses without signatures and be refused.",
+        "C": "This changes the file addresses, bypasses CloudFront caching, and needs thousands of URLs for each user.",
+        "D": "A client can easily forge the Referer header. It doesn't prove that the user signed in or paid."
+      }
+    },
+    {
+      "id": "d6b-044",
+      "domain": 6,
+      "topic": "Break-glass access when the identity provider is down",
+      "question": "A company's engineers reach 70 AWS accounts through AWS IAM Identity Center, which uses an external identity provider. During a provider outage last month, nobody could sign in to fix a production problem.\n\nThe company wants an emergency access path that doesn't depend on the identity provider or on IAM Identity Center. Any use of it must be noticed immediately.\n\nWhich TWO actions should the company take? (Choose TWO.)",
+      "options": {
+        "A": "Create a few IAM users with hardware MFA in a dedicated emergency account, and let them assume emergency roles created in advance in the workload accounts.",
+        "B": "Create a permission set with AdministratorAccess in IAM Identity Center, and assign it to the on-call group for all production accounts.",
+        "C": "Create EventBridge rules on the CloudTrail events for emergency user sign-in and role use that page the security team, and test the process regularly.",
+        "D": "Turn on root user passwords in all 70 accounts, and store them in a password manager that uses single sign-on from the same identity provider.",
+        "E": "Increase the session duration of the existing permission sets to 12 hours, so that signed-in engineers can keep working through a provider outage."
+      },
+      "correct": [
+        "A",
+        "C"
+      ],
+      "choose": 2,
+      "explanation": "An emergency path must not share the failure points of normal access. A small number of IAM users with strong MFA in a separate account can assume roles that already exist in the workload accounts. The path is powerful, so each use must raise an alert, and regular tests make sure that it works.",
+      "whyWrong": {
+        "B": "This path still depends on IAM Identity Center and the identity provider, so it fails in the same outage.",
+        "D": "The password manager depends on the failed provider. Routine use of root users is also bad practice.",
+        "E": "This helps only people who are already signed in. Nobody new can sign in, and long sessions add risk."
+      }
+    },
+    {
+      "id": "d6b-045",
+      "domain": 6,
+      "topic": "Centralized root access for member accounts",
+      "question": "A company has 160 member accounts in AWS Organizations. Each has a root user with a password and an MFA device in a safe. An auditor wants these long-term root credentials removed. In one member account, a wrong S3 bucket policy now denies access to all principals, and normally only the root user could fix it.\n\nThe company wants to solve both problems with the LEAST operational overhead.\n\nWhich solution meets these requirements?",
+      "options": {
+        "A": "Attach an SCP that denies all root user actions in member accounts, and ask AWS Support to delete the wrong bucket policy in the affected account.",
+        "B": "Reset every root password to a random value that nobody keeps, and use OrganizationAccountAccessRole to delete the wrong bucket policy.",
+        "C": "Turn on centralized root access in IAM, delete the member accounts' root credentials, and run a privileged root session to delete the wrong bucket policy.",
+        "D": "Store the root passwords and MFA seeds of all accounts in AWS Secrets Manager in the security account, and rotate them with a Lambda function."
+      },
+      "correct": [
+        "C"
+      ],
+      "choose": 1,
+      "explanation": "With centralized root access, the management account or a delegated administrator can delete the root credentials of member accounts. New member accounts have none by default. For a few tasks that need root, such as deleting a bucket policy that locks everyone out, sts:AssumeRoot gives a short-lived session limited to that task.",
+      "whyWrong": {
+        "A": "An SCP blocks the use of root users but leaves their credentials in place. Support isn't needed for a task the company can do itself.",
+        "B": "The root users would still have passwords. The role is also denied by a policy that denies all principals.",
+        "D": "This keeps long-term root credentials and puts them all in one place. There is also no API to rotate root passwords."
+      }
+    },
+    {
+      "id": "d6b-046",
+      "domain": 6,
+      "topic": "Alternating users rotation strategy",
+      "question": "A payment application runs on 60 containers that connect to an Amazon Aurora MySQL database. The credentials are in AWS Secrets Manager and rotate every week with the single user strategy. For a short time at each rotation, some containers that have just read the secret fail to log in, because the password in the database has already changed.\n\nThe application must keep working during rotation. The team can supply an admin credential to the rotation function.\n\nWhich change meets these requirements?",
+      "options": {
+        "A": "Keep the single user strategy, and rotate the secret every day so that the time between two password changes is shorter.",
+        "B": "Switch the rotation function to the alternating users strategy, and give it a separate secret with superuser credentials.",
+        "C": "Keep the single user strategy, and have each container read the version of the secret with the AWSPREVIOUS label when a login fails.",
+        "D": "Move the credentials to a Parameter Store SecureString parameter, and update the parameter and the database password from a scheduled Lambda function."
+      },
+      "correct": [
+        "B"
+      ],
+      "choose": 1,
+      "explanation": "With alternating users, the rotation function clones the database user and changes only the user that isn't current. The credentials that were just read stay valid until the next rotation. Users usually can't clone themselves, so the function needs a superuser credential from another secret.",
+      "whyWrong": {
+        "A": "More frequent rotation makes the failures happen more often. The gap in each rotation stays.",
+        "C": "With a single user, the previous password stops working when the database password changes.",
+        "D": "This has the same gap between the password change and the stored value, and it adds custom rotation code."
+      }
+    },
+    {
+      "id": "d6b-047",
+      "domain": 6,
+      "topic": "Caching secrets with the Lambda extension",
+      "question": "A company has 45 AWS Lambda functions in three runtimes. Each function calls Secrets Manager for its credentials on every invocation. At peak times this adds latency, raises cost and causes throttling errors. Secrets rotate every 30 days, and a function may use an old value for a few minutes at most.\n\nSecurity policy doesn't allow secret values in environment variables. The team doesn't want to write caching code for each runtime.\n\nWhich solution meets these requirements?",
+      "options": {
+        "A": "Add the AWS Parameters and Secrets Lambda Extension as a layer, read the secrets from its local HTTP endpoint, and set a short cache TTL.",
+        "B": "Turn on provisioned concurrency for all functions, and keep the current code that reads the secret at the start of each invocation.",
+        "C": "Copy the secrets into encrypted environment variables during deployment, and redeploy all functions from a pipeline after each rotation.",
+        "D": "Write each secret to a file in /tmp on the first invocation, and read it from that file for as long as the execution environment exists."
+      },
+      "correct": [
+        "A"
+      ],
+      "choose": 1,
+      "explanation": "The AWS Parameters and Secrets Lambda Extension runs next to the function and caches secrets in memory. Functions in any runtime read from a local HTTP endpoint, so no SDK or caching code is needed. The TTL controls how long an old value can be used after a rotation.",
+      "whyWrong": {
+        "B": "Provisioned concurrency reduces cold starts. The functions would still call Secrets Manager on every invocation.",
+        "C": "The policy forbids secret values in environment variables, even if they are encrypted at rest.",
+        "D": "This needs code in each runtime, puts secrets on disk, and has no expiry, so functions could use an old secret for hours."
+      }
+    },
+    {
+      "id": "d6b-048",
+      "domain": 6,
+      "topic": "Detecting use of a KMS key that is pending deletion",
+      "question": "A company wants to delete an old customer managed KMS key. The team believes that nothing uses it, but some batch jobs run only once every three weeks. A mistake would make data unreadable forever.\n\nThe team wants to schedule the deletion and be warned automatically if anything still tries to use the key, while there is time to cancel.\n\nWhich TWO actions should a DevOps engineer take? (Choose TWO.)",
+      "options": {
+        "A": "Schedule the deletion with a waiting period of 7 days, and take an AWS Backup copy of the key material that can be restored later.",
+        "B": "Schedule the deletion with a waiting period of 30 days.",
+        "C": "Create an EventBridge rule for the KMS event that reports the deletion of the key, and send the event to an SNS topic for the team.",
+        "D": "Send CloudTrail events to CloudWatch Logs, and create a metric filter and an alarm for errors that say the key is pending deletion.",
+        "E": "Turn on automatic key rotation before the deletion is scheduled, so that older data can still be decrypted with the earlier key material."
+      },
+      "correct": [
+        "B",
+        "D"
+      ],
+      "choose": 2,
+      "explanation": "KMS requires a waiting period of 7 to 30 days. The longest period covers a job that runs every three weeks. During that time, attempts to use the key fail and are recorded by CloudTrail. A metric filter and an alarm turn the error message into a warning, so the team can cancel the deletion.",
+      "whyWrong": {
+        "A": "Seven days is shorter than the batch cycle. AWS Backup can't copy KMS key material.",
+        "C": "That event arrives after the key is deleted, when the data can no longer be recovered.",
+        "E": "Deleting a KMS key deletes all of its key material, including older versions kept after rotation."
+      }
+    },
+    {
+      "id": "d6b-049",
+      "domain": 6,
+      "topic": "Blocking SSE-C writes against ransomware",
+      "question": "A company has several S3 buckets that were created years ago and still accept server-side encryption with customer-provided keys (SSE-C). No application needs it. In a recent industry incident, attackers with stolen credentials overwrote objects with SSE-C and their own keys, and then asked for a ransom.\n\nThe security team wants S3 itself to reject SSE-C uploads to these buckets. Uploads with SSE-S3 and SSE-KMS must keep working.\n\nWhich solution meets these requirements?",
+      "options": {
+        "A": "Set the default encryption of each bucket to SSE-KMS with a customer managed key that only company roles can use.",
+        "B": "Turn on S3 Versioning, and keep older object versions for 90 days in each bucket.",
+        "C": "Update the default encryption configuration of each bucket to block the SSE-C encryption type.",
+        "D": "Turn on an S3 Bucket Key for each bucket, so that every object uses AWS KMS data keys."
+      },
+      "correct": [
+        "C"
+      ],
+      "choose": 1,
+      "explanation": "The bucket encryption configuration can block SSE-C. S3 then rejects any upload, copy or replication request that specifies SSE-C with a 403 error. Other encryption types aren't affected. New general purpose buckets have had SSE-C turned off by default since April 2026, but older buckets that still allow it must be changed.",
+      "whyWrong": {
+        "A": "Default encryption applies when a request names no encryption. A request with SSE-C headers would still use the attacker's key.",
+        "B": "This can help with recovery, but S3 would still accept the SSE-C uploads.",
+        "D": "A Bucket Key lowers KMS request cost for SSE-KMS objects. It doesn't make other encryption types invalid."
+      }
+    },
+    {
+      "id": "d6b-050",
+      "domain": 6,
+      "topic": "Dependency substitution and package origin controls",
+      "question": "Developers install npm packages from one AWS CodeArtifact repository. It holds the company's own packages and also has an external connection to the public npm registry. The company fears that an attacker could publish a public package with the same name as an internal package and a higher version number.\n\nDevelopers must still get new public packages without delay. Internal packages must come only from the company's pipeline.\n\nWhich solution meets these requirements with the LEAST operational overhead?",
+      "options": {
+        "A": "Remove the external connection from the repository, and have a security engineer publish approved public packages by hand.",
+        "B": "Require exact version numbers in every package.json file, and add a build check that rejects version ranges.",
+        "C": "Add a repository policy that denies codeartifact:ReadFromRepository for packages whose version was not published by the pipeline role.",
+        "D": "Set the package origin controls of the internal packages to allow publishing and block upstream sources."
+      },
+      "correct": [
+        "D"
+      ],
+      "choose": 1,
+      "explanation": "Package origin controls decide how new versions of a package can enter a CodeArtifact repository. With publishing allowed and upstream blocked, versions of an internal package can come only from direct publishing. A public package with the same name is never ingested. Other public packages still come through the external connection.",
+      "whyWrong": {
+        "A": "This blocks the attack, but developers would have to wait for each public package, and it adds manual work.",
+        "B": "This lowers the risk but needs changes in all projects. A wrong update could still pull in the public package.",
+        "C": "Repository policies can't check who published a package version. They control what principals may do."
+      }
+    }
+  ]
+}

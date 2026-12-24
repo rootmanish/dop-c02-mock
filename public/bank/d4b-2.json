@@ -1,0 +1,565 @@
+{
+  "title": "Domain 4 drill B2 – 25 questions",
+  "questions": [
+    {
+      "id": "d4b-026",
+      "domain": 4,
+      "topic": "Prometheus metrics from ECS tasks into CloudWatch",
+      "question": "A company runs 20 Java services on Amazon ECS. Each service exposes a Prometheus /metrics endpoint with several hundred metrics. The operations team uses only CloudWatch alarms and dashboards, and doesn't want to run a Prometheus server or learn PromQL. Only about 15 metrics per service are useful, and the team wants to avoid paying for the rest as custom metrics. New tasks must be found automatically.\n\nWhich solution meets these requirements?",
+      "options": {
+        "A": "Create an Amazon Managed Service for Prometheus workspace, run a collector that remote-writes all metrics to it, and build the alerts as rule files in the workspace.",
+        "B": "Create a Lambda function that runs every minute, lists the tasks through the ECS API, reads each /metrics endpoint and calls PutMetricData for every value that it finds.",
+        "C": "Enable Container Insights with enhanced observability on the cluster. It finds each /metrics endpoint in the tasks and publishes every Prometheus metric in the ECS/ContainerInsights namespace.",
+        "D": "Run the CloudWatch agent with Prometheus support in the cluster. Use ecs_service_discovery to find tasks, and list the needed metrics in metric_declaration."
+      },
+      "correct": [
+        "D"
+      ],
+      "choose": 1,
+      "explanation": "The CloudWatch agent can scrape Prometheus endpoints and discover ECS tasks. It sends the samples as log events in embedded metric format. Only metrics that match a metric_declaration become CloudWatch metrics, which keeps the custom metric cost under control.",
+      "whyWrong": {
+        "A": "The metrics would live in Managed Prometheus and be queried with PromQL. The team wants CloudWatch alarms and dashboards.",
+        "B": "This is custom code to maintain, and publishing every value creates the custom metric cost that the team wants to avoid.",
+        "C": "Container Insights collects infrastructure metrics for clusters, services, tasks and containers. Turning it on does not scrape application /metrics endpoints."
+      }
+    },
+    {
+      "id": "d4b-027",
+      "domain": 4,
+      "topic": "Hourly resource-level cost data in Athena",
+      "question": "A FinOps team wants to keep 24 months of cost data with hourly detail for every single resource, starting now, and to query it with SQL. The queries join the cost data with an internal table in Amazon S3 that maps resource IDs to owners. The team tried Cost Explorer, but it offers hourly data only for the previous 14 days. The solution must be cost-effective and need little maintenance.\n\nWhich solution meets these requirements?",
+      "options": {
+        "A": "Create a CUR 2.0 export in AWS Data Exports with hourly granularity, resource IDs and Parquet format, and query it with Athena.",
+        "B": "Run a daily Lambda function that calls the Cost Explorer API for the previous day by resource and hour, and stores the results in Amazon DynamoDB.",
+        "C": "Create AWS Budgets reports for each account and send them to an S3 bucket by email rules, and use Athena to query the attached files.",
+        "D": "Turn on multi-year data in Cost Explorer, and download a CSV file with hourly data for each resource at the end of each month."
+      },
+      "correct": [
+        "A"
+      ],
+      "choose": 1,
+      "explanation": "The Cost and Usage Report in AWS Data Exports has the most detailed billing data. It can include hourly line items and resource IDs, and it delivers Parquet files to Amazon S3. Athena can query the files and join them with the owner table. The data stays in S3 for as long as the team wants.",
+      "whyWrong": {
+        "B": "Cost Explorer API requests are charged, the function must be maintained, and DynamoDB does not support SQL joins with data in S3.",
+        "C": "Budgets reports show progress against budgets. They have no hourly line items for each resource.",
+        "D": "Multi-year data in Cost Explorer has only monthly granularity. Hourly detail still covers 14 days."
+      }
+    },
+    {
+      "id": "d4b-028",
+      "domain": 4,
+      "topic": "Organization-wide DNS query logging",
+      "question": "After a malware warning, a security team must find out which EC2 instances in 70 accounts looked up a certain domain name. All VPCs use the Amazon-provided DNS resolver in one Region. The company has no DNS logs today. It wants DNS queries of all VPCs, with the ID of the source instance, to be stored in one S3 bucket in the security account from now on. The logging settings must be managed centrally.\n\nWhich solution meets these requirements?",
+      "options": {
+        "A": "Create an organization trail with data events for Amazon Route 53, and deliver it to the S3 bucket in the security account.",
+        "B": "Create a Resolver query logging configuration in the security account, share it with the organization through AWS RAM, and associate the VPCs with it.",
+        "C": "Enable query logging on each public hosted zone in Amazon Route 53, and send the logs of all zones to a log group in the security account.",
+        "D": "Create VPC Flow Logs in all VPCs with the S3 bucket as destination, and filter the records for UDP port 53 to find the domain name."
+      },
+      "correct": [
+        "B"
+      ],
+      "choose": 1,
+      "explanation": "Resolver query logging records DNS queries that come from VPCs, including the domain name and the source instance ID. One configuration can be shared with other accounts through AWS RAM and can deliver to Amazon S3. Only queries that are not answered from the resolver cache are logged.",
+      "whyWrong": {
+        "A": "CloudTrail records API calls to Route 53. It does not record DNS queries from instances.",
+        "C": "Public DNS query logging covers queries for zones that the company hosts. It does not show what its own instances look up.",
+        "D": "Flow logs don't contain domain names. They also do not record traffic to the Amazon DNS server."
+      }
+    },
+    {
+      "id": "d4b-029",
+      "domain": 4,
+      "topic": "Athena workgroup data usage controls",
+      "question": "Analysts and an operations team both query log data with Amazon Athena in one account and use the same primary workgroup. Last month, an analyst ran a query on five years of logs without a partition filter, and it scanned 90 TB. The company wants any analyst query to be stopped if it scans more than 500 GB. It also wants a notification when all analyst queries together scan more than 5 TB in one hour. The operations team must not be affected.\n\nWhich TWO actions meet these requirements? (Choose TWO.)",
+      "options": {
+        "A": "Create a separate workgroup for the analysts, allow them to use only this workgroup through IAM, and set a per-query data usage limit of 500 GB.",
+        "B": "Create an AWS Budgets cost budget for Athena with an hourly period, and add a budget action that stops running queries above 5 TB.",
+        "C": "Set a per-workgroup data usage limit of 5 TB per hour on the analysts' workgroup with an Amazon SNS topic for the alarm.",
+        "D": "Request a lower service quota for active DML queries in the account, so that analysts can't start queries that scan a large amount of data.",
+        "E": "Turn on query result reuse in the primary workgroup with a maximum age of 60 minutes, so that Athena rejects queries on old partitions."
+      },
+      "correct": [
+        "A",
+        "C"
+      ],
+      "choose": 2,
+      "explanation": "Athena workgroups separate users and their limits. A per-query limit cancels each query that goes over the set amount of scanned data. A per-workgroup limit adds up all queries in a time window and sends a notification to an SNS topic. A separate workgroup keeps the operations team out of these limits.",
+      "whyWrong": {
+        "B": "Budgets has no hourly period, its data arrives with a delay, and its actions can't cancel Athena queries.",
+        "D": "This quota limits how many queries run at the same time. It doesn't look at scanned data, and it affects the operations team.",
+        "E": "Result reuse returns earlier results for identical queries. It does not reject or stop a large query."
+      }
+    },
+    {
+      "id": "d4b-030",
+      "domain": 4,
+      "topic": "Lambda application and system log levels",
+      "question": "A company runs 80 Lambda functions on Python and Node.js managed runtimes. The functions log through the standard logging library and console methods. CloudWatch Logs ingestion cost has doubled, and most of the volume is INFO and DEBUG application lines plus the START, END and REPORT lines from the Lambda platform. The company wants to send only WARN and more severe entries from both sources. The function code must not change.\n\nWhich TWO actions together meet these requirements? (Choose TWO.)",
+      "options": {
+        "A": "Set the retention period of each function's log group to 1 day, so that the INFO and DEBUG lines are deleted before they are billed.",
+        "B": "Set an environment variable named LOG_LEVEL to WARN on each function and keep the plain text log format.",
+        "C": "Add a subscription filter with a pattern for WARN and ERROR to each log group, so that CloudWatch Logs drops all lines that do not match.",
+        "D": "Set the log format of each function to JSON in its logging configuration.",
+        "E": "Set both the application log level and the system log level of each function to WARN."
+      },
+      "correct": [
+        "D",
+        "E"
+      ],
+      "choose": 2,
+      "explanation": "Lambda's advanced logging controls filter logs before they are sent to CloudWatch Logs. Level filtering needs the JSON log format. The application log level covers lines from the function code, and the system log level covers lines from the Lambda service, so both must be set.",
+      "whyWrong": {
+        "A": "Retention affects storage only. Ingestion is charged when the lines arrive, so the main cost doesn't change.",
+        "B": "LOG_LEVEL is only a convention that code must read. Lambda's own log level filter does not work with the text format.",
+        "C": "A subscription filter forwards a copy of matching events. It does not stop the other events from being ingested and stored."
+      }
+    },
+    {
+      "id": "d4b-031",
+      "domain": 4,
+      "topic": "Low-cost delivery of Lambda logs to S3",
+      "question": "A company has 300 Lambda functions that write 9 TB of logs per month. Its security vendor reads all logs from an Amazon S3 bucket. Nobody uses CloudWatch Logs Insights, metric filters or Live Tail on these logs. At present, each function writes to a Standard class log group, and a subscription filter with an Amazon Data Firehose stream copies the logs to S3. The company wants to lower the cost of getting the logs into S3 without changing the function code.\n\nWhich solution is the MOST cost-effective?",
+      "options": {
+        "A": "Point the functions at log groups in the Delivery log class, with a subscription filter that delivers directly to Amazon S3.",
+        "B": "Keep the Standard class log groups and set their retention to 1 day, so that only the copies in Amazon S3 are stored for a longer time.",
+        "C": "Create a nightly CloudWatch Logs export task for each of the 300 log groups that writes the previous day's events to the S3 bucket, and remove the Firehose stream.",
+        "D": "Change the existing log groups to the Infrequent Access class, and keep the subscription filters and the Firehose stream to deliver the data to S3."
+      },
+      "correct": [
+        "A"
+      ],
+      "choose": 1,
+      "explanation": "The Delivery log class exists only to deliver Lambda logs to Amazon S3 or Amazon Data Firehose. It is priced as log delivery and has no query features. Events stay in CloudWatch Logs for a fixed two days. This suits logs that are only read from S3.",
+      "whyWrong": {
+        "B": "The cost is mostly ingestion into the Standard class, and retention doesn't change that charge.",
+        "C": "This removes the Firehose charge but still pays for Standard class ingestion. It also needs a scheduler, because only one export task can run at a time.",
+        "D": "The class of an existing log group can't be changed. Infrequent Access also does not support subscription filters."
+      }
+    },
+    {
+      "id": "d4b-032",
+      "domain": 4,
+      "topic": "Central handling of alarm state change events",
+      "question": "A company has 700 CloudWatch alarms in one account, and teams add new ones every week. Alarms for production have names that start with prod-. Each time a production alarm goes from OK to ALARM, a Lambda function must open a ticket. Changes from INSUFFICIENT_DATA to ALARM must not open a ticket. The solution must include new alarms without any change to the alarms themselves.\n\nWhich solution meets these requirements with the LEAST operational overhead?",
+      "options": {
+        "A": "Create an Amazon SNS topic that invokes the function, and run a nightly script that adds the topic as an alarm action to every alarm with the prod- prefix.",
+        "B": "Create a composite alarm whose rule expression lists all of the prod- alarms with OR, and set the Lambda function as the action of the composite alarm.",
+        "C": "Create an EventBridge rule for CloudWatch Alarm State Change events that matches the prod- name prefix, state ALARM and previous state OK, with the function as target.",
+        "D": "Schedule the function every minute to call DescribeAlarms with the prod- prefix, and compare each state with the values that it stored in a DynamoDB table."
+      },
+      "correct": [
+        "C"
+      ],
+      "choose": 1,
+      "explanation": "CloudWatch sends an event to the default event bus whenever an alarm changes state. The event includes the alarm name, the new state and the previous state. One rule with a prefix match covers all current and future production alarms.",
+      "whyWrong": {
+        "A": "The alarms are changed, new alarms are missed until the next run, and the action also fires for changes from INSUFFICIENT_DATA.",
+        "B": "New alarms must be added to the expression. While one alarm is active, others that fire do not change the composite alarm's state.",
+        "D": "Polling needs custom state tracking and can miss short changes. CloudWatch already sends an event for each state change."
+      }
+    },
+    {
+      "id": "d4b-033",
+      "domain": 4,
+      "topic": "CloudWatch Logs centralization rules",
+      "question": "A company has 120 accounts in AWS Organizations with workloads in three Regions. An operations team wants all new application logs copied into CloudWatch Logs in one central account and Region, so that it can use Logs Insights and metric filters there. A second copy must be kept in another Region. The company does not want to run streams, Lambda functions or subscription filters for this.\n\nWhich TWO actions should a DevOps engineer take? (Choose TWO.)",
+      "options": {
+        "A": "Create a CloudWatch Logs centralization rule with the organization as source, the central account and Region as destination, and a backup Region.",
+        "B": "Create a CloudWatch cross-account observability sink in the central account in each Region, and link all 120 accounts to it with log sharing turned on.",
+        "C": "Create an organization trail in the management account that sends events to a log group in the central account and a second one in the other Region.",
+        "D": "Create an export task schedule in each account that copies all log groups to a bucket in the central account with S3 Cross-Region Replication.",
+        "E": "Enable trusted access for CloudWatch in AWS Organizations."
+      },
+      "correct": [
+        "A",
+        "E"
+      ],
+      "choose": 2,
+      "explanation": "A centralization rule copies new log events from chosen accounts and Regions to log groups in a destination account. It can also keep a second copy in a backup Region. The feature works with AWS Organizations and needs trusted access. Logs from before the rule was created are not copied.",
+      "whyWrong": {
+        "B": "This lets the central account search the logs, but the data stays in the source accounts. No copy is made.",
+        "C": "A trail records AWS API activity. It does not collect application logs.",
+        "D": "Exports put files in Amazon S3, where Logs Insights and metric filters can't use them. They are also not continuous."
+      }
+    },
+    {
+      "id": "d4b-034",
+      "domain": 4,
+      "topic": "RDS Enhanced Monitoring for process-level metrics",
+      "question": "An Amazon RDS for MySQL DB instance has short CPU spikes that last 5 to 10 seconds. The CPUUtilization metric in CloudWatch has a 1-minute period and shows only small bumps. The database team wants to see which operating system processes use the CPU during a spike, with a resolution of a few seconds. The team also wants a CloudWatch alarm on an operating system value from the same data. No software can be installed on the DB instance.\n\nWhich solution meets these requirements?",
+      "options": {
+        "A": "Publish the MySQL slow query log to CloudWatch Logs with a long_query_time of 1 second, and create a metric filter on the number of slow queries.",
+        "B": "Use a State Manager association to install the CloudWatch agent on the DB instance, and turn on the procstat plugin with a 1-second collection interval.",
+        "C": "Turn on detailed monitoring for the DB instance, so that CPUUtilization is sent with a 1-second period, and create a high-resolution alarm on it.",
+        "D": "Turn on Enhanced Monitoring with a granularity of 1 or 5 seconds, and create a metric filter on the RDSOSMetrics log group for the alarm."
+      },
+      "correct": [
+        "D"
+      ],
+      "choose": 1,
+      "explanation": "Enhanced Monitoring uses an agent on the DB instance and reports operating system metrics, including a process list, as often as every second. The data goes to the RDSOSMetrics log group in CloudWatch Logs. A metric filter on that log group can create a metric for an alarm.",
+      "whyWrong": {
+        "A": "This log shows slow SQL statements. It does not contain the CPU usage of operating system processes.",
+        "B": "RDS is a managed service without access to the operating system. The CloudWatch agent can't be installed on the DB instance.",
+        "C": "RDS has no such setting. CPUUtilization is measured at the hypervisor and can't show single processes."
+      }
+    },
+    {
+      "id": "d4b-035",
+      "domain": 4,
+      "topic": "Split cost allocation data for shared EKS clusters",
+      "question": "Eight product teams share three Amazon EKS clusters on EC2 nodes, each team in its own namespace. The clusters run in member accounts of an organization in AWS Organizations. Finance queries billing data with Amazon Athena but sees only the cost of whole EC2 instances. Finance needs the cost for each namespace, based on the CPU and memory of the pods, in the same billing dataset. The company doesn't want to run a third-party cost tool.\n\nWhich TWO actions are required? (Choose TWO.)",
+      "options": {
+        "A": "Enable EKS control plane logging, and join the scheduler logs with the instance prices in Athena to calculate the cost of each pod.",
+        "B": "Create a CUR 2.0 data export to Amazon S3 with split cost allocation data included, and query it with Athena.",
+        "C": "Tag the EC2 nodes with the name of each team, and activate the tag as a cost allocation tag in the management account.",
+        "D": "In the management account, opt in to split cost allocation data for Amazon EKS in the Cost Management preferences.",
+        "E": "In each member account, opt in to split cost allocation data for Amazon EKS in the Cost Management preferences of that account."
+      },
+      "correct": [
+        "B",
+        "D"
+      ],
+      "choose": 2,
+      "explanation": "Split cost allocation data divides the cost of an EC2 instance among the pods that run on it, based on CPU and memory. The management account opts in, and the export must be set to include the data. The records have Kubernetes tags such as aws:eks:namespace, so Athena can group costs by namespace.",
+      "whyWrong": {
+        "A": "This is a complex custom calculation, and the scheduler logs do not contain the cost data that Finance needs.",
+        "C": "A node runs pods of several teams, so a tag on the node can't divide its cost by namespace.",
+        "E": "Member accounts can't opt in. The setting of the management account applies to all of them."
+      }
+    },
+    {
+      "id": "d4b-036",
+      "domain": 4,
+      "topic": "Region of IAM events in EventBridge",
+      "question": "A company runs all of its workloads in eu-central-1. A multi-Region CloudTrail trail is active. The security team created an EventBridge rule in eu-central-1 that matches CreateAccessKey and AttachUserPolicy calls from iam.amazonaws.com and invokes a Lambda function in the same Region. The rule never matches, although the calls can be seen in the trail's S3 bucket. A similar rule for EC2 security group changes in eu-central-1 works.\n\nWhat should a DevOps engineer do so that the function runs for the IAM calls?",
+      "options": {
+        "A": "Add an advanced event selector for IAM data events to the trail, so that CloudTrail also sends the IAM calls to EventBridge in eu-central-1.",
+        "B": "Add a resource-based policy to the default event bus in eu-central-1 that allows iam.amazonaws.com to call events:PutEvents on the bus.",
+        "C": "Create the IAM rule in us-east-1, and forward matching events to the event bus in eu-central-1, where a rule invokes the function.",
+        "D": "Set the state of the existing rule to ENABLED_WITH_ALL_CLOUDTRAIL_MANAGEMENT_EVENTS, because IAM calls are not matched by rules in the default state."
+      },
+      "correct": [
+        "C"
+      ],
+      "choose": 1,
+      "explanation": "IAM is a global service, and CloudTrail records its events in us-east-1. EventBridge receives them on the default bus in that Region. A rule in us-east-1 can match them and send them to an event bus in eu-central-1.",
+      "whyWrong": {
+        "A": "These calls are management events, which the trail already records. No data event setting moves them to another Region.",
+        "B": "IAM does not publish these events itself. They reach EventBridge through CloudTrail and need no bus policy.",
+        "D": "CreateAccessKey and AttachUserPolicy are write events, so the default state matches them. The problem is the Region."
+      }
+    },
+    {
+      "id": "d4b-037",
+      "domain": 4,
+      "topic": "Persistent buffering in OpenSearch Ingestion",
+      "question": "Hundreds of services send OpenTelemetry logs over HTTP to an Amazon OpenSearch Ingestion pipeline, which writes to an OpenSearch Service domain. Last week the domain was overloaded for two hours. The pipeline's buffer filled up, the services received errors, and logs were lost. The company wants to survive an outage of the domain that lasts up to 24 hours without losing accepted data. It doesn't want to run another streaming service or change the clients.\n\nWhich solution meets these requirements?",
+      "options": {
+        "A": "Raise the maximum OCUs of the pipeline and keep the default in-memory buffer, so that it scales out while the domain is overloaded.",
+        "B": "Add a dead-letter queue in Amazon S3 to the OpenSearch sink, so that the pipeline stores each request that it can't accept from the clients.",
+        "C": "Put an Amazon MSK cluster in front of the pipeline, change the services to Kafka producers, and set the pipeline source to the Kafka topic.",
+        "D": "Enable persistent buffering on the existing pipeline, and raise its minimum and maximum OCUs to allow for the buffer."
+      },
+      "correct": [
+        "D"
+      ],
+      "choose": 1,
+      "explanation": "Persistent buffering stores data on disk across several Availability Zones. It works with push sources such as HTTP and OpenTelemetry and keeps data for up to 72 hours. Part of the pipeline's OCUs is used for the buffer, so capacity may need to go up.",
+      "whyWrong": {
+        "A": "More OCUs give more memory, but the data is still held in memory and can't cover a 24-hour outage.",
+        "B": "A sink DLQ keeps documents that fail to be written to the sink. It does not store requests that the source rejects because the buffer is full.",
+        "C": "This would keep the data, but it adds a streaming service to run and changes all of the clients."
+      }
+    },
+    {
+      "id": "d4b-038",
+      "domain": 4,
+      "topic": "Layering CloudWatch agent configuration files",
+      "question": "A platform team uses Systems Manager Run Command to configure the CloudWatch agent on 600 EC2 instances with a baseline file that collects memory, disk and system logs. An application team then runs its own command on 40 of these instances, using the agent control script with the fetch-config action and a file that collects NGINX logs. The NGINX logs arrive, but the baseline metrics from these 40 instances stop. Both teams want to keep managing their own file.\n\nWhat should the application team do?",
+      "options": {
+        "A": "Install a second copy of the CloudWatch agent in another directory on the 40 instances, and start it as a separate service that uses only the application team's file.",
+        "B": "Restore the baseline with fetch-config, then run the control script with the append-config action for the application file, and give the two files different names.",
+        "C": "Copy the baseline settings into the application file, and ask the application team to update its copy each time the platform team releases a new baseline version.",
+        "D": "Run fetch-config again with the baseline file after the application file, so that the agent merges the two files in the order in which they were fetched."
+      },
+      "correct": [
+        "B"
+      ],
+      "choose": 1,
+      "explanation": "The CloudWatch agent can combine several configuration files. fetch-config loads a file as the active configuration, and append-config adds another file without removing the first. Files used together must have different names, because a file with the same name overwrites the earlier one.",
+      "whyWrong": {
+        "A": "A second agent isn't needed. One agent supports several configuration files, and running two adds cost and maintenance.",
+        "C": "This works at first, but the two teams no longer manage separate files, and the copies will drift apart.",
+        "D": "fetch-config replaces the active configuration. Running it again brings the baseline back and removes the NGINX logs."
+      }
+    },
+    {
+      "id": "d4b-039",
+      "domain": 4,
+      "topic": "Joining two log groups in Logs Insights",
+      "question": "An order service and a payment service write JSON logs to two Standard class CloudWatch Logs log groups in the same account and Region. Both logs contain a requestId field. During an incident, an engineer must list orders from the last hour together with the matching payment error code, in one row per request. The engineer needs the answer within minutes. The company doesn't want new infrastructure or a copy of the logs.\n\nWhich solution meets these requirements with the LEAST effort?",
+      "options": {
+        "A": "Start an export task for each log group to Amazon S3, create two AWS Glue tables, and run a JOIN query in Amazon Athena.",
+        "B": "Create a metric filter on each log group with requestId as a dimension, and use metric math to combine the two metrics on one graph.",
+        "C": "Create subscription filters from both log groups to an Amazon OpenSearch Service domain, and build a dashboard that is filtered by requestId.",
+        "D": "Run a CloudWatch Logs Insights query over the last hour that joins the two log groups on requestId and returns the order ID and the payment error code."
+      },
+      "correct": [
+        "D"
+      ],
+      "choose": 1,
+      "explanation": "CloudWatch Logs Insights can join events from two log groups on a common field. This works in the Logs Insights query language and in OpenSearch SQL. The query runs on the logs where they are, so nothing has to be copied or set up.",
+      "whyWrong": {
+        "A": "Exports copy the data and can take a long time. Tables must also be created before the first query.",
+        "B": "Metric filters work only on new events. Using requestId as a dimension would create a metric for every request.",
+        "C": "This needs a new domain and a second copy of the logs. Subscription filters also send only new events, not those from the last hour."
+      }
+    },
+    {
+      "id": "d4b-040",
+      "domain": 4,
+      "topic": "API Gateway account role for CloudWatch Logs",
+      "question": "A DevOps engineer deploys an Amazon API Gateway REST API with CloudFormation to a new AWS account. The template turns on execution logging at the INFO level for the prod stage. The stack fails with the message that a CloudWatch Logs role ARN must be set in account settings to enable logging. The same template works in the company's older accounts.\n\nWhat should the engineer do?",
+      "options": {
+        "A": "Create an IAM role that apigateway.amazonaws.com can assume with log permissions, and set it in the API Gateway account settings of the Region.",
+        "B": "Add logs:CreateLogGroup and logs:PutLogEvents to the CloudFormation service role, because CloudFormation creates the log streams for the stage.",
+        "C": "Create the execution log group in the template before the stage, and add a log group resource policy that lets apigateway.amazonaws.com write to it.",
+        "D": "Add an execution role with log permissions to each method integration of the API, so that API Gateway can use it for logging."
+      },
+      "correct": [
+        "A"
+      ],
+      "choose": 1,
+      "explanation": "API Gateway needs an IAM role to write to CloudWatch Logs. The role is set once per account and Region in the cloudWatchRoleArn setting, and not on the API. Older accounts already have it. In CloudFormation, the AWS::ApiGateway::Account resource can set it.",
+      "whyWrong": {
+        "B": "API Gateway writes the logs, not CloudFormation. The role that deploys the stack isn't used for logging.",
+        "C": "Execution logging of REST APIs uses the role in the account settings. A log group with a resource policy does not replace it.",
+        "D": "Integration roles are used to call the backend. They are not used to write execution logs."
+      }
+    },
+    {
+      "id": "d4b-041",
+      "domain": 4,
+      "topic": "Permission for alarms to invoke Lambda directly",
+      "question": "A DevOps engineer sets a Lambda function as the direct action of a CloudWatch metric alarm. The function should restart a stuck worker. The alarm goes into ALARM, but the function is not invoked, and the alarm history shows that the action failed because of missing permission. The function works when it is started by hand, and its execution role can restart the worker.\n\nWhich change fixes the problem and follows least privilege?",
+      "options": {
+        "A": "Add lambda:InvokeFunction for the function to its execution role, and add cloudwatch.amazonaws.com to the trust policy of that role.",
+        "B": "Create an IAM role that allows lambda:InvokeFunction on all functions, and set it as the action role in the configuration of the CloudWatch alarm.",
+        "C": "Add a resource-based policy statement to the function that lets events.amazonaws.com invoke it, with the ARN of the default event bus as the source ARN.",
+        "D": "Add a resource-based policy statement to the function that lets lambda.alarms.cloudwatch.amazonaws.com invoke it, with the alarm ARN as the source ARN."
+      },
+      "correct": [
+        "D"
+      ],
+      "choose": 1,
+      "explanation": "CloudWatch alarms can invoke a Lambda function without Amazon SNS in between. The function's resource-based policy must allow the principal lambda.alarms.cloudwatch.amazonaws.com. Limiting the source to the alarm's ARN stops other alarms from using the permission.",
+      "whyWrong": {
+        "A": "The execution role controls what the function can do. It does not decide who may invoke the function.",
+        "B": "An alarm has no role setting for Lambda actions, and a permission for all functions is not least privilege.",
+        "C": "events.amazonaws.com is the EventBridge principal. A direct alarm action uses a CloudWatch alarms principal."
+      }
+    },
+    {
+      "id": "d4b-042",
+      "domain": 4,
+      "topic": "Process count alarm with procstat",
+      "question": "A payments company runs several Java programs on each Amazon EC2 Linux instance. One of them, started with \"java -jar settlement.jar\", sometimes exits without any error while the instance and the other Java programs keep running. CPU and status check alarms never fire. The CloudWatch agent is already installed and collects memory and disk metrics. The team wants an alarm on each instance when the settlement process is not running, with the LEAST operational overhead.\n\nWhich solution meets these requirements?",
+      "options": {
+        "A": "Add a procstat section to the CloudWatch agent configuration with exe set to java, collect cpu_usage and memory_rss, and alarm when the combined usage of the matching processes falls below its normal level.",
+        "B": "Add a procstat section to the CloudWatch agent configuration with pattern set to settlement.jar, collect pid_count, and alarm when the value is below 1, treating missing data as breaching.",
+        "C": "Create a CloudWatch alarm on StatusCheckFailed_Instance for every instance, and add an EC2 reboot action so that the settlement process is started again whenever the check fails.",
+        "D": "Write a cron script that runs ps every minute, counts the matching lines and calls PutMetricData. Distribute it to all instances with a State Manager association and alarm on the custom metric."
+      },
+      "correct": [
+        "B"
+      ],
+      "choose": 1,
+      "explanation": "The procstat plugin of the CloudWatch agent reports metrics for selected processes. The pattern option matches the full command line, so it can pick out settlement.jar from other Java processes. pid_count gives the number of matching processes, and an alarm below 1 shows that the process is gone.",
+      "whyWrong": {
+        "A": "exe matches the process name, so it matches every Java program on the host. The others keep the metric healthy when settlement.jar stops.",
+        "C": "Status checks test the instance and its operating system, not one process. The instance stays healthy when the program exits.",
+        "D": "This works, but the team has to write and maintain a script for something the installed agent already does."
+      }
+    },
+    {
+      "id": "d4b-043",
+      "domain": 4,
+      "topic": "StatsD versus collectd on mixed operating systems",
+      "question": "A company has one application that runs on 150 Amazon Linux EC2 instances and 90 Windows Server EC2 instances. Developers want to emit custom counters and timers, such as cart_updates and price_lookup_ms, from the application code. The code must not call AWS APIs or wait for a response. The CloudWatch agent already runs on every instance. Operations wants one method that works on both operating systems with no additional daemon.\n\nWhich solution meets these requirements?",
+      "options": {
+        "A": "Add the CloudWatch SDK to the application and call PutMetricData in a background thread, using the instance profile for permissions and exponential backoff for throttling.",
+        "B": "Write the counters to the Windows Event Log and to syslog, collect both with the agent, and create a CloudWatch Logs metric filter for each counter and timer.",
+        "C": "Enable the statsd section in the CloudWatch agent configuration on all instances, and send StatsD metrics over UDP to the local agent.",
+        "D": "Install collectd on all instances, add the collectd section to the CloudWatch agent configuration, and send the metrics through the collectd network plugin to the local agent."
+      },
+      "correct": [
+        "C"
+      ],
+      "choose": 1,
+      "explanation": "The CloudWatch agent can listen for StatsD metrics on both Linux and Windows Server, by default on port 8125. StatsD clients send small UDP packets to the local agent and do not wait for a reply. The agent aggregates the values and publishes them to CloudWatch.",
+      "whyWrong": {
+        "A": "The application code would call an AWS API directly, which the requirement rules out.",
+        "B": "This uses a different path per operating system and needs a metric filter for every metric. It is much more work than StatsD.",
+        "D": "The CloudWatch agent supports the collectd protocol only on Linux. It also needs the separate collectd software to be installed."
+      }
+    },
+    {
+      "id": "d4b-044",
+      "domain": 4,
+      "topic": "CloudWatch dashboard variables",
+      "question": "An operations team maintains 90 CloudWatch dashboards, one for each Lambda function. All of them have the same ten widgets and differ only in the FunctionName dimension. Every layout change must be made 90 times. The team wants one dashboard where an engineer picks a function from a list and all widgets change to that function. New functions should appear in the list without editing the dashboard.\n\nWhich solution meets these requirements with the LEAST operational overhead?",
+      "options": {
+        "A": "Create one dashboard with the ten widgets and a property variable for the FunctionName dimension, and fill the list of the variable from the results of a metric search.",
+        "B": "Keep a dashboard for each function, define them in one CloudFormation template with a loop over the function names, and update the stack for each change.",
+        "C": "Create one dashboard with ten widgets that each use a SEARCH expression over all functions, and ask engineers to hide the lines that they do not need.",
+        "D": "Create a custom widget backed by a Lambda function that draws a menu of functions, calls GetMetricData and returns all ten graphs as HTML."
+      },
+      "correct": [
+        "A"
+      ],
+      "choose": 1,
+      "explanation": "Dashboard variables add an input field to a dashboard. A property variable changes one property, such as the FunctionName dimension, in all widgets at once. The list of values can be filled from a search of existing metrics, so new functions show up on their own.",
+      "whyWrong": {
+        "B": "This makes updates easier, but it still leaves 90 dashboards, and the template must change for each new function.",
+        "C": "New functions appear by themselves, but each graph shows 90 lines and there is no list that changes all widgets.",
+        "D": "This rebuilds a built-in feature with custom code that the team must maintain."
+      }
+    },
+    {
+      "id": "d4b-045",
+      "domain": 4,
+      "topic": "Transforming unstructured logs at ingestion",
+      "question": "A company has 60 Standard class log groups that receive plain text lines from an old application, such as \"2026-05-04 | checkout | 503 | 812ms\". Developers write a parse command in every CloudWatch Logs Insights query, and metric filters on these lines often break. The platform team wants new log events in all of these log groups to be stored with named fields, so that queries and metric filters can use the fields directly. The application can't be changed, and the original lines must be kept.\n\nWhich solution meets these requirements with the LEAST operational overhead?",
+      "options": {
+        "A": "Save a parse command as a CloudWatch Logs Insights query definition, and share it with all of the developers for use on every log group.",
+        "B": "Create an account-level CloudWatch Logs transformer for these log groups that parses the lines into fields at ingestion.",
+        "C": "Create a field index policy for the account that lists the service, status and duration fields, so that CloudWatch Logs finds them in each line.",
+        "D": "Send each log group through a subscription filter to a Lambda function that converts the lines to JSON and writes them to a second log group."
+      },
+      "correct": [
+        "B"
+      ],
+      "choose": 1,
+      "explanation": "A log transformer uses processors to turn log events into structured JSON during ingestion. An account-level transformer can cover many log groups. Metric filters and Logs Insights can use the new fields. The original event is stored as well. Events that arrived before the transformer was created are not changed.",
+      "whyWrong": {
+        "A": "A saved query helps only when someone runs it. The stored events stay unstructured, so metric filters don't benefit.",
+        "C": "Field indexes speed up queries on fields that already exist in structured events. They do not parse custom text formats.",
+        "D": "This works, but it needs custom code, pays for ingestion twice and doubles the number of log groups."
+      }
+    },
+    {
+      "id": "d4b-046",
+      "domain": 4,
+      "topic": "Custom FireLens configuration on Fargate",
+      "question": "A team runs an ECS service on AWS Fargate and uses FireLens with the AWS for Fluent Bit image. The team needs a custom Fluent Bit configuration that drops health check lines and sends errors to Amazon OpenSearch Service and all other logs to Amazon S3. The engineer put the configuration file in an S3 bucket and set config-file-type to s3 in the firelensConfiguration options. The task definition can't be used with Fargate.\n\nWhich change fixes the problem?",
+      "options": {
+        "A": "Change the application containers to the awslogs log driver, and put the Fluent Bit filter and output sections in the options of the driver's logConfiguration.",
+        "B": "Build a log router image that contains the configuration file. Set config-file-type to file and config-file-value to its path in the container.",
+        "C": "Keep config-file-type set to s3, and add s3:GetObject and s3:GetBucketLocation for the configuration object to the task execution role so that Fargate can download it.",
+        "D": "Run the Fluent Bit image as a daemon service in the same cluster, so that one copy with the custom configuration collects the logs of all of the Fargate tasks on each host."
+      },
+      "correct": [
+        "B"
+      ],
+      "choose": 1,
+      "explanation": "FireLens accepts a custom configuration file from S3 or from a file in the container. Tasks on Fargate support only the file type. Adding the file to a custom image based on AWS for Fluent Bit works. The AWS for Fluent Bit init image is another way to load files from S3.",
+      "whyWrong": {
+        "A": "The awslogs driver sends logs only to CloudWatch Logs. It does not understand Fluent Bit sections.",
+        "C": "Permissions are not the cause. The s3 value for config-file-type isn't supported for tasks hosted on Fargate.",
+        "D": "Fargate doesn't support the daemon scheduling strategy, and tasks do not share a host that you can access."
+      }
+    },
+    {
+      "id": "d4b-047",
+      "domain": 4,
+      "topic": "Parameter Store naming for agent configuration",
+      "question": "A DevOps engineer stores a CloudWatch agent configuration in Systems Manager Parameter Store under the name /ops/cwagent/linux. On each EC2 instance, a boot script runs the agent control script with the fetch-config action and this parameter name. The instance profile has only the AWS managed policy CloudWatchAgentServerPolicy. The script fails with an AccessDeniedException for ssm:GetParameter. The parameter is a plain String, and company rules do not allow custom IAM policies on these instances or broader managed policies.\n\nWhich change fixes the problem?",
+      "options": {
+        "A": "Move the parameter to the advanced tier and attach a resource policy that lets the instance role read it, and keep the current name.",
+        "B": "Change the parameter to the SecureString type with the aws/ssm key, because the agent only reads configuration that is encrypted.",
+        "C": "Store the same configuration as a String parameter whose name starts with AmazonCloudWatch-, for example AmazonCloudWatch-linux, and use the new name in the boot script.",
+        "D": "Attach the CloudWatchAgentAdminPolicy managed policy to the instance profile, so that the agent can read and write configuration parameters."
+      },
+      "correct": [
+        "C"
+      ],
+      "choose": 1,
+      "explanation": "CloudWatchAgentServerPolicy allows ssm:GetParameter only for parameters whose names start with AmazonCloudWatch-. A parameter with any other name is denied. Renaming the parameter fixes the error without a new policy.",
+      "whyWrong": {
+        "A": "Resource policies on advanced parameters are for sharing with other accounts through AWS RAM. They are not a replacement for the role's missing permission.",
+        "B": "The agent reads plain String parameters. Encryption doesn't change which parameter names the policy allows.",
+        "D": "This policy also allows writing parameters, so it is broader than needed. It is limited to the same AmazonCloudWatch- names, so the read would still fail."
+      }
+    },
+    {
+      "id": "d4b-048",
+      "domain": 4,
+      "topic": "Metric alarms across linked accounts",
+      "question": "A company uses CloudWatch cross-account observability in us-east-1. A monitoring account is linked to a web account and a payments account, and both share metrics. The operations team works only in the monitoring account. It wants one alarm when the number of failed payments, a custom metric in the payments account, is above 2% of the ALB request count in the web account. The team doesn't want to copy metrics or deploy anything to the source accounts.\n\nWhich solution meets these requirements?",
+      "options": {
+        "A": "Create a metric stream in both source accounts that writes to the monitoring account through Amazon Data Firehose, and publish the ratio as a custom metric.",
+        "B": "Build a cross-account dashboard in the monitoring account that shows the ratio as a metric math expression, and turn on email notifications for the widget.",
+        "C": "In the monitoring account, create a metric math alarm that uses the metric from each linked account and notifies an SNS topic in the monitoring account.",
+        "D": "Create an alarm on each metric in its own account, and create a composite alarm in the monitoring account that turns on when both alarms are in ALARM."
+      },
+      "correct": [
+        "C"
+      ],
+      "choose": 1,
+      "explanation": "With cross-account observability, alarms in the monitoring account can watch metrics from linked source accounts. A metric math alarm can use metrics from different accounts, because each metric in the expression has its own account ID. Everything is created in the monitoring account.",
+      "whyWrong": {
+        "A": "This copies metrics and adds resources to the source accounts. Linked metrics can already be used in the monitoring account.",
+        "B": "A dashboard can show the ratio, but widgets do not send notifications. An alarm is needed.",
+        "D": "Two separate thresholds can't express a ratio between the metrics, and the team must deploy alarms to the source accounts."
+      }
+    },
+    {
+      "id": "d4b-049",
+      "domain": 4,
+      "topic": "One shared log group for related Lambda functions",
+      "question": "An order application is made of 30 Lambda functions deployed with one CloudFormation template. Each function writes to its own /aws/lambda/ log group. Support engineers have to pick 30 log groups for each search, and new functions often start with a log group that has no retention and no customer managed KMS key. The team wants one place for all of the application's logs, with a 60-day retention and encryption applied from the first log line.\n\nWhich solution meets these requirements with the LEAST operational overhead?",
+      "options": {
+        "A": "Define one log group with the retention and KMS key in the template, and set it as the log group in every function's LoggingConfig.",
+        "B": "Create a subscription filter on each of the 30 log groups that sends events to a Lambda function, which writes them into one encrypted log group with a 60-day retention.",
+        "C": "Add a Lambda extension to every function that captures the log stream through the Telemetry API and writes it to a shared encrypted log group with PutLogEvents.",
+        "D": "Create an EventBridge rule for CreateLogGroup calls that starts a Lambda function to set the retention and the KMS key on each new /aws/lambda/ log group."
+      },
+      "correct": [
+        "A"
+      ],
+      "choose": 1,
+      "explanation": "A Lambda function's logging configuration can name a custom log group, and many functions can share it. The log stream names include the function name and version, so entries can still be told apart. Creating the log group in the template means that retention and encryption are in place before the first invocation.",
+      "whyWrong": {
+        "B": "This pays for ingestion twice, needs custom code, and leaves the original log groups without the right settings.",
+        "C": "An extension adds code and run time to each function. Lambda can send logs to a chosen log group natively.",
+        "D": "The settings are applied shortly after creation, not from the first line, and the logs are still spread over 30 log groups."
+      }
+    },
+    {
+      "id": "d4b-050",
+      "domain": 4,
+      "topic": "Full trace visibility with Transaction Search",
+      "question": "A company sends OpenTelemetry traces from its microservices to AWS X-Ray and samples 5% of requests to control cost. Support engineers often look for the trace of one customer's failed order, and most of the time it was not sampled. The company wants every span to be searchable by attributes such as order ID. Full trace summaries for X-Ray analytics are needed for only a small part of the traffic.\n\nWhich TWO actions meet these requirements in the MOST cost-effective way? (Choose TWO.)",
+      "options": {
+        "A": "Keep the 5% sampling rate, and add an X-Ray group with a filter expression for the order ID annotation so that all matching traces are kept.",
+        "B": "Set the indexing rule in CloudWatch to 100%, so that all spans are saved as X-Ray trace summaries and can be searched by attribute.",
+        "C": "Change the sampling in the services so that 100% of the spans are sent.",
+        "D": "Create an X-Ray sampling rule with a fixed rate of 100% for requests with an error status, so that all failed orders are recorded.",
+        "E": "Enable CloudWatch Transaction Search, so that spans are stored as structured logs in the aws/spans log group, and index 1% of them as trace summaries."
+      },
+      "correct": [
+        "C",
+        "E"
+      ],
+      "choose": 2,
+      "explanation": "Transaction Search stores all received spans as structured logs, which costs less than indexing every trace in X-Ray. Any span attribute can be searched there. Only the indexed percentage becomes trace summaries, and 1% is free. The services must send all spans, because spans that are not sampled never reach AWS.",
+      "whyWrong": {
+        "A": "Groups only organize traces that were recorded. They can't bring back traces that were never sampled.",
+        "B": "Spans are searchable in the log group without being indexed. Indexing all of them costs much more than the small part that is needed.",
+        "D": "The sampling decision is made when a request starts, before the response status is known. It can't select failed requests."
+      }
+    }
+  ]
+}
