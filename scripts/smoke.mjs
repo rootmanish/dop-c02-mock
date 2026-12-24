@@ -48,11 +48,13 @@ check("practice app page loads", practice.status === 200 && (await practice.text
 check("privacy page loads", (await req("/privacy")).status === 200);
 const manifest = await (await req("/bank/manifest.json")).json();
 const bankIds = [];
-for (const f of manifest.files) {
-  const r = await req(`/bank/${f}`);
+const bankFiles = await Promise.all(manifest.files.map(async f => [f, await asset(`/bank/${f}`)]));
+for (const [f, r] of bankFiles) {
   check(`bank file ${f}`, r.status === 200, `status ${r.status}`);
   if (r.status === 200) (await r.json()).questions.forEach(q => bankIds.push(q.id));
 }
+const index = await asset("/bank/ids.json"), indexed = new Set(index.status === 200 ? await index.json() : []);
+check("id index covers the bank", bankIds.length > 0 && bankIds.every(id => indexed.has(id)), `status ${index.status}`);
 const me = await (await req("/api/me")).json();
 check("/api/me answers for guests", me.user === null && Array.isArray(me.providers));
 check("progress needs sign-in", (await req("/api/progress")).status === 401);
