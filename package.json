@@ -11,6 +11,6 @@
     "smoke": "node scripts/smoke.mjs http://127.0.0.1:8787 --auth"
   },
   "devDependencies": {
-    "wrangler": "^4.176.0"
+    "wrangler": "^4.176.2"
   }
 }
